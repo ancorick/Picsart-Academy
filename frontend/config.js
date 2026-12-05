@@ -2,7 +2,7 @@
 // (port 3001). For the published site put the address of the deployed service (Render) in PUBLISHED, e.g.
 // "https://picsart-office.onrender.com". A different one can be tried without editing: ?backend=https://... in the
 // address (it is remembered in this browser; ?backend=default forgets it).
-const PUBLISHED = "";
+const PUBLISHED = "https://picsart-office-backend.onrender.com";
 const LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 let chosen = null;
 try {
