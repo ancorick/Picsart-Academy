@@ -6,6 +6,7 @@ import { introTick, introLower, popFloor, popGround, popShape, popPerson, drawUn
 import { bounceTick, wallBounce } from "./wallbounce.js";
 import { waveTick, waveLift } from "./lessonwave.js";
 import { hopLift } from "./taphop.js";
+import { roofSnow } from "./roofsnow.js";
 import { minutesOf } from "../schedule-data.js";
 import { ZPX, ROBOT_H, CX, CY, setCentre, setStretch, px, depth } from "./projection.js";
 import { order } from "./order.js";
@@ -306,6 +307,7 @@ function drawBody(t, part = false) {
     else if (s.live) drawLive(s, t);
     else if (s.bake) drawBaked(s);
     else paint(s.parts);
+    if (s.src && s.src.roof) roofSnow(s); // (the snow lying on a closed room's roof: roofsnow.js)
   };
   // (in the first moments each comes growing into its place: intro.js)
   const shape = s => {

@@ -23,6 +23,8 @@ export const FEATURES = {
   stairSteps: true,
   // a closed (Staff Only) room under a seamed roof, not a plain grey block (roof.js)
   roofs: true,
+  // while it snows the closed rooms' roofs whiten little by little, and now and then the snow slides off (roofsnow.js)
+  roofSnow: true,
   // the first moments: the floor, the walls, the furniture, the people and the plates come one after another, each
   // growing a little past its size and springing back (intro.js)
   intro: true,
