@@ -1,7 +1,6 @@
 // The two floors as one building: a frame drawn (the floor shown, the first under the second, the stairs between
 // them), the light of the hour, the ground round the house. app.js's state: state.js.
 import { app } from "./state.js";
-import { drawDoorLights } from "./arrivals.js";
 import { introTick, introLower, popFloor, popGround, popShape, popPerson, drawUnder } from "./intro.js";
 import { waveTick, waveLift } from "./lessonwave.js";
 import { hopLift } from "./taphop.js";
@@ -256,7 +255,6 @@ function drawBody(t, part = false) {
     rugs();
   }
   app.ctx.setTransform(k, 0, 0, k, e, f);
-  if (!part) drawDoorLights(t); // a lesson's doorways lit while its students come in: arrivals.js
   // everything standing, back to front: the still shapes are sorted already, the people slip in between
   people.length = 0;
   for (const rb of app.world.robots) {

@@ -9,8 +9,6 @@ export const FEATURES = {
   minimap: true,
   // steam over the kitchen's coffee, the plants swaying, the open laptops' screens alive (life.js)
   life: true,
-  // a lesson's doorway lit while its students come in (arrivals.js)
-  arrivals: true,
   // a lesson beginning: a wave of hops runs along its room's tables and people, its plate jumps (lessonwave.js)
   lessonWave: true,
   // a person tapped or clicked hops, the tip with their name popping out (taphop.js)
