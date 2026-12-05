@@ -161,12 +161,10 @@ export function createApp(sync, store, db, auth) {
       }),
     );
   app.use((req, res) =>
-    res
-      .status(404)
-      .json({
-        error: "no such address",
-        try: ["/api/health", "/api/schedules", "/api/day", "/api/week", "/api/now", "/api/rooms", "/api/history"],
-      }),
+    res.status(404).json({
+      error: "no such address",
+      try: ["/api/health", "/api/schedules", "/api/day", "/api/week", "/api/now", "/api/rooms", "/api/history"],
+    }),
   );
   // anything thrown on the way (a body that is not JSON, one too big, a mistake in a handler): said as JSON, nothing of
   // the server's insides shown
@@ -175,16 +173,14 @@ export function createApp(sync, store, db, auth) {
     const status = err && err.status >= 400 && err.status < 500 ? err.status : 500;
     if (status === 500) console.error(err);
     if (res.headersSent) return res.end();
-    res
-      .status(status)
-      .json({
-        error:
-          status === 413
-            ? "Слишком большой запрос"
-            : status === 500
-              ? "Ошибка сервера"
-              : "Запрос не разобрать (нужен JSON)",
-      });
+    res.status(status).json({
+      error:
+        status === 413
+          ? "Слишком большой запрос"
+          : status === 500
+            ? "Ошибка сервера"
+            : "Запрос не разобрать (нужен JSON)",
+    });
   });
   return app;
 }
