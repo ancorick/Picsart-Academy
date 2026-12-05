@@ -1,9 +1,9 @@
 // @ts-check
 // The first moments of the map (FEATURES.intro): when the card of the first moments goes, the floor comes first, then
-// the walls, the furniture, the people and the rooms' plates, one after another from the floor's middle outwards. Each
-// grows from nothing a little past its size and springs back, as a balloon let go: the floor from its middle (its width
-// a moment ahead of its height, so it wobbles), a wall up from its foot (taller than it is, then down), a thing and a
-// person from where they stand, a plate from its own middle. Nothing of the map is made otherwise for it: what is drawn
+// the walls, the furniture, the people, the rooms' plates and the snow, one after another from the floor's middle
+// outwards. Each grows from nothing a little past its size and springs back, as a balloon let go: the floor from its
+// middle (its width a moment ahead of its height, so it wobbles), a wall up from its foot (taller than it is, then
+// down), a thing and a person from where they stand, a plate and a snowflake from their own middles. Nothing of the map is made otherwise for it: what is drawn
 // is drawn as always, under a canvas scaled about its place (building.js, names.js). Not with "reduce motion", and not
 // for the site's checks (?test), which look at the map as it stands (?test&intro shows it to them).
 import { FEATURES } from "./features.js";
@@ -23,6 +23,8 @@ const PLAN = {
   thing: { at: 1060, spread: 680, time: 560, damp: 4.4 },
   person: { at: 1600, spread: 480, time: 520, damp: 4.2 },
   plate: { at: 2060, spread: 320, time: 460, damp: 4.6 },
+  // (the snow last, over the floor furnished: it is a thing of the floor as the rest is, snow.js)
+  snow: { at: 2200, spread: 420, time: 480, damp: 4.4 },
 };
 const JITTER = 80, // ms: things as far from the middle do not all begin on one beat
   LAG = 0.07, // the floor's height behind its width, of its time
@@ -167,6 +169,17 @@ export function popPerson(rb, draw) {
   if (v <= 0) return;
   if (v === 1) return draw();
   under(v, 0, v, rb.at[0] * (1 - v), rb.at[1] * (1 - v), draw);
+}
+
+/**
+ * A snowflake falling to the point (i, j) of the floor (tiles): how big it is now, 0..1 and a little past (snow.js
+ * draws it so; none before its turn, so it does not snow on a floor not there yet).
+ * @param {number} i @param {number} j
+ */
+export function popSnow(i, j) {
+  if (!began || !app.world) return 1;
+  const P = PLAN.snow;
+  return spring((clock - P.at - P.spread * far(i, j) - beat(i, j)) / P.time, P.damp);
 }
 
 /**

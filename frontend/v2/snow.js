@@ -9,6 +9,7 @@
 // hidden. Turned off in config.js (NEW_YEAR).
 import { NEW_YEAR } from "../config.js";
 import { officeMap } from "./officeMap.js";
+import { popSnow } from "./intro.js";
 
 const FROM = [12, 1],
   TO = [1, 15]; // [month, day], both included
@@ -204,7 +205,11 @@ if (wanted()) {
       if (x < -60 || x > W + 60 || y < -60 || y > H + 60) continue;
       // (swayed by the wind while it is high, straight down to its point at the last)
       x += (Math.sin(f.ph) * f.sway + wind * f.near) * zoom * Math.min(1, f.up / 40);
-      const z = (f.r / R) * big;
+      // (in the map's first moments the snow comes after the floor and what stands on it, each flake growing into its
+      // size as they do: intro.js)
+      const pop = popSnow(f.i, f.j);
+      if (pop <= 0) continue;
+      const z = (f.r / R) * big * pop;
       // (it comes out of the air at the top of its fall, and melts in the last of it)
       g.globalAlpha = Math.min(1, f.a) * Math.min(1, (f.from - f.up) / 30 + 0.03, f.up / 12);
       if (f.far) {
