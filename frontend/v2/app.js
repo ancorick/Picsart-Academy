@@ -18,9 +18,7 @@ import { makeBooths, coatRack } from "./booths.js";
 import { makeStairs } from "./stairs.js";
 import * as Reception from "./reception.js";
 import { makePod, makeBin, makeScreen } from "./pod.js";
-import { createEditor } from "../house-editor.js";
 import { makeTechSupport } from "./techsupport.js";
-import { createCrowd } from "./crowd.js";
 import { createLogs } from "./logs.js";
 import { makeLecture } from "./lecture.js";
 import { makeStudio } from "./studio.js";
@@ -71,6 +69,34 @@ import { lightAt } from "./light.js";
 import { rgbOf, mixRgb, rgba } from "./colour.js";
 import { ru, groupKey, nameKey } from "./words.js";
 import { createCamera } from "./camera.js";
+import { share } from "./state.js";
+import { edHook, adminBtn, editors, adminOpen, applyCustom, editEvent, drawEditing, setupAdmin } from "./admin.js";
+// what the modules beside app.js read of it, and change (state.js)
+share({
+  base: () => base,
+  buildFloor: () => buildFloor,
+  cam: () => cam,
+  ctx: () => ctx,
+  cv: () => cv,
+  editing: [() => editing, v => (editing = v)],
+  EXITS: () => EXITS,
+  FLOORS: () => FLOORS,
+  H: () => H,
+  load: () => load,
+  logEvent: () => logEvent,
+  M: () => M,
+  nameTeachers: () => nameTeachers,
+  pathOf: () => pathOf,
+  pendingCustom: [() => pendingCustom, v => (pendingCustom = v)],
+  PIECE: () => PIECE,
+  schedule: () => schedule,
+  setTurn: () => setTurn,
+  stairsOf: () => stairsOf,
+  view: [() => view, v => (view = v)],
+  W: () => W,
+  world: [() => world, v => (world = v)],
+  worlds: () => worlds,
+});
 
 const FLOORS = {
   1: { layout: floorLayout, key: "office-v2-floor1-items-r1", defaults: defaultItems },
@@ -2454,164 +2480,11 @@ function hover(sx, sy) {
   placeTip(sx, sy);
 }
 
-// ---------- the admin panel ----------
-// v1's editor (house-editor.js), the same items and the same browser storage per floor: place, move, resize, turn and
-// delete furniture and walls. Here the floor is rebuilt from its items at each change (at most once a frame while
-// dragging), the people keep walking; the selected item and the one about to be placed are outlined over the map.
-let edHook = null,
-  selId = null,
-  ghost = null,
-  pendingCustom = null,
-  editing = false;
-const adminBtn = document.querySelector("[data-act=admin]");
-const hostOf = n => () => (world && world.n === n ? host : null);
-const host = {
-  get layout() {
-    return world.L;
-  },
-  setCustom(objs, quick = false) {
-    pendingCustom = { objs, quick: quick && !(pendingCustom && !pendingCustom.quick) };
-  },
-  setEditor(h) {
-    edHook = h;
-    if (!h) {
-      editing = false;
-      cv.style.cursor = "";
-    }
-  },
-  setGhost(g) {
-    ghost = g;
-    if (g && g.piece !== "box") load(g.piece);
-  },
-  setSelected(id) {
-    selId = id;
-  },
-};
-const editors = {};
-for (const n of [1, 2]) {
-  const f = FLOORS[n];
-  editors[n] = createEditor(hostOf(n), {
-    key: f.key,
-    defaults: f.defaults,
-    title: n === 1 ? "Админ · 1 этаж" : "Админ · 2 этаж",
-    temporary: true,
-  });
-  editors[n].setButton(adminBtn);
-  document.body.append(editors[n].el);
-}
-const adminOpen = () => !!(edHook && edHook.active());
-adminBtn.addEventListener("click", () => editors[world.n].toggle());
-function applyCustom() {
-  const { objs, quick } = pendingCustom,
-    old = world;
-  pendingCustom = null;
-  world = buildFloor(old.n, objs);
-  // the same people, walking on; their paths are found anew round the new furniture (on drop, not at every step)
-  // the same people go on: while an item is dragged they keep the old floor's places, after it they start afresh on
-  // the new one (wherever they stand)
-  world.robots = old.robots;
-  world.live = old.live;
-  if (quick) world.crowd = old.crowd;
-  else {
-    world.crowd = createCrowd(
-      world.L,
-      world.robots,
-      Math.random,
-      EXITS[world.n],
-      e => logEvent(world.n, e),
-      stairsOf(world.n),
-    );
-    if (schedule) nameTeachers();
-    world.crowd.setLessons(world.live || new Map());
-  }
-  worlds.set(world.n, world);
-  view = null;
-}
-// how tall an item stands (tiles), for finding it under the pointer and outlining it
-const heightOf = o =>
-  o.flat ? 0.03 : o.piece === "box" ? (o.H || 20) * 0.03 * M : ((PIECE[o.piece] && PIECE[o.piece].h) || 0.9) * M;
-// the front-most editor item whose box covers the point (camera space): its floor, its sides or its top
-function pickCustom(X, Y) {
-  setTurn(cam.a);
-  let best = null,
-    bestKey = -Infinity;
-  for (const o of world.L.objects) {
-    if (!o.custom) continue;
-    const h = heightOf(o),
-      x0 = o.ci - o.L / 2 - 0.05,
-      x1 = o.ci + o.L / 2 + 0.05,
-      y0 = o.cj - o.D / 2 - 0.05,
-      y1 = o.cj + o.D / 2 + 0.05;
-    let hit = false;
-    for (let z = 0, steps = Math.max(1, Math.ceil(h / 0.2)); z <= steps && !hit; z++) {
-      const [i, j] = unproject(X, Y + ((h * z) / steps) * ZPX);
-      hit = i >= x0 && i <= x1 && j >= y0 && j <= y1;
-    }
-    if (!hit) continue;
-    const key = (o.flat ? 0 : 1000) + depth(o.ci, o.cj);
-    if (key > bestKey) {
-      bestKey = key;
-      best = o;
-    }
-  }
-  return best ? best.id : null;
-}
-function editEvent(e) {
-  setTurn(cam.a);
-  const X = cam.x + (e.clientX - W / 2) / cam.z,
-    Y = cam.y + (e.clientY - H / 2) / cam.z,
-    [i, j] = unproject(X, Y);
-  return { i, j, hit: pickCustom(X, Y) };
-}
-// a box's outline (and a pale fill for the item about to be placed), in camera space
-function outline(o, fill) {
-  const h = Math.max(heightOf(o), 0.03),
-    x0 = o.ci - o.L / 2,
-    x1 = o.ci + o.L / 2,
-    y0 = o.cj - o.D / 2,
-    y1 = o.cj + o.D / 2;
-  const c = [
-      [x0, y0],
-      [x1, y0],
-      [x1, y1],
-      [x0, y1],
-    ],
-    lo = c.map(p => px(p[0], p[1], 0)),
-    hi = c.map(p => px(p[0], p[1], h));
-  const z = cam.z;
-  ctx.save();
-  if (fill) {
-    ctx.fillStyle = fill;
-    for (let k = 0; k < 4; k++) {
-      const m = (k + 1) % 4;
-      ctx.fill(pathOf([lo[k], lo[m], hi[m], hi[k]]));
-    }
-    ctx.fill(pathOf(hi));
-  }
-  ctx.setLineDash([6 / z, 4 / z]);
-  ctx.lineWidth = 2 / z;
-  ctx.strokeStyle = "#ffffff";
-  ctx.stroke(pathOf(lo));
-  ctx.stroke(pathOf(hi));
-  const v = new Path2D();
-  for (let k = 0; k < 4; k++) {
-    v.moveTo(lo[k][0], lo[k][1]);
-    v.lineTo(hi[k][0], hi[k][1]);
-  }
-  ctx.stroke(v);
-  ctx.restore();
-}
-function drawEditing() {
-  if (!adminOpen()) return;
-  setTurn(cam.a);
-  // (in camera space again: the room names left the canvas in screen pixels)
-  const [k, e, f] = base;
-  ctx.setTransform(k, 0, 0, k, e, f);
-  const sel = selId && world.L.objects.find(o => o.custom && o.id === selId);
-  if (sel) outline(sel);
-  if (ghost) outline(ghost, "rgba(56,189,248,.35)");
-}
-
+// (of admin.js, changed by app.js too)
+let pendingCustom = null;
+let editing = false;
+// the admin panel: admin.js
+setupAdmin();
 // ---------- the schedule: people go to the lessons ----------
 // The rooms' schedule (the office's schedule service, or the Academy's classrooms service) says which lesson is on in
 // which room; a room keeps the name it has at the Academy, so a lesson finds its room by name. The floor's people
