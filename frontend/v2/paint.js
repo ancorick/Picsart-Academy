@@ -3,6 +3,7 @@
 import { app } from "./state.js";
 import { PIECES } from "../house-pieces.js";
 import { drawVase } from "./vase.js";
+import { screenGlow } from "./life.js";
 import { PX, ZPX, ROBOT_H, VC, VS, px, depth } from "./projection.js";
 import { img, avatarOf, picture, sized } from "./pictures.js";
 
@@ -345,6 +346,7 @@ export function drawRobot(rb, t, q) {
   }
   // (a person sitting: the shadow under them on the seat, not on the floor below, where it lay apart from them on a bench)
   shadowAt(x, seated ? y - lift : y, (seated ? 0.3 : 0.38) * PX, 0.2);
+  if (seated && rb.lap) screenGlow(app.ctx, rb.lap, t);
   blit(pic, meta, x, y - lift, h / meta.h, flip);
   // the avatar's halo over the head, floating slowly up and down (each one in its own time)
   const halo = av && meta.halo && PIECES[`${av}-halo`];

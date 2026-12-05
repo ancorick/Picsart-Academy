@@ -12,6 +12,7 @@
 // the pot's rim (its leaves real 3D points, sorted back to front and drawn as curved leaf outlines), so it turns with
 // the camera and sorts after the pot it grows from.
 import { boxMesh } from "./stairs.js";
+import { LIFE, swayOf } from "./life.js";
 
 const STEEL = [26, 26, 29],
   POT = [54, 56, 60],
@@ -292,7 +293,8 @@ function growth(o, M) {
     kind: "custom",
     fp,
     at: [T(o.x), T(o.y)],
-    bakeable: true,
+    // (swaying: painted every frame, not kept as a picture; life.js)
+    bakeable: !LIFE,
     build(V) {
       const { px, depth, PX, ZPX } = V,
         K = PX / ZPX,
@@ -318,10 +320,23 @@ function growth(o, M) {
         if (m) grow(m);
         return { l, b, t, m };
       });
+      // (the plant leans round its pot's rim: a point moves across by the sway times its height over the rim)
+      const rimY = P([o.x, o.y, o.z])[1];
+      if (LIFE) {
+        const more = 0.045 * Math.max(0, rimY - bb[1]);
+        bb[0] -= more;
+        bb[2] += more;
+      }
       const draw = g => {
         g.lineCap = "round";
         g.lineJoin = "round";
-        for (const { l, b, t, m } of shots) {
+        const s = swayOf(o.seed, performance.now() / 1000),
+          lean = p => (s && p ? [p[0] + s * Math.max(0, rimY - p[1]), p[1]] : p);
+        for (const shot of shots) {
+          const { l } = shot,
+            b = lean(shot.b),
+            t = lean(shot.t),
+            m = lean(shot.m);
           const dx = t[0] - b[0],
             dy = t[1] - b[1],
             d = Math.hypot(dx, dy) || 1e-6,

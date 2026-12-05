@@ -18,6 +18,7 @@
 // (decal.js). Every piece of furniture is one whole object (boxMesh, stairs.js), its boxes never cutting into one another.
 import { boxMesh } from "./stairs.js";
 import { decal } from "./decal.js";
+import { LIFE, steamOver } from "./life.js";
 
 const CREAM = [236, 229, 214],
   SKIRT = [176, 172, 166],
@@ -267,6 +268,12 @@ export function makeKitchen(M) {
     B(x0 + 0.2, x0 + 0.32, 3.9, 4.02, h, h + 0.18, [60, 46, 36]); // the coffee press
     B(x0 + 0.18, x0 + 0.38, 4.85, 5.05, h, h + 0.24, [196, 200, 206]); // the kettle
     solids.push(whole());
+    // steam over the kettle and the coffee press now and then (life.js)
+    if (LIFE)
+      solids.push(
+        steamOver({ x: x0 + 0.28, y: 4.95, z: h + 0.25 }, M, 1),
+        steamOver({ x: x0 + 0.26, y: 3.96, z: h + 0.19 }, M, 2),
+      );
     block(x0, x1, y0, y1);
     for (const y of [1.9, 2.8, 3.7]) places.push({ kind: "coffee", i: T(x0 - 0.45), j: T(y) });
   }

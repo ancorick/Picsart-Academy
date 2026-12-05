@@ -333,6 +333,7 @@ function laptopsInUse(world, now) {
   world.lapsAt = now;
   for (const list of world.laptops.values()) for (const l of list) l.on = false;
   for (const rb of world.robots) {
+    rb.lap = null; // (the laptop they sit at: its screen lit before them, life.js)
     if (rb.moving || rb.out || !rb.sitAt) continue;
     const ci = Math.floor(rb.i),
       cj = Math.floor(rb.j);
@@ -344,7 +345,10 @@ function laptopsInUse(world, now) {
             ux = l.user[0] - l.at[0],
             uy = l.user[1] - l.at[1];
           // close, and on the side the laptop faces
-          if (dx * dx + dy * dy < 0.95 * 0.95 && dx * ux + dy * uy > 0.1) l.on = true;
+          if (dx * dx + dy * dy < 0.95 * 0.95 && dx * ux + dy * uy > 0.1) {
+            l.on = true;
+            rb.lap = l;
+          }
         }
       }
   }
