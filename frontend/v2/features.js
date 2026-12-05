@@ -1,0 +1,11 @@
+// The map's extras, each switched on here: false turns one off, and the map is then as it was before it came.
+export const FEATURES = {
+  // the floors change gently: the upper one comes down from above, or rises away showing the one under it (floorfade.js)
+  floorFade: true,
+  // the small map in the corner, with the frame of what is on the screen, while the whole floor is not (minimap.js)
+  minimap: true,
+  // steam over the kitchen's coffee, the plants swaying, the open laptops' screens alive (life.js)
+  life: true,
+  // a lesson's doorway lit while its students come in, "5/10" over its plate (arrivals.js)
+  arrivals: true,
+};

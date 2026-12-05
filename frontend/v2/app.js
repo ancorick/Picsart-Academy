@@ -20,6 +20,7 @@ import { createFloorBuilder } from "./floor.js";
 import { groupKey } from "./words.js";
 import { createCamera } from "./camera.js";
 import { share } from "./state.js";
+import { startFade, fadeOver } from "./floorfade.js";
 import { boot, bootStep } from "./boot.js";
 import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
 import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding } from "./building.js";
@@ -271,6 +272,7 @@ function frame(now) {
   camera.settle(dt);
   draw(now / 1000);
   drawEditing();
+  fadeOver(cv, ctx, sky, now); // a floor changing: floorfade.js
   if (boot) bootStep(now);
   // the tooltip follows the person under the pointer, also when they walk
   if (hoverAt && now - hoverClock > 120) {
@@ -290,6 +292,8 @@ function resize() {
 addEventListener("resize", resize);
 
 function setFloor(n) {
+  // (the frame of the floor left, for the change to the other: floorfade.js)
+  if (world && world.n !== n) startFade(cv, n > world.n);
   // an open admin panel goes over to the other floor's
   const wasOpen = world && adminOpen();
   if (wasOpen) editors[world.n].toggle(false);
