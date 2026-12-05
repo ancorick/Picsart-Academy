@@ -23,21 +23,39 @@ export function bootStep(now) {
     bootBar.style.width = `${Math.max(4, share)}%`;
   }
   if (!all || !bootQuiet) bootQuiet = now;
-  if ((all && bootFrames > 3 && now - bootQuiet > 250) || now - bootStart > 12000) {
+  if (lying) {
+    // (lain down as the floor's outline: the cover goes, the first moments begin, the outline grows with the floor)
+    if (now - lying.at < LIE) return;
     const el = boot;
     boot = null;
-    const turned = FEATURES.bootToFloor && turnToFloor(el);
-    el.classList.add(turned ? "morph" : "done");
-    setTimeout(() => el.remove(), turned ? 1500 : 700);
+    lying.grow();
+    el.classList.add("morph");
+    setTimeout(() => el.remove(), 1600);
+    return;
+  }
+  if ((all && bootFrames > 3 && now - bootQuiet > 250) || now - bootStart > 12000) {
+    const grow = FEATURES.bootToFloor && lieDown(boot);
+    if (grow) {
+      lying = { at: now, grow };
+      return;
+    }
+    const el = boot;
+    boot = null;
+    el.classList.add("done");
+    setTimeout(() => el.remove(), 700);
   }
 }
+const LIE = 900; // ms the card takes to lie down, and waits so a moment
+/** @type {{ at: number, grow: () => void } | null} */
+let lying = null;
 
-// The card turns into the floor (FEATURES.bootToFloor). First it lies down: its rectangle becomes the floor's own
-// outline on the screen, as small as the card, where the floor's middle is. Then it grows as the floor does in the
-// first moments (intro.js: the same spring, a little past its size and back, its height a moment behind its width),
-// the floor coming up under it, and the white goes from it as it grows: the card is the floor. The rest of the
-// screen's cover goes meanwhile. Not with "reduce motion", not for the checks (no first moments there: the card fades).
-function turnToFloor(el) {
+// The card turns into the floor (FEATURES.bootToFloor), slowly enough to be seen. First it lies down, the screen still
+// covered: its words go, and its rectangle becomes the floor's own outline on the screen, as small as the card, where
+// the floor's middle is; it waits so a moment. Then the cover goes and it grows as the floor does in the first moments
+// (intro.js: the same spring, a little past its size and back, its height a moment behind its width), the floor coming
+// up under it, the white going from it only as it reaches its size: the card is the floor. Not with "reduce motion",
+// not for the checks (no first moments there: the card fades). Gives what makes it grow, or false.
+function lieDown(el) {
   const card = el.querySelector(".boot-card"),
     w = app.world;
   if (!card || !w || !SHOWN || !FEATURES.intro || !card.animate) return false;
@@ -80,31 +98,38 @@ function turnToFloor(el) {
   const tile = document.createElement("div");
   tile.className = "boot-tile";
   tile.style.cssText = `left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px;transform-origin:${mid[0] - bx}px ${mid[1] - by}px`;
+  tile.style.transform = `scale(${k0})`;
+  tile.style.clipPath = poly(to);
   el.append(tile);
-  card.style.visibility = "hidden";
-  const [begin, end] = floorTimes(),
-    LIE = begin, // ms it takes to lie down: till the floor begins
-    frames = [
-      {
-        offset: 0,
-        transform: `scale(${k0})`,
-        clipPath: poly(rect),
-        opacity: 1,
-        easing: "cubic-bezier(0.3, 0, 0.2, 1)",
-      },
-      { offset: LIE / end, transform: `scale(${k0})`, clipPath: poly(to), opacity: 1 },
-    ];
-  for (let ms = LIE + 25; ms <= end; ms += 25) {
-    const [sx, sy] = floorSize(ms),
-      p = (ms - LIE) / (end - LIE);
-    frames.push({
-      offset: Math.min(1, ms / end),
-      transform: `scale(${k0 + (1 - k0) * sx}, ${k0 + (1 - k0) * sy})`,
-      clipPath: poly(to),
-      opacity: Math.max(0, Math.min(1, (0.8 - p) / 0.55)),
-    });
-  }
-  frames[frames.length - 1].offset = 1;
-  tile.animate(frames, { duration: end, fill: "forwards" });
-  return true;
+  // (the card's words go first, then the card is the tile)
+  for (const c of card.children) c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" });
+  tile.animate(
+    [
+      { clipPath: poly(rect), opacity: 0, offset: 0 },
+      { clipPath: poly(rect), opacity: 1, offset: 0.2 },
+      { clipPath: poly(to), opacity: 1, offset: 0.85 },
+      { clipPath: poly(to), opacity: 1, offset: 1 },
+    ],
+    { duration: LIE, easing: "cubic-bezier(0.45, 0, 0.2, 1)", fill: "forwards" },
+  );
+  card.animate([{ opacity: 1 }, { opacity: 1, offset: 0.2 }, { opacity: 0, offset: 0.25 }, { opacity: 0 }], {
+    duration: LIE,
+    fill: "forwards",
+  });
+  return () => {
+    const [begin, end] = floorTimes(),
+      frames = [];
+    for (let ms = 0; ms <= end + 24; ms += 25) {
+      const t = Math.min(ms, end),
+        [sx, sy] = floorSize(t),
+        p = Math.max(0, (t - begin) / (end - begin));
+      frames.push({
+        offset: t / end,
+        transform: `scale(${k0 + (1 - k0) * sx}, ${k0 + (1 - k0) * sy})`,
+        // (white while it grows and springs back, gone as it settles)
+        opacity: Math.max(0, Math.min(1, (1 - p) / 0.45)),
+      });
+    }
+    tile.animate(frames, { duration: end, fill: "forwards" });
+  };
 }
