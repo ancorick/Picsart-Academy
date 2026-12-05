@@ -3,10 +3,8 @@
 import { app } from "./state.js";
 import { drawDoorLights, drawCounts } from "./arrivals.js";
 import { introTick, introLower, popFloor, popGround, popShape, popPerson, drawUnder } from "./intro.js";
-import { bounceTick, wallBounce } from "./wallbounce.js";
 import { waveTick, waveLift } from "./lessonwave.js";
 import { hopLift } from "./taphop.js";
-import { roofSnow } from "./roofsnow.js";
 import { roomLights } from "./roomlights.js";
 import { minutesOf } from "../schedule-data.js";
 import { ZPX, ROBOT_H, CX, CY, setCentre, setStretch, px, depth } from "./projection.js";
@@ -104,12 +102,10 @@ function drawStorey(w, t, dy, part = false) {
 }
 // the first moments going (intro.js): the floor, then what stands on it, each growing into its place
 let going = false,
-  bouncing = false, // the walls settling after a turn: wallbounce.js
   waving = false; // a lesson beginning, its room's things hopping in a wave: lessonwave.js
 export function draw(t) {
   app.frameNo++;
   going = introTick();
-  bouncing = bounceTick();
   waving = waveTick();
   app.setTurn(app.cam.a);
   const camNow = `${app.cam.x}|${app.cam.y}|${app.cam.z}|${app.cam.a}|${app.world.n}|${app.cv.width}`;
@@ -139,8 +135,6 @@ export function draw(t) {
     app.ctx.fillRect(0, 0, app.W, app.H);
     app.ctx.globalCompositeOperation = "source-over";
   }
-  // (the rooms' lamps in the evening, over the dusk: roomlights.js)
-  roomLights(minutesOf(app.pickedAt || new Date()), lightNow().sun, going, app.WALL_H);
   drawNames();
   drawCounts(); // "5/10" by a lesson's plate while its students come in: arrivals.js
   if (bakedPx > BAKE_MAX) trimBaked();
@@ -264,6 +258,8 @@ function drawBody(t, part = false) {
     rugs();
   }
   app.ctx.setTransform(k, 0, 0, k, e, f);
+  // (the rooms' lamps in the evening, on the floor under everything that stands on it: roomlights.js)
+  if (!part) roomLights(minutesOf(app.pickedAt || new Date()), lightNow().sun, coming);
   if (!part) drawDoorLights(t); // a lesson's doorways lit while its students come in: arrivals.js
   // everything standing, back to front: the still shapes are sorted already, the people slip in between
   people.length = 0;
@@ -310,15 +306,11 @@ function drawBody(t, part = false) {
     else if (s.live) drawLive(s, t);
     else if (s.bake) drawBaked(s);
     else paint(s.parts);
-    if (s.src && s.src.roof) roofSnow(s); // (the snow lying on a closed room's roof: roofsnow.js)
   };
   // (in the first moments each comes growing into its place: intro.js)
   const shape = s => {
     if (!seen(s.bb) || !mine(s)) return;
     if (coming) return popShape(s, () => plain(s));
-    // (moved for a moment: a wall settling after a turn)
-    const m = bouncing && !part ? wallBounce(s) : null;
-    if (m) return drawUnder(m[0], m[1], m[2], m[3], m[4], () => plain(s));
     // (lifted for a moment: in the wave of a lesson beginning; not the walls)
     const src = s.src,
       up =

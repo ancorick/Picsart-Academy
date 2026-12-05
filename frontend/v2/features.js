@@ -11,8 +11,6 @@ export const FEATURES = {
   life: true,
   // a lesson's doorway lit while its students come in, "5/10" over its plate (arrivals.js)
   arrivals: true,
-  // after a turn of the camera the walls that rose go a little past their height and settle (wallbounce.js)
-  wallBounce: true,
   // a lesson beginning: a wave of hops runs along its room's tables and people, its plate jumps (lessonwave.js)
   lessonWave: true,
   // a person tapped or clicked hops, the tip with their name popping out (taphop.js)
@@ -23,9 +21,8 @@ export const FEATURES = {
   stairSteps: true,
   // a closed (Staff Only) room under a seamed roof, not a plain grey block (roof.js)
   roofs: true,
-  // while it snows the closed rooms' roofs whiten little by little, and now and then the snow slides off (roofsnow.js)
-  roofSnow: true,
-  // in the evening the lights go on room after room in a wave, and out the same way at the day's end (roomlights.js)
+  // in the evening the rooms' floors are lit warm, the lights going on room after room in a wave, and out the same way
+  // at the day's end (roomlights.js)
   roomLights: true,
   // the first moments: the floor, the walls, the furniture, the people and the plates come one after another, each
   // growing a little past its size and springing back (intro.js)

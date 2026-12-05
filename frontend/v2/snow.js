@@ -31,7 +31,6 @@ function wanted() {
 }
 
 if (wanted()) {
-  document.documentElement.classList.add("snowing"); // (it snows: the roofs whiten, roofsnow.js)
   const cv = document.createElement("canvas");
   cv.setAttribute("aria-hidden", "true");
   cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2";
