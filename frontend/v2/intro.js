@@ -54,8 +54,6 @@ let how = WHOLE;
 export function startIntro(force = false, as = {}) {
   if (!force && (!ON || calm.matches)) return;
   how = { ...WHOLE, ...as };
-  white = whiteAsked && !force;
-  whiteAsked = false;
   began = performance.now();
   clock = how.from;
   kept = new WeakMap();
@@ -81,12 +79,6 @@ function spring(p, damp) {
   if (p >= 1) return 1;
   return 1 - Math.exp(-damp * p) * Math.cos(2.5 * Math.PI * p);
 }
-// The loading card turned into the floor (boot.js): the floor of the first moments to come is white as it grows, as the
-// card was, and takes its colours as it settles.
-let whiteAsked = false,
-  white = false;
-export const whiteFloor = () => (whiteAsked = true);
-const silhouettes = new WeakMap();
 const beat = (x, y) => {
   const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
   return (v - Math.floor(v)) * JITTER;
@@ -166,22 +158,6 @@ export function popGround(parts, paint) {
     else list.push({ ...p, alpha: (p.alpha ?? 1) * a });
   }
   paint(list);
-  // (the card's white over the rooms' floors, one outline of them all, going as the floor settles)
-  if (!white) return;
-  const P = PLAN.floor,
-    a = Math.min(1, (1 - (clock - P.at) / P.time) / 0.5);
-  if (a <= 0) return;
-  let all = silhouettes.get(parts);
-  if (!all) {
-    all = new Path2D();
-    for (const p of parts) if (p.tex && p.path) all.addPath(p.path);
-    silhouettes.set(parts, all);
-  }
-  const g = app.ctx;
-  g.globalAlpha = a;
-  g.fillStyle = "#f4f5f8";
-  g.fill(all, "nonzero");
-  g.globalAlpha = 1;
 }
 
 // a shape's place and beat: a wall (a strip of wall, glass) rises from the line of its foot on the screen, y = m x + c;
