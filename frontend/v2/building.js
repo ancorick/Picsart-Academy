@@ -2,7 +2,7 @@
 // them), the light of the hour, the ground round the house. app.js's state: state.js.
 import { app } from "./state.js";
 import { drawDoorLights, drawCounts } from "./arrivals.js";
-import { introTick, popFloor, popGround, popShape, popPerson } from "./intro.js";
+import { introTick, introLower, popFloor, popGround, popShape, popPerson } from "./intro.js";
 import { minutesOf } from "../schedule-data.js";
 import { ZPX, ROBOT_H, CX, CY, setCentre, setStretch, px, depth } from "./projection.js";
 import { order } from "./order.js";
@@ -98,10 +98,10 @@ function drawStorey(w, t, dy, part = false) {
   app.setTurn(app.cam.a);
 }
 // the first moments going (intro.js): the floor, then what stands on it, each growing into its place
-let coming = false;
+let going = false;
 export function draw(t) {
   app.frameNo++;
-  coming = introTick();
+  going = introTick();
   app.setTurn(app.cam.a);
   const camNow = `${app.cam.x}|${app.cam.y}|${app.cam.z}|${app.cam.a}|${app.world.n}|${app.cv.width}`;
   app.bakeMore = camNow === app.camWas && app.cam.a === app.cam.aTo;
@@ -241,6 +241,8 @@ function drawBody(t, part = false) {
   const rugs = () => {
     for (const s of app.view.rugs) if (seen(s.bb)) drawSpriteShape(s);
   };
+  // (a floor built over the first on a change of floors: the first, seen under it, stands as it is)
+  const coming = going && (!part || introLower());
   if (coming) {
     // (painted directly, under the canvas scaled: the picture kept of the floor is of it standing)
     // (what a wall or a thing casts on the floor comes with it, not with the floor)
@@ -326,6 +328,8 @@ function drawBody(t, part = false) {
   if (part) app.ctx.restore();
 }
 
+/** is a point of the first floor (tiles) of its part seen from the second? */
+export const inPart = (i, j) => inLowerPart(i, j);
 // (what the stretch did as the page started, called by app.js where it was)
 export function setupBuilding() {
   // ---------- the two floors as one building ----------

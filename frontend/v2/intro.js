@@ -11,8 +11,10 @@ import { app } from "./state.js";
 import { px, PX } from "./projection.js";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)"),
-  asked = new URLSearchParams(location.search),
-  ON = FEATURES.intro && (!asked.has("test") || asked.has("intro"));
+  asked = new URLSearchParams(location.search);
+/** (the site's checks look at the map as it stands: nothing comes piece by piece for them, unless ?intro asks) */
+export const SHOWN = !asked.has("test") || asked.has("intro");
+const ON = FEATURES.intro && SHOWN;
 
 // Each kind: when its first one begins (ms from the start), over how long the others begin after it (the further from
 // the floor's middle, the later), how long one takes, how fast its spring dies (the lower, the further past its size)
@@ -35,22 +37,36 @@ let began = 0, // when it began (ms); 0: not going
   plainK = 0; // the camera's own scale while a thing is drawn scaled (0: none is)
 // what is kept per thing while it lasts: a shape's place and beat, a person's beat
 let kept = new WeakMap();
+// How it goes this time. The first moments: all of it, from the start. A floor built on a change of floors
+// (floorbuild.js): faster, from a later moment; going up the floor under it stands as it is (lower: false); going down
+// the floor is there already (floor: false) and so is what was seen of it from above (stand: is a point of the floor,
+// in tiles, of that part?); the snow goes on as it was (snow: false).
+const WHOLE = { rate: 1, from: 0, floor: true, lower: true, snow: true, stand: /** @type {any} */ (null) };
+let how = WHOLE;
 
-/** The intro begun (the card of the first moments gone). @param {boolean} [force] also where it is off (the checks) */
-export function startIntro(force = false) {
+/**
+ * The intro begun (the card of the first moments gone; a floor changed).
+ * @param {boolean} [force] also where the first moments are off (the checks, a floor built)
+ * @param {Partial<typeof WHOLE>} [as] how it goes, where not as in the first moments
+ */
+export function startIntro(force = false, as = {}) {
   if (!force && (!ON || calm.matches)) return;
+  how = { ...WHOLE, ...as };
   began = performance.now();
-  clock = 0;
+  clock = how.from;
   kept = new WeakMap();
 }
 
 /** Once a frame, before it is drawn: is the intro going? */
 export function introTick() {
   if (!began) return false;
-  clock = performance.now() - began;
+  clock = how.from + (performance.now() - began) * how.rate;
   if (clock > END) began = 0;
   return !!began;
 }
+
+/** (building.js: does the floor seen under the one shown come piece by piece too?) */
+export const introLower = () => how.lower;
 
 /** (paint.js: a picture baked for a thing is of the camera's own scale, not of the thing's size at the moment) */
 export const bakeK = () => plainK;
@@ -111,6 +127,7 @@ export function popFloor(draw, even = false) {
     p = (clock - P.at) / P.time,
     sx = spring(p, P.damp),
     sy = even ? sx : spring(p - LAG, P.damp);
+  if (!how.floor) return draw();
   if (sx <= 0 || sy <= 0) return;
   if (sx === 1 && sy === 1) return draw();
   const [x, y] = px(app.world.centre[0], app.world.centre[1], 0);
@@ -132,7 +149,7 @@ export function popGround(parts, paint) {
     }
     const [kind, i, j] = p.pop,
       P = PLAN[kind],
-      a = (clock - P.at - P.spread * far(i, j) - beat(i, j)) / (P.time * 0.6);
+      a = how.stand && how.stand(i, j) ? 1 : (clock - P.at - P.spread * far(i, j) - beat(i, j)) / (P.time * 0.6);
     if (a <= 0) continue;
     if (a >= 1) list.push(p);
     else if (p.draw) list.push({ draw: c => p.draw(c, a) });
@@ -157,7 +174,7 @@ function placeOf(s) {
         src.kind === "recend" ||
         (src.kind === "box" && (src.wall || src.glass || src.tall)));
   const plan = wall ? P.wall : P.thing,
-    at = plan.at + plan.spread * far(ci, cj) + beat(ci, cj);
+    at = how.stand && how.stand(ci, cj) ? -1e9 : plan.at + plan.spread * far(ci, cj) + beat(ci, cj);
   if (wall) {
     const alongX = f[1] - f[0] >= f[3] - f[2],
       p = alongX ? px(f[0], cj, 0) : px(ci, f[2], 0),
@@ -187,7 +204,10 @@ export function popPerson(rb, draw) {
   let at = kept.get(rb);
   if (at === undefined) {
     const P = PLAN.person;
-    kept.set(rb, (at = P.at + P.spread * far(rb.i, rb.j) + beat(rb.i, rb.j)));
+    kept.set(
+      rb,
+      (at = how.stand && how.stand(rb.i, rb.j) ? -1e9 : P.at + P.spread * far(rb.i, rb.j) + beat(rb.i, rb.j)),
+    );
   }
   const v = spring((clock - at) / PLAN.person.time, PLAN.person.damp);
   if (v <= 0) return;
@@ -201,7 +221,7 @@ export function popPerson(rb, draw) {
  * @param {number} i @param {number} j
  */
 export function popSnow(i, j) {
-  if (!began || !app.world) return 1;
+  if (!began || !app.world || !how.snow) return 1;
   const P = PLAN.snow;
   return spring((clock - P.at - P.spread * far(i, j) - beat(i, j)) / P.time, P.damp);
 }

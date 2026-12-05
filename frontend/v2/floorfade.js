@@ -38,12 +38,21 @@ export function startFade(cv, marks) {
  */
 export function aimFade(marks, dpr) {
   if (!fade) return;
-  const a = fade.from,
-    b = marks;
-  if (!a || !b) return;
-  if (a.length !== b.length || a.length < 2) return;
-  // the scale and the shift that take the old places nearest to the new (least squares; no turn: the camera's is the
-  // same on both floors)
+  const fit = fitOf(fade.from, marks);
+  if (!fit) return;
+  fade.s = fit.s;
+  fade.tx = fit.tx * dpr;
+  fade.ty = fit.ty * dpr;
+}
+
+/**
+ * The scale s and the shift (tx, ty) that take the points a nearest to the points b (least squares; no turn: the
+ * camera's is the same on both floors): b = s a + t. Null where there is nothing to fit.
+ * @param {number[][] | null} a @param {number[][] | null} b
+ */
+export function fitOf(a, b) {
+  if (!a || !b) return null;
+  if (a.length !== b.length || a.length < 2) return null;
   const n = a.length,
     ma = [a.reduce((v, p) => v + p[0], 0) / n, a.reduce((v, p) => v + p[1], 0) / n],
     mb = [b.reduce((v, p) => v + p[0], 0) / n, b.reduce((v, p) => v + p[1], 0) / n];
@@ -55,11 +64,9 @@ export function aimFade(marks, dpr) {
     num += ax * (b[k][0] - mb[0]) + ay * (b[k][1] - mb[1]);
     den += ax * ax + ay * ay;
   }
-  if (!(den > 1) || !(num > 0)) return;
+  if (!(den > 1) || !(num > 0)) return null;
   const s = num / den;
-  fade.s = s;
-  fade.tx = (mb[0] - s * ma[0]) * dpr;
-  fade.ty = (mb[1] - s * ma[1]) * dpr;
+  return { s, tx: mb[0] - s * ma[0], ty: mb[1] - s * ma[1] };
 }
 
 /**

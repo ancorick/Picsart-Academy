@@ -24,8 +24,9 @@ import { startFade, aimFade, fadeOver } from "./floorfade.js";
 import { setupMinimap, drawMinimap } from "./minimap.js";
 import { boot, bootStep } from "./boot.js";
 import { startIntro } from "./intro.js";
+import { building, keepFrame, beginBuild, drawLeft } from "./floorbuild.js";
 import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
-import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding } from "./building.js";
+import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding, inPart } from "./building.js";
 import { plates, cardBox, goRoom, nameOfPerson, goPerson, lessonsNow, setupNames } from "./names.js";
 import { GRAIN, SEATED_BACKS, setupPaint } from "./paint.js";
 import { exactTurn, currentView, prewarm } from "./view.js";
@@ -277,6 +278,7 @@ function frame(now) {
   draw(now / 1000);
   drawEditing();
   fadeOver(cv, ctx, sky, now); // a floor changing: floorfade.js
+  drawLeft(ctx, cam, W, H, dpr); // (or built: the frame of the floor left going, floorbuild.js)
   drawMinimap(); // the small map in the corner: minimap.js
   if (boot) {
     bootStep(now);
@@ -315,8 +317,10 @@ function floorOneMarks() {
 
 function setFloor(n) {
   // (the frame of the floor left, for the change to the other, and where the first floor is in it: floorfade.js)
-  const changing = world && world.n !== n;
-  if (changing) startFade(cv, floorOneMarks());
+  const changing = world && world.n !== n,
+    built = changing && building() && keepFrame(cv), // a floor built, not faded into: floorbuild.js
+    marksWere = changing ? floorOneMarks() : null;
+  if (changing && !built) startFade(cv, marksWere);
   // an open admin panel goes over to the other floor's
   const wasOpen = world && adminOpen();
   if (wasOpen) editors[world.n].toggle(false);
@@ -326,7 +330,8 @@ function setFloor(n) {
   cam.a = cam.aTo = Math.round(cam.aTo / (Math.PI / 2)) * (Math.PI / 2);
   view = currentView();
   fitView(true);
-  if (changing) aimFade(floorOneMarks(), dpr);
+  if (built) beginBuild(cam, camera, { W, H, from: marksWere, to: floorOneMarks(), up: n === 2, stand: inPart });
+  else if (changing) aimFade(floorOneMarks(), dpr);
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-floor]")))
     b.setAttribute("aria-selected", String(+b.dataset.floor === n));
   tip.hidden = true;
