@@ -22,7 +22,7 @@ import { createCamera } from "./camera.js";
 import { share } from "./state.js";
 import { startFade, aimFade, fadeOver } from "./floorfade.js";
 import { setupMinimap, drawMinimap } from "./minimap.js";
-import { boot, bootStep, followFloor } from "./boot.js";
+import { boot, bootStep } from "./boot.js";
 import { startIntro } from "./intro.js";
 import { hudIn } from "./hudin.js";
 import { building, keepFrame, beginBuild, drawLeft } from "./floorbuild.js";
@@ -281,7 +281,6 @@ function frame(now) {
   fadeOver(cv, ctx, sky, now); // a floor changing: floorfade.js
   drawLeft(ctx, cam, W, H, dpr); // (or built: the frame of the floor left going, floorbuild.js)
   drawMinimap(); // the small map in the corner: minimap.js
-  followFloor(); // the loading card turning into the floor, as the floor grows: boot.js
   if (boot) {
     bootStep(now);
     if (!boot) {

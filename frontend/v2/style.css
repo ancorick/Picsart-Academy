@@ -290,12 +290,6 @@ body {
   visibility: hidden;
   pointer-events: none;
 }
-/* (the card turning into the floor: boot.js; only the cover goes, the card is animated) */
-.boot.morph {
-  background: transparent;
-  pointer-events: none;
-  transition: background 0.5s ease;
-}
 .boot-card {
   display: flex;
   flex-direction: column;

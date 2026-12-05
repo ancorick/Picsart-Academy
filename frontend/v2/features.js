@@ -21,8 +21,6 @@ export const FEATURES = {
   stairSteps: true,
   // a closed (Staff Only) room under a seamed roof, not a plain grey block (roof.js)
   roofs: true,
-  // the loading card turns into the floor: it grows to the floor's footprint as the floor comes up there (boot.js)
-  bootToFloor: true,
   // the first moments: the floor, the walls, the furniture, the people and the plates come one after another, each
   // growing a little past its size and springing back (intro.js)
   intro: true,
