@@ -1,20 +1,26 @@
 // @ts-check
-// The floors change gently: the frame of the floor left is kept as a picture, and for a moment the new floor's frames
-// are laid over it, coming in from where that floor is: going up, the second floor comes down from above while the
-// first sinks a little under it; going down, the second rises away and the first comes up into its place.
+// The floors change gently, the first floor staying where it is: the frame of the floor left is kept as a picture,
+// and points of the first floor are looked up on the screen before the change and after it (on the second floor
+// the first is seen a storey down under it, each floor fitted to the screen its own way). For a moment both frames
+// move as one, from where the old one put the first floor to where the new one puts it, the new one coming in over
+// the old: going up the second floor comes down onto the first, going down it lifts away and the first comes into
+// its place, nothing jumping aside.
 import { FEATURES } from "./features.js";
 
-const TIME = 480, // ms
+const TIME = 520, // ms
   calm = matchMedia("(prefers-reduced-motion: reduce)");
 /** @type {HTMLCanvasElement} */
 let was = null,
   /** @type {HTMLCanvasElement} */
   now = null;
-/** @type {{ at: number, up: boolean } | null} */
+/** @type {{ at: number, from: number[][] | null, s: number, tx: number, ty: number } | null} */
 let fade = null;
 
-/** The frame on the canvas is the floor being left: kept. @param {HTMLCanvasElement} cv @param {boolean} up */
-export function startFade(cv, up) {
+/**
+ * The frame on the canvas is the floor being left: kept, with where the first floor's marks are in it (CSS pixels).
+ * @param {HTMLCanvasElement} cv @param {number[][] | null} marks
+ */
+export function startFade(cv, marks) {
   if (!FEATURES.floorFade || calm.matches || !cv.width || !cv.height) return;
   was = was || document.createElement("canvas");
   if (was.width !== cv.width || was.height !== cv.height) {
@@ -22,11 +28,42 @@ export function startFade(cv, up) {
     was.height = cv.height;
   }
   was.getContext("2d").drawImage(cv, 0, 0);
-  fade = { at: performance.now(), up };
+  fade = { at: performance.now(), from: marks, s: 1, tx: 0, ty: 0 };
 }
 
 /**
- * After a frame is drawn: while the change lasts, the frame just drawn and the one left, moved and blended.
+ * The new floor put in place: where the first floor's marks are now. The move from the old frame to the new one: a
+ * scale s and a shift (device pixels) taking the marks from where they were to where they are.
+ * @param {number[][] | null} marks @param {number} dpr
+ */
+export function aimFade(marks, dpr) {
+  if (!fade) return;
+  const a = fade.from,
+    b = marks;
+  if (!a || !b) return;
+  if (a.length !== b.length || a.length < 2) return;
+  // the scale and the shift that take the old places nearest to the new (least squares; no turn: the camera's is the
+  // same on both floors)
+  const n = a.length,
+    ma = [a.reduce((v, p) => v + p[0], 0) / n, a.reduce((v, p) => v + p[1], 0) / n],
+    mb = [b.reduce((v, p) => v + p[0], 0) / n, b.reduce((v, p) => v + p[1], 0) / n];
+  let num = 0,
+    den = 0;
+  for (let k = 0; k < n; k++) {
+    const ax = a[k][0] - ma[0],
+      ay = a[k][1] - ma[1];
+    num += ax * (b[k][0] - mb[0]) + ay * (b[k][1] - mb[1]);
+    den += ax * ax + ay * ay;
+  }
+  if (!(den > 1) || !(num > 0)) return;
+  const s = num / den;
+  fade.s = s;
+  fade.tx = (mb[0] - s * ma[0]) * dpr;
+  fade.ty = (mb[1] - s * ma[1]) * dpr;
+}
+
+/**
+ * After a frame is drawn: while the change lasts, the frame just drawn laid over the one left, both moved as one.
  * @param {HTMLCanvasElement} cv @param {CanvasRenderingContext2D} ctx @param {string} sky @param {number} t (ms)
  */
 export function fadeOver(cv, ctx, sky, t) {
@@ -36,21 +73,29 @@ export function fadeOver(cv, ctx, sky, t) {
     fade = null;
     return;
   }
-  const e = 1 - (1 - Math.max(0, k)) ** 3; // fast, then easing in
+  const e = Math.max(0, k) < 0.5 ? 4 * Math.max(0, k) ** 3 : 1 - (-2 * k + 2) ** 3 / 2; // gently in and out
   now = now || document.createElement("canvas");
   if (now.width !== cv.width || now.height !== cv.height) {
     now.width = cv.width;
     now.height = cv.height;
   }
   now.getContext("2d").drawImage(cv, 0, 0);
-  const d = cv.height * 0.07;
+  // the old frame: from as it was (e 0) to the new frame's place (e 1); the new one: from the old frame's place to as
+  // it is, always over the old one point for point (the scale goes geometrically, so the two stay together between)
+  const { s, tx, ty } = fade,
+    so = s ** e,
+    f = Math.abs(s - 1) < 1e-4 ? e : (so - 1) / (s - 1),
+    ox = tx * f,
+    oy = ty * f,
+    sn = so / s;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, cv.width, cv.height);
-  // going up the old floor sinks, the new one comes down; going down the old one rises, the new one comes up
-  ctx.drawImage(was, 0, (fade.up ? d : -d) * e);
-  ctx.globalAlpha = e;
-  ctx.drawImage(now, 0, (fade.up ? -d : d) * (1 - e));
+  ctx.setTransform(so, 0, 0, so, ox, oy);
+  ctx.drawImage(was, 0, 0);
+  ctx.globalAlpha = Math.min(1, e * 1.15);
+  ctx.setTransform(sn, 0, 0, sn, ox - sn * tx, oy - sn * ty);
+  ctx.drawImage(now, 0, 0);
   ctx.restore();
 }

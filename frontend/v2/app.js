@@ -20,7 +20,7 @@ import { createFloorBuilder } from "./floor.js";
 import { groupKey } from "./words.js";
 import { createCamera } from "./camera.js";
 import { share } from "./state.js";
-import { startFade, fadeOver } from "./floorfade.js";
+import { startFade, aimFade, fadeOver } from "./floorfade.js";
 import { setupMinimap, drawMinimap } from "./minimap.js";
 import { boot, bootStep } from "./boot.js";
 import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
@@ -131,7 +131,8 @@ const cam = { x: 0, y: 0, z: 1, a: 0, aTo: 0 };
 // (the snow falls on the office, nowhere else, as a thing of the floor: snow.js asks for a point of the shown floor to
 // fall on, anywhere in its rooms, and where on the screen a point `up` over the floor is now; zoom: the map's;
 // officeMap.js: what each of these is)
-setOfficeMap({
+/** @type {import("./officeMap.js").OfficeMap} */
+const officeMap = {
   // (a point of the shown floor's rooms, [i, j]; the second floor shown: also of the first floor's part seen a storey
   // down through the void, [i, j, true], where the second floor has no room over it)
   spot() {
@@ -187,7 +188,8 @@ setOfficeMap({
   lessons: () => lessonsNow(),
   goRoom: name => goRoom(name),
   goPerson: name => goPerson(name),
-});
+};
+setOfficeMap(officeMap);
 let world = null,
   view = null; // view: the shapes for the camera's current turn
 // both floors, made once and kept: their people live on (walk, sit, go to lessons) whichever floor is shown, and a floor
@@ -293,9 +295,24 @@ function resize() {
 }
 addEventListener("resize", resize);
 
+// Points of the first floor (over its part under the second), where they are on the screen now: on the first floor
+// shown, or seen a storey down under the second. The change of floors keeps them in place (floorfade.js).
+function floorOneMarks() {
+  if (!world || !worlds.get(1)) return null;
+  setTurn(cam.a);
+  const [x0, y0, x1, y1] = LOWER_PART[0],
+    out = [];
+  // (a grid over the part: under the second floor it is stretched a little east-west, so no two points say it all)
+  for (const u of [0.1, 0.5, 0.9])
+    for (const v of [0.1, 0.5, 0.9])
+      out.push(officeMap.at((x0 + (x1 - x0) * u) * M, (y0 + (y1 - y0) * v) * M, 0, world.n === 2));
+  return out;
+}
+
 function setFloor(n) {
-  // (the frame of the floor left, for the change to the other: floorfade.js)
-  if (world && world.n !== n) startFade(cv, n > world.n);
+  // (the frame of the floor left, for the change to the other, and where the first floor is in it: floorfade.js)
+  const changing = world && world.n !== n;
+  if (changing) startFade(cv, floorOneMarks());
   // an open admin panel goes over to the other floor's
   const wasOpen = world && adminOpen();
   if (wasOpen) editors[world.n].toggle(false);
@@ -305,6 +322,7 @@ function setFloor(n) {
   cam.a = cam.aTo = Math.round(cam.aTo / (Math.PI / 2)) * (Math.PI / 2);
   view = currentView();
   fitView(true);
+  if (changing) aimFade(floorOneMarks(), dpr);
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-floor]")))
     b.setAttribute("aria-selected", String(+b.dataset.floor === n));
   tip.hidden = true;
@@ -419,6 +437,7 @@ if (new URLSearchParams(location.search).has("test"))
     cam,
     camera,
     setFloor,
+    marks: floorOneMarks,
     get view() {
       return view;
     },
