@@ -69,6 +69,9 @@ import {
 import { fpOf, orderShapes, order } from "./order.js";
 import { createFlights } from "./flights.js";
 import { setOfficeMap } from "./officeMap.js";
+import { lightAt } from "./light.js";
+import { shade, rgbOf, mixRgb, rgba } from "./colour.js";
+import { ru, groupKey, nameKey } from "./words.js";
 import { createCamera } from "./camera.js";
 
 const FLOORS = {
@@ -260,17 +263,6 @@ const PIECE = {
   "plant-small": { h: 0.5, c: "#3fa65a", plant: true },
   "plant-medium": { h: 0.8, c: "#3fa65a", plant: true },
   "plant-tall": { h: 1.3, c: "#2f9450", plant: true },
-};
-const shades = new Map();
-const shade = (hex, k) => {
-  const key = hex + k;
-  let v = shades.get(key);
-  if (v) return v;
-  const n = parseInt(hex.slice(1, 7), 16),
-    f = x => Math.max(0, Math.min(255, Math.round(x * k)));
-  v = `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
-  shades.set(key, v);
-  return v;
 };
 const SKIP_ON_WALL = new Set(["window", "pictures", "noticeboard", "photo-wall", "wall-screen", "qa-cards"]);
 
@@ -3758,34 +3750,13 @@ function draw(t) {
   drawNames();
   if (bakedPx > BAKE_MAX) trimBaked();
 }
-// The light of the hour shown (the moment picked with the time button, else now; Yerevan time): how bright the windows'
-// light lies on the floor (sun, 0..1) and the tint over the whole picture (null by day: none). Looked up every few
-// seconds, between the hours below.
-const HOURS = [
-  // [minute of the day, tint (multiplied over the picture), sun]
-  [0, [190, 200, 236], 0],
-  [330, [190, 200, 236], 0],
-  [420, [234, 236, 241], 0.55],
-  [540, [255, 255, 255], 1],
-  [960, [255, 255, 255], 1],
-  [1080, [255, 255, 255], 0.85],
-  [1170, [240, 242, 247], 0.35],
-  [1230, [216, 221, 239], 0.08],
-  [1290, [190, 200, 236], 0],
-  [1440, [190, 200, 236], 0],
-];
+// The light of the hour shown (light.js; the moment picked with the time button, else now; Yerevan time). Looked up
+// every few seconds.
 let lightKept = { at: -1, pick: undefined, v: null };
 function lightNow() {
   const at = Math.floor(performance.now() / 3000);
   if (lightKept.v && lightKept.at === at && lightKept.pick === pickedAt) return lightKept.v;
-  const m = minutesOf(pickedAt || new Date());
-  let k = 1;
-  while (k < HOURS.length - 1 && HOURS[k][0] <= m) k++;
-  const [m0, c0, s0] = HOURS[k - 1],
-    [m1, c1, s1] = HOURS[k],
-    t = Math.max(0, Math.min(1, (m - m0) / (m1 - m0)));
-  const c = c0.map((v, i) => Math.round(v + (c1[i] - v) * t));
-  const v = { sun: s0 + (s1 - s0) * t, tint: c.every(x => x >= 252) ? null : `rgb(${c.join(",")})` };
+  const v = lightAt(minutesOf(pickedAt || new Date()));
   lightKept = { at, pick: pickedAt, v };
   return v;
 }
@@ -3967,17 +3938,8 @@ function softShadow(x, y, w, h, r, s) {
   }
 }
 // colours from a room's own: a pale glass of it for the plate, a deep shade of it for the writing
-const rgbOf = h =>
-  /^#[0-9a-f]{6}$/i.test(h || "") ? [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)) : [148, 163, 184];
-const mixRgb = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
-const rgba = (c, a = 1) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
 const WHITE = [255, 255, 255],
   INK = [27, 33, 48];
-const ru = (n, one, few, many) => {
-  const a = n % 10,
-    b = n % 100;
-  return `${n} ${a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many}`;
-};
 // who is in a room now (by name): students, teachers, staff
 function insideOf(name) {
   const c = { student: 0, teacher: 0, staff: 0 };
@@ -4020,7 +3982,6 @@ let plates = [],
 // The camera taken to a place (place.js: a link, the lessons' panel): a room's plate opens there; a person is kept in
 // view (on to the other floor if they take the stairs) and ringed for a while.
 let beacon = null; // { rb, until }
-const nameKey = s => groupKey(s).toLowerCase();
 function goRoom(name) {
   const key = nameKey(name);
   for (const w of [world, ...worlds.values()]) {
@@ -5021,7 +4982,6 @@ const office = new Map(); // day -> { at, groups, staff }
 // what the teachers and the staff wrote to show over their characters (the admin page's "Надпись над персонажем"):
 // the person's name in small letters -> the line. Today's answer brings them, so a new one shows within a minute.
 let says = new Map();
-const groupKey = g => (g ? String(g).split(/\s+/).filter(Boolean).join(" ") : "");
 const officeAsked = new Map(); // day -> the request on its way
 const officeFailed = new Map(); // day -> when the service last failed to answer
 function officeOf(day) {
