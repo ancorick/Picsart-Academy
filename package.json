@@ -1,0 +1,14 @@
+{
+  "name": "picsart-academy-office",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Picsart Academy AI office: the 2.5D map of the office (frontend/, static files) and its schedule service (backend/)",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "dev": "npx serve frontend",
+    "backend": "npm --prefix backend start",
+    "build": "node tools/stamp.mjs frontend",
+    "check": "node tools/check.mjs"
+  }
+}
