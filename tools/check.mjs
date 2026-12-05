@@ -168,6 +168,17 @@ async function browserChecks() {
       if (!p.errors.length) return;
       report("no errors with a link", false, p.errors.slice(0, 3).join(" | "));
     });
+    // the admin panel's editor: an item copied, turned and taken away, the floor made anew each time
+    await page(base, "1600,900", async p => {
+      await p.ready();
+      const r = JSON.parse(await p.eval(EDIT));
+      const ok = r.every(f => f.panel && f.made === 3 && f.solids.every(n => n > 100) && f.items[1] === f.items[0] + 1);
+      report(
+        "the editor: an item copied, turned and removed remakes the floor",
+        ok && !p.errors.length,
+        JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
+      );
+    });
     // the snow: the floor's own, all over it whatever the camera has just looked at
     await page(base + "&snow=1", "1600,900", async p => {
       await p.ready();
@@ -320,6 +331,34 @@ const SWEEP = `(async () => {
   o.setFloor(1);
   document.querySelector(".tb-close").click();
   return JSON.stringify(errs);
+})()`;
+// (the admin panel's editor on both floors: the first item of its list chosen; the three buttons under its fields are
+// turn, copy, remove. made: how many times the floor was made anew; items: the list's length before, with the copy, after)
+const EDIT = `(async () => {
+  const sl = ms => new Promise(r => setTimeout(r, ms)), o = __office, out = [];
+  for (const n of [1, 2]) {
+    o.setFloor(n); await sl(1500);
+    const admin = document.querySelector("[data-act=admin]"); admin.click(); await sl(800);
+    const panel = [...document.querySelectorAll(".house-admin")].find(e => !e.hidden);
+    const f = { floor: n, panel: !!panel, made: 0, solids: [], items: [] };
+    if (panel) {
+      const count = () => panel.querySelectorAll(".ha-item").length;
+      const press = async k => {
+        const before = o.world;
+        panel.querySelectorAll(".ha-sel .ha-row button")[k].click(); await sl(700);
+        if (o.world !== before) f.made++;
+        f.solids.push(o.world.solids.length);
+      };
+      panel.querySelector(".ha-item").click(); await sl(400);
+      f.items.push(count());
+      await press(1); f.items.push(count());   // a copy (it is the one chosen now)
+      await press(0);                          // turned
+      await press(2); f.items.push(count());   // removed
+      admin.click(); await sl(500);
+    }
+    out.push(f);
+  }
+  return JSON.stringify(out);
 })()`;
 // (the stairs, stepped by hand: an absent student of the second floor; a second-floor teacher with a lesson on the first)
 const STAIRS = `(() => {
