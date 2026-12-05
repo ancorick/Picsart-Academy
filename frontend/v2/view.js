@@ -121,7 +121,8 @@ function buildView(a) {
   // (a thin pale rim round the floor's outer edge, so the building's outline reads against the night: each room's
   // outline drawn wide here, under the floors, which cover all of it but the outer half of the outermost edges;
   // FEATURES.floorRim)
-  if (FEATURES.floorRim) {
+  // (not on the first floor's part seen from the second: its edge there is not the building's)
+  if (FEATURES.floorRim && !app.lowerMode) {
     // (out past the outer walls, which stand on the floor's edge: their foot is the building's edge on the screen)
     const rim = new Path2D(),
       OUT = 0.24;
