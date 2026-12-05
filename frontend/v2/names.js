@@ -7,6 +7,7 @@ import { rgbOf, mixRgb, rgba } from "./colour.js";
 import { ru, groupKey, nameKey } from "./words.js";
 import { overHead } from "./pictures.js";
 import { office, says } from "./lessons.js";
+import { popPlate } from "./intro.js";
 
 // The room names over everything, in screen pixels (crisp at any zoom): the name on a dark rounded plate with the
 // room's own colour as a small mark, the plan's name under it in a quieter line. They shrink and fade when far out.
@@ -178,6 +179,17 @@ function drawBeacon() {
   app.ctx.fill();
   app.ctx.globalAlpha = 1;
 }
+// In the first moments a plate comes growing about its own middle (intro.js): the canvas (screen pixels) scaled by v
+// about (sx, sy); popAt: so for the plate at `at` of camera space, false while it is not there yet
+function scaleAbout(v, sx, sy) {
+  const d = app.dpr;
+  app.ctx.setTransform(d * v, 0, 0, d * v, d * sx * (1 - v), d * sy * (1 - v));
+}
+function popAt(at, sx, sy) {
+  const v = popPlate(at);
+  if (v > 0 && v !== 1) scaleAbout(v, sx, sy);
+  return v > 0;
+}
 // (a text's width in a font, measured once: the plates ask for the same ones every frame)
 const textW = new Map();
 function widthOf(f, text) {
@@ -231,6 +243,7 @@ export function drawNames() {
       const sx = app.W / 2 + (rb.at[0] - app.cam.x) * z,
         sy = app.H / 2 + (rb.at[1] - app.cam.y) * z - overHead(rb) * z - 8;
       if (sx < -100 || sx > app.W + 100 || sy < -40 || sy > app.H + 40) continue;
+      if (!popAt(rb.at, sx, sy)) continue;
       const f = Math.min(13, Math.max(9, 10 * z)),
         d = f * 0.45;
       const w = widthOf(font(600, f), rb.person) + f * 1.3 + d + f * 0.4,
@@ -248,12 +261,13 @@ export function drawNames() {
       app.ctx.fill();
       app.ctx.fillStyle = "#1b2130";
       app.ctx.fillText(rb.person, x + f * 0.65 + d + f * 0.4, sy);
+      app.ctx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
     }
   // what a teacher or a member of staff wrote to show over their character: a speech bubble over the head (over the
   // teacher's name), its tail pointing down at them; long lines wrap, up to three
   if (!tight && says.size)
     for (const rb of app.world.robots) {
-      if (!rb.at || rb.out || rb.gone) continue;
+      if (!rb.at || rb.out || rb.gone || popPlate(rb.at) < 1) continue;
       const named = app.SHOW_TEACHER_NAMES && (rb.lessonTeacher || (rb.teacher && rb.realName)) && rb.person;
       const who = rb.staff ? rb.staff.name : named ? rb.person : "",
         text = who && says.get(groupKey(who).toLowerCase());
@@ -335,6 +349,8 @@ export function drawNames() {
     const sx = app.W / 2 + (n.at[0] - app.cam.x) * z,
       sy = app.H / 2 + (n.at[1] - app.cam.y) * z;
     if (sx < -300 || sx > app.W + 300 || sy < -120 || sy > app.H + 120) continue;
+    const pop = popPlate(n.at);
+    if (pop <= 0) continue;
     const l = app.world.live && app.world.live.get(n.key),
       hue = rgbOf(n.hue);
     const tag = l && !tight ? `до ${hhmm(l.to)}` : "";
@@ -363,6 +379,7 @@ export function drawNames() {
     if (at > 0) opens.push({ n, x, y, w, h, hue, l, sx, e });
     if (e >= 1) continue;
     app.ctx.globalAlpha = 1 - e;
+    if (pop !== 1) scaleAbout(pop, sx, sy);
     // the pill: pale glass of the room's colour, a thin ring of it
     softShadow(x, y, w, h, h / 2, tight ? 0.6 : 1.2);
     app.ctx.fillStyle = rgba(mixRgb(hue, WHITE, 0.8), 0.8);
@@ -405,6 +422,7 @@ export function drawNames() {
       app.ctx.arc(x + w - padX - dot * 0.4, cy, dot * 0.4, 0, Math.PI * 2);
       app.ctx.fill();
     }
+    if (pop !== 1) app.ctx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
   }
   app.ctx.globalAlpha = 1;
   for (const o of opens) drawPlateCard(o, font);

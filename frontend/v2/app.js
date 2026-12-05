@@ -23,6 +23,7 @@ import { share } from "./state.js";
 import { startFade, aimFade, fadeOver } from "./floorfade.js";
 import { setupMinimap, drawMinimap } from "./minimap.js";
 import { boot, bootStep } from "./boot.js";
+import { startIntro } from "./intro.js";
 import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
 import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding } from "./building.js";
 import { plates, cardBox, goRoom, nameOfPerson, goPerson, lessonsNow, setupNames } from "./names.js";
@@ -277,7 +278,10 @@ function frame(now) {
   drawEditing();
   fadeOver(cv, ctx, sky, now); // a floor changing: floorfade.js
   drawMinimap(); // the small map in the corner: minimap.js
-  if (boot) bootStep(now);
+  if (boot) {
+    bootStep(now);
+    if (!boot) startIntro(); // the card gone: the map comes piece by piece, intro.js
+  }
   // the tooltip follows the person under the pointer, also when they walk
   if (hoverAt && now - hoverClock > 120) {
     hoverClock = now;
@@ -438,6 +442,7 @@ if (new URLSearchParams(location.search).has("test"))
     camera,
     setFloor,
     marks: floorOneMarks,
+    intro: () => startIntro(true),
     get view() {
       return view;
     },

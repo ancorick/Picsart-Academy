@@ -70,6 +70,7 @@ app.js's `world`, read and, where a module changes it, set), runs the frame loop
 | `crowd.js`, `flights.js` | the people walking, the stairs walked between the floors |
 | `lessons.js`, `teachers.js`, `timebox.js` | the schedule and who goes where; the teachers' names; the day and time chooser |
 | `admin.js`, `logs.js`, `place.js`, `boot.js` | the admin panel; the logs; links and the lessons' panel; the card while loading |
+| `features.js` | the map's extras, each switched on or off there: `floorfade.js` (the floors change gently), `minimap.js` (the small map in the corner), `life.js` (steam, plants swaying, screens lit), `arrivals.js` (a lesson's doorways lit, "5/10"), `roof.js` (a closed room under a roof), `intro.js` (the first moments: the floor, the walls, the furniture, the people come one after another, each springing into its place) |
 
 A person can have their own avatar instead of a robot from v1's set: `AVATARS` in `v2/pictures.js` maps the name shown for
 them (a teacher's from the schedule, one of the staff's) to an avatar drawn in code in the same poses and size.
@@ -78,7 +79,7 @@ there keeps such people on the map always, with or without the office's list (Ra
 
 Before a push: `node tools/check.mjs` (every script parses, the backend's checks, then the map in headless Chrome:
 no errors through a long run of everything, the stairs walked both ways, a link to a room, the admin panel's editor,
-the hand on the map with Chrome's real mouse and keys, the snow, pictures of both floors and a phone in
+the hand on the map with Chrome's real mouse and keys, the snow, the first moments, pictures of both floors and a phone in
 `tools/check-out/`). `npm test` runs it after the lint, the types and the format check. Chrome is found where it usually is, or `CHROME=<path>`.
 
 The main page has an admin panel (the "Админ" button): the editor (`house-editor.js`), its items kept per floor. Pick an item and drag it, draw new ones, change size and height, turn, duplicate, delete,

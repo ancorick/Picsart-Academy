@@ -4,6 +4,7 @@ import { app } from "./state.js";
 import { PIECES } from "../house-pieces.js";
 import { drawVase } from "./vase.js";
 import { screenGlow } from "./life.js";
+import { bakeK } from "./intro.js";
 import { PX, ZPX, ROBOT_H, VC, VS, px, depth } from "./projection.js";
 import { img, avatarOf, picture, sized } from "./pictures.js";
 
@@ -180,7 +181,8 @@ function lapsOpen(s) {
   return key;
 }
 export function drawBaked(s) {
-  const [k] = app.base,
+  // (a thing growing into its place in the first moments: its picture is of the camera's own scale, intro.js)
+  const k = bakeK() || app.base[0],
     [x0, y0, x1, y1] = s.bb;
   let lvl = Math.pow(2, Math.ceil(Math.log2(k) * 4 - 1e-9) / 4);
   lvl = Math.min(lvl, 2048 / Math.max(1, x1 - x0 + 4), 2048 / Math.max(1, y1 - y0 + 4));

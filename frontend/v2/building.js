@@ -2,6 +2,7 @@
 // them), the light of the hour, the ground round the house. app.js's state: state.js.
 import { app } from "./state.js";
 import { drawDoorLights, drawCounts } from "./arrivals.js";
+import { introTick, popFloor, popShape, popPerson } from "./intro.js";
 import { minutesOf } from "../schedule-data.js";
 import { ZPX, ROBOT_H, CX, CY, setCentre, setStretch, px, depth } from "./projection.js";
 import { order } from "./order.js";
@@ -96,8 +97,11 @@ function drawStorey(w, t, dy, part = false) {
   app.cam.y = keep.y;
   app.setTurn(app.cam.a);
 }
+// the first moments going (intro.js): the floor, then what stands on it, each growing into its place
+let coming = false;
 export function draw(t) {
   app.frameNo++;
+  coming = introTick();
   app.setTurn(app.cam.a);
   const camNow = `${app.cam.x}|${app.cam.y}|${app.cam.z}|${app.cam.a}|${app.world.n}|${app.cv.width}`;
   app.bakeMore = camNow === app.camWas && app.cam.a === app.cam.aTo;
@@ -234,8 +238,17 @@ function drawBody(t, part = false) {
   }
   const seen = b => b[2] >= vx0 && b[0] <= vx1 && b[3] >= vy0 && b[1] <= vy1;
   layTextures();
-  drawGround(part, k, e, f);
-  for (const s of app.view.rugs) if (seen(s.bb)) drawSpriteShape(s);
+  const rugs = () => {
+    for (const s of app.view.rugs) if (seen(s.bb)) drawSpriteShape(s);
+  };
+  if (coming) {
+    // (painted directly, under the canvas scaled: the picture kept of the floor is of it standing)
+    popFloor(() => paint(app.view.ground));
+    popFloor(rugs, true);
+  } else {
+    drawGround(part, k, e, f);
+    rugs();
+  }
   app.ctx.setTransform(k, 0, 0, k, e, f);
   if (!part) drawDoorLights(t); // a lesson's doorways lit while its students come in: arrivals.js
   // everything standing, back to front: the still shapes are sorted already, the people slip in between
@@ -278,32 +291,34 @@ function drawBody(t, part = false) {
   app.world.vaseHit = null;
   app.bakeLeft = app.bakeMore ? 12 : 4;
   let i = 0;
+  const plain = s => {
+    if (s.sprite) drawSpriteShape(s);
+    else if (s.live) drawLive(s, t);
+    else if (s.bake) drawBaked(s);
+    else paint(s.parts);
+  };
+  // (in the first moments each comes growing into its place: intro.js)
+  const shape = s => {
+    if (!seen(s.bb) || !mine(s)) return;
+    if (coming) popShape(s, () => plain(s));
+    else plain(s);
+  };
+  const robot = rb => {
+    if (coming) popPerson(rb, () => drawRobot(rb, t, q));
+    else drawRobot(rb, t, q);
+  };
   const upTo = d => {
-    for (; i < shapes.length && shapes[i].d <= d; i++) {
-      const s = shapes[i];
-      if (!seen(s.bb) || !mine(s)) continue;
-      if (s.sprite) drawSpriteShape(s);
-      else if (s.live) drawLive(s, t);
-      else if (s.bake) drawBaked(s);
-      else paint(s.parts);
-    }
+    for (; i < shapes.length && shapes[i].d <= d; i++) shape(shapes[i]);
   };
   if (app.view.grid) {
-    const shape = s => {
-      if (!seen(s.bb) || !mine(s)) return;
-      if (s.sprite) drawSpriteShape(s);
-      else if (s.live) drawLive(s, t);
-      else if (s.bake) drawBaked(s);
-      else paint(s.parts);
-    };
     for (const [kind, it] of order(people, app.view)) {
-      if (kind) drawRobot(it, t, q);
+      if (kind) robot(it);
       else shape(shapes[it]);
     }
   } else {
     for (const rb of people) {
       upTo(rb.d);
-      drawRobot(rb, t, q);
+      robot(rb);
     }
     upTo(Infinity);
   }

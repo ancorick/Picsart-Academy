@@ -254,6 +254,22 @@ async function browserChecks() {
       await sleep(1500);
       await p.shot(join(OUT, "phone.png"));
       report("phone opens without errors", !p.errors.length, p.errors.slice(0, 3).join(" | "));
+      // the first moments (intro.js; off for the checks, begun here by hand): the map gone at its start, a part of it
+      // there on the way, all of it back at the end. How much of the canvas is not the sky (its corner's colour):
+      const INK = `(() => { const c = document.getElementById("map"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0, all = 0; for (let k = 0; k < d.length; k += 4 * 53) { all++; if (Math.abs(d[k] - d[0]) + Math.abs(d[k + 1] - d[1]) + Math.abs(d[k + 2] - d[2]) > 36) n++; } return n / all; })()`;
+      const still = await p.eval(INK);
+      await p.eval(`__office.intro(); 1`);
+      await sleep(120);
+      const start = await p.eval(INK);
+      await sleep(900);
+      const mid = await p.eval(INK);
+      await sleep(3000);
+      const end = await p.eval(INK);
+      report(
+        "the first moments: the map comes piece by piece and stands whole",
+        still > 0.1 && start < still * 0.15 && mid > start && Math.abs(end - still) < still * 0.05 && !p.errors.length,
+        JSON.stringify({ still, start, mid, end }, (k, v) => (typeof v === "number" ? +v.toFixed(3) : v)),
+      );
     });
   } finally {
     server.close();
