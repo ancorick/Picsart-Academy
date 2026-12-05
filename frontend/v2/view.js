@@ -4,7 +4,7 @@ import { app } from "./state.js";
 import { FEATURES } from "./features.js";
 import * as Reception from "./reception.js";
 import { WINDOWS1, WINDOWS2 } from "./windows.js";
-import { PX, VC, VS, stretch, setStretch, px } from "./projection.js";
+import { PX, ZPX, VC, VS, stretch, setStretch, px } from "./projection.js";
 import { orderShapes } from "./order.js";
 import { img, fresh, load, quarterOf, quarter, UNDER } from "./pictures.js";
 import { fitX } from "./building.js";
@@ -351,40 +351,86 @@ export function prewarm() {
 }
 
 // The building's outer edge, glowing softly like a white neon tube: a wide faint haze, a narrower brighter one, a
-// bright core. Only the edges with no floor past them. On the second floor: its own edges with neither its floor nor
-// the first floor's part seen under it past them (none round the void over the hall); and the first floor's part seen
-// from there gets its own outer edge (where the building's edge is the first floor's). Drawn under the floors, a little
-// out past the outer walls' foot (they stand on the floor's edge), so only its outer half shows, below the building.
+// bright core. Only the edges with no floor past them, drawn under the floors, a little out past the outer walls' foot
+// (they stand on the floor's edge), so only its outer half shows, below the building.
+// Seen from the second floor the edge is the building's outline as it shows there, the first floor's part a storey
+// lower on the screen (building.js):
+// - the second floor's own edge, but not where it would lie over the part or over the part's side (the side stands
+//   from the part's floor up to the second floor: on the screen, the part's place moved towards the camera by up to a
+//   storey);
+// - the part's own outer edge and, where they face the camera, its cut sides (the first floor goes on past them, not
+//   drawn), up to where the second floor comes over it on the screen: there the second floor's edge takes over;
+// - upright at a corner where the part's edge ends and the second floor's edge goes on a storey higher (the step
+//   seen from its side).
+// The ends are found exactly (looked for between two steps along the edge), so the pieces meet in corners.
 const RIM_OUT = 0.24, // tiles out from the floor's edge
-  RIM_STEP = 0.25; // tiles: how finely an edge is looked along
+  RIM_STEP = 0.25, // tiles: how finely an edge is looked along
+  RIM_EPS = 0.02; // tiles: slack where two edges lie on one line
 function rimOf(rooms) {
   const M = app.M,
-    rects = rooms.filter(r => !r.hole).map(r => [r.i0, r.j0, r.i0 + r.w, r.j0 + r.d]),
-    own = rooms.map(r => [r.i0, r.j0, r.i0 + r.w, r.j0 + r.d]),
-    // (the first floor's part seen from the second: metres of the first floor's plan; on the second's, UNDER-moved
-    // and fitted east-west as it is drawn there, building.js)
-    part = app.LOWER_PART,
-    partHere = part.map(([x0, y0, x1, y1]) => [
+    O = RIM_OUT,
+    low = app.lowerMode,
+    box = r => [r.i0, r.j0, r.i0 + r.w, r.j0 + r.d],
+    rects = rooms.filter(r => !r.hole).map(box),
+    own = rooms.map(box),
+    inside = (list, i, j, e = 0) => list.some(q => i > q[0] - e && i < q[2] + e && j > q[1] - e && j < q[3] + e),
+    // the first floor's part seen from the second, on the first floor's plan and on the second's (UNDER-moved and
+    // fitted east-west as it is drawn there, building.js)
+    part = app.LOWER_PART.map(b => b.map(v => v * M)),
+    partHere = app.LOWER_PART.map(([x0, y0, x1, y1]) => [
       (fitX(x0, 0, 1) + UNDER[0]) * M,
       (y0 + UNDER[1]) * M,
       (fitX(x1, 0, 1) + UNDER[0]) * M,
       (y1 + UNDER[1]) * M,
     ]),
-    inside = (list, i, j) => list.some(q => i > q[0] && i < q[2] && j > q[1] && j < q[3]);
-  // is there floor just past (i, j)? / is (i, j) an edge to draw at all?
-  let past, keep;
-  if (app.lowerMode) {
-    const seen = part.map(b => b.map(v => v * M));
-    past = (i, j) => inside(own, i, j);
-    keep = (i, j) => seen.some(q => i > q[0] - 0.05 && i < q[2] + 0.05 && j > q[1] - 0.05 && j < q[3] + 0.05);
-  } else {
-    // (a little wider: the second floor's edge over the void stands on the part's edge, give or take its walls)
-    const under = app.world.n === 2 ? partHere.map(([a, b, c, d]) => [a - 0.6, b - 0.6, c + 0.6, d + 0.6]) : [];
-    past = (i, j) => inside(own, i, j) || inside(under, i, j);
-    keep = () => true;
-  }
-  const line = new Path2D(),
-    O = RIM_OUT;
+    toUpper = (i, j) => [(fitX(i / M, 0, 1) + UNDER[0]) * M, j + UNDER[1] * M],
+    two = low ? app.worlds.get(2) : null,
+    upper = two ? two.L.rooms.filter(r => !r.hole).map(box) : [],
+    // a storey: the part is drawn that much lower; one tile lower on the screen is (gx, gy) tiles over the floor
+    // towards the camera
+    S = app.BACK_H,
+    gx = (ZPX / PX) * (VC + VS),
+    gy = (ZPX / PX) * (VC - VS);
+  // does the line from (i, j) to (i - di, j - dj) touch the box q grown by e?
+  const reaches = (q, e, i, j, di, dj) => {
+    let t0 = 0,
+      t1 = 1;
+    for (const [p, d, lo, hi] of [
+      [i, -di, q[0] - e, q[2] + e],
+      [j, -dj, q[1] - e, q[3] + e],
+    ]) {
+      if (Math.abs(d) < 1e-9) {
+        if (p < lo || p > hi) return false;
+        continue;
+      }
+      const a = (lo - p) / d,
+        b = (hi - p) / d;
+      t0 = Math.max(t0, Math.min(a, b));
+      t1 = Math.min(t1, Math.max(a, b));
+    }
+    return t0 <= t1;
+  };
+  // is the edge at (i, j), looking out along (nx, ny), one to light (no floor shown past it)?
+  const lit = (i, j, nx, ny) => {
+    const qi = i + nx * 0.3,
+      qj = j + ny * 0.3;
+    if (!low) return !inside(own, qi, qj);
+    if (!inside(part, i, j, 0.05)) return false;
+    if (!inside(own, qi, qj)) return true;
+    // (floor past it, but outside the part, so not drawn: the part's cut side, lit where it faces the camera)
+    return !inside(part, qi, qj) && nx * gx + ny * gy > 0.01;
+  };
+  // is the glow's own place (i, j) not the outline on the screen?
+  const hidden = low
+    ? (i, j) => {
+        // (the second floor comes over it, or its edge's glow does)
+        const [a, b] = toUpper(i, j);
+        return inside(upper, a + gx * S, b + gy * S, O + RIM_EPS);
+      }
+    : app.world.n === 2
+      ? (i, j) => partHere.some(q => reaches(q, O + RIM_EPS, i, j, gx * S, gy * S))
+      : () => false;
+  const line = new Path2D();
   for (const [x0, y0, x1, y1] of rects)
     for (const [ax, ay, bx, by, nx, ny] of [
       [x0, y0, x1, y0, 0, -1],
@@ -392,26 +438,72 @@ function rimOf(rooms) {
       [x1, y1, x0, y1, 0, 1],
       [x0, y1, x0, y0, -1, 0],
     ]) {
-      const len = Math.hypot(bx - ax, by - ay),
-        n = Math.max(1, Math.round(len / RIM_STEP)),
+      const len = Math.hypot(bx - ax, by - ay);
+      if (len < 1e-6) continue;
+      const n = Math.max(1, Math.ceil(len / RIM_STEP)),
         ux = (bx - ax) / len,
-        uy = (by - ay) / len;
+        uy = (by - ay) / len,
+        T = k => ((k + 0.5) / n) * len,
+        litAt = t => lit(ax + ux * t, ay + uy * t, nx, ny),
+        hidAt = t => hidden(ax + ux * t + nx * O, ay + uy * t + ny * O),
+        openAt = t => litAt(t) && !hidAt(t),
+        // where f turns true between no (false there) and yes (true there)
+        turn = (f, no, yes) => {
+          for (let m = 0; m < 16; m++) {
+            const mid = (no + yes) / 2;
+            if (f(mid)) yes = mid;
+            else no = mid;
+          }
+          return yes;
+        },
+        // the end of a run of open steps past step k, on the side s (-1: its start, 1: its end): where along the
+        // edge, and whether it is cut there by what is over it on the screen (else it is the edge's own end: drawn a
+        // wall's width longer, so the corners meet)
+        end = (k, s) => {
+          const tk = T(k),
+            out = k + s < 0 || k + s >= n,
+            tn = out ? (s < 0 ? 0 : len) : T(k + s);
+          let tb = tn;
+          if (!out) {
+            if (litAt(tn)) return { t: turn(openAt, tn, tk), cut: true, tb: tn };
+            tb = turn(litAt, tn, tk);
+          }
+          const te = tb + s * O;
+          if (hidAt(te)) return { t: turn(t => !hidAt(t), te, tk), cut: true, tb };
+          return { t: te, cut: false, tb };
+        },
+        at = (t, z = 0) => px(ax + ux * t + nx * O, ay + uy * t + ny * O, z),
+        // upright at an end: the part's own end (no other room's edge goes on from it), on a side facing the camera,
+        // the side round the corner not (the step is seen from its side), and the second floor going on past it a
+        // storey higher
+        upright = (e, s) =>
+          low &&
+          !e.cut &&
+          nx * gx + ny * gy > 0.01 &&
+          s * (ux * gx + uy * gy) < -0.01 &&
+          !litAt(e.tb + s * 0.5) &&
+          inside(upper, ...toUpper(ax + ux * (e.tb + s * 0.5) - nx * 0.3, ay + uy * (e.tb + s * 0.5) - ny * 0.3));
       let from = -1;
       for (let k = 0; k <= n; k++) {
-        const t = ((k + 0.5) / (n + 1)) * len,
-          ci = ax + ux * t,
-          cj = ay + uy * t,
-          open = k < n && keep(ci, cj) && !past(ci + nx * 0.3, cj + ny * 0.3);
+        const open = k < n && openAt(T(k));
         if (open && from < 0) from = k;
         if (!open && from >= 0) {
-          // (a run of open edge: drawn out past the walls, a wall's width longer at each end, so the corners meet)
-          const t0 = (from / n) * len - O,
-            t1 = (k / n) * len + O,
-            p = px(ax + ux * t0 + nx * O, ay + uy * t0 + ny * O, 0),
-            q = px(ax + ux * t1 + nx * O, ay + uy * t1 + ny * O, 0);
-          line.moveTo(p[0], p[1]);
-          line.lineTo(q[0], q[1]);
+          const e0 = end(from, -1),
+            e1 = end(k - 1, 1);
           from = -1;
+          if (e1.t - e0.t < 1e-3) continue;
+          const p = at(e0.t),
+            q = at(e1.t);
+          if (upright(e0, -1)) {
+            const top = at(e0.t, S);
+            line.moveTo(top[0], top[1]);
+            line.lineTo(p[0], p[1]);
+          } else line.moveTo(p[0], p[1]);
+          line.lineTo(q[0], q[1]);
+          if (upright(e1, 1)) {
+            const top = at(e1.t, S);
+            line.lineTo(top[0], top[1]);
+          }
         }
       }
     }
