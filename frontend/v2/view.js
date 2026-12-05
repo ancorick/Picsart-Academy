@@ -6,7 +6,8 @@ import * as Reception from "./reception.js";
 import { WINDOWS1, WINDOWS2 } from "./windows.js";
 import { PX, VC, VS, stretch, setStretch, px } from "./projection.js";
 import { orderShapes } from "./order.js";
-import { img, fresh, load, quarterOf, quarter } from "./pictures.js";
+import { img, fresh, load, quarterOf, quarter, UNDER } from "./pictures.js";
+import { fitX } from "./building.js";
 
 // ---------- the shapes for one turn of the camera ----------
 const CLOSED = /staff only/i; // a closed room, by its caption or name (floor.js)
@@ -119,7 +120,7 @@ function buildView(a) {
     ground.push({ path: app.pathOf(c.map(p => px(p[0], p[1], -0.25 * app.M))), fill: "rgba(40,55,85,.10)" });
   }
   // (a soft neon line along the building's outer edge, so the eye finds the building against the night; FEATURES.floorRim)
-  if (FEATURES.floorRim && !app.lowerMode) ground.push(...rimOf(L.rooms));
+  if (FEATURES.floorRim) ground.push(...rimOf(L.rooms));
   for (const r of [...L.rooms].sort((p, s) => (p.nested ? 1 : 0) - (s.nested ? 1 : 0))) {
     if (r.hole) continue;
     const pts = [
@@ -347,18 +348,38 @@ export function prewarm() {
   idle(step, { timeout: 400 });
 }
 
-// The building's outer edge, glowing softly like a neon tube: a wide faint haze, a narrower one, a thin bright core.
-// Only the edges with no floor past them, on this floor or the one seen under it (the second floor's edge round the
-// void over the hall looks down on the first floor: no line there). Drawn under the floors, a little out past the outer
-// walls' foot (they stand on the floor's edge), so only its outer half shows, below the building.
+// The building's outer edge, glowing softly like a white neon tube: a wide faint haze, a narrower brighter one, a
+// bright core. Only the edges with no floor past them. On the second floor: its own edges with neither its floor nor
+// the first floor's part seen under it past them (none round the void over the hall); and the first floor's part seen
+// from there gets its own outer edge (where the building's edge is the first floor's). Drawn under the floors, a little
+// out past the outer walls' foot (they stand on the floor's edge), so only its outer half shows, below the building.
 const RIM_OUT = 0.24, // tiles out from the floor's edge
   RIM_STEP = 0.25; // tiles: how finely an edge is looked along
 function rimOf(rooms) {
-  const rects = rooms.filter(r => !r.hole).map(r => [r.i0, r.j0, r.i0 + r.w, r.j0 + r.d]),
-    // (of the first floor, only its part seen from the second: metres, app.js)
-    below = app.world.n === 2 ? app.LOWER_PART.map(b => b.map(v => v * app.M)) : [],
-    any = [...rooms.map(r => [r.i0, r.j0, r.i0 + r.w, r.j0 + r.d]), ...below];
-  const floorAt = (i, j) => any.some(q => i > q[0] && i < q[2] && j > q[1] && j < q[3]);
+  const M = app.M,
+    rects = rooms.filter(r => !r.hole).map(r => [r.i0, r.j0, r.i0 + r.w, r.j0 + r.d]),
+    own = rooms.map(r => [r.i0, r.j0, r.i0 + r.w, r.j0 + r.d]),
+    // (the first floor's part seen from the second: metres of the first floor's plan; on the second's, UNDER-moved
+    // and fitted east-west as it is drawn there, building.js)
+    part = app.LOWER_PART,
+    partHere = part.map(([x0, y0, x1, y1]) => [
+      (fitX(x0, 0, 1) + UNDER[0]) * M,
+      (y0 + UNDER[1]) * M,
+      (fitX(x1, 0, 1) + UNDER[0]) * M,
+      (y1 + UNDER[1]) * M,
+    ]),
+    inside = (list, i, j) => list.some(q => i > q[0] && i < q[2] && j > q[1] && j < q[3]);
+  // is there floor just past (i, j)? / is (i, j) an edge to draw at all?
+  let past, keep;
+  if (app.lowerMode) {
+    const seen = part.map(b => b.map(v => v * M));
+    past = (i, j) => inside(own, i, j);
+    keep = (i, j) => seen.some(q => i > q[0] - 0.05 && i < q[2] + 0.05 && j > q[1] - 0.05 && j < q[3] + 0.05);
+  } else {
+    const under = app.world.n === 2 ? partHere : [];
+    past = (i, j) => inside(own, i, j) || inside(under, i, j);
+    keep = () => true;
+  }
   const line = new Path2D(),
     O = RIM_OUT;
   for (const [x0, y0, x1, y1] of rects)
@@ -375,7 +396,9 @@ function rimOf(rooms) {
       let from = -1;
       for (let k = 0; k <= n; k++) {
         const t = ((k + 0.5) / (n + 1)) * len,
-          open = k < n && !floorAt(ax + ux * t + nx * 0.3, ay + uy * t + ny * 0.3);
+          ci = ax + ux * t,
+          cj = ay + uy * t,
+          open = k < n && keep(ci, cj) && !past(ci + nx * 0.3, cj + ny * 0.3);
         if (open && from < 0) from = k;
         if (!open && from >= 0) {
           // (a run of open edge: drawn out past the walls, a wall's width longer at each end, so the corners meet)
@@ -389,10 +412,12 @@ function rimOf(rooms) {
         }
       }
     }
+  // (white light with some body: a wide cool haze, a warmer white glow, a bright tube with a hot core)
   return [
-    { path: line, stroke: "rgba(129, 140, 248, .07)", lw: 22 },
-    { path: line, stroke: "rgba(139, 152, 255, .16)", lw: 10 },
-    { path: line, stroke: "rgba(165, 180, 255, .55)", lw: 4 },
-    { path: line, stroke: "rgba(226, 232, 255, .8)", lw: 1.6 },
+    { path: line, stroke: "rgba(200, 215, 255, .06)", lw: 30 },
+    { path: line, stroke: "rgba(225, 233, 255, .11)", lw: 16 },
+    { path: line, stroke: "rgba(255, 255, 255, .22)", lw: 8 },
+    { path: line, stroke: "rgba(255, 255, 255, .7)", lw: 3.4 },
+    { path: line, stroke: "#ffffff", lw: 1.4 },
   ];
 }

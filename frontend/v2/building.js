@@ -1,5 +1,6 @@
 // The two floors as one building: a frame drawn (the floor shown, the first under the second, the stairs between
 // them), the light of the hour, the ground round the house. app.js's state: state.js.
+import { FEATURES } from "./features.js";
 import { app } from "./state.js";
 import { introTick, introLower, popFloor, popGround, popShape, popPerson, drawUnder } from "./intro.js";
 import { waveTick, waveLift } from "./lessonwave.js";
@@ -189,12 +190,15 @@ function drawBody(t, part = false) {
     const column = new Path2D(),
       bbP = [Infinity, Infinity, -Infinity, -Infinity];
     for (const [x0, y0, x1, y1] of LOWER_PART) {
-      const foot = [
-        [x0, y0],
-        [x1, y0],
-        [x1, y1],
-        [x0, y1],
-      ].map(([x, y]) => px(x * app.M, y * app.M, 0));
+      // (a little wider than the part to the south and the east, where the building's edge is: the glow along it shows
+      // whole, view.js)
+      const e = FEATURES.floorRim ? 0.7 : 0,
+        foot = [
+          [x0, y0],
+          [x1, y0],
+          [x1, y1],
+          [x0, y1],
+        ].map(([x, y]) => px(x * app.M + (x === x1 ? e : 0), y * app.M + (y === y1 ? e : 0), 0));
       const h = hull([...foot, ...foot.map(([x, y]) => [x, y - STOREY * ZPX])]);
       column.moveTo(h[0][0], h[0][1]);
       for (const q of h.slice(1)) column.lineTo(q[0], q[1]);
