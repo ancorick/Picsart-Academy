@@ -2,7 +2,8 @@
 // them), the light of the hour, the ground round the house. app.js's state: state.js.
 import { app } from "./state.js";
 import { drawDoorLights, drawCounts } from "./arrivals.js";
-import { introTick, introLower, popFloor, popGround, popShape, popPerson } from "./intro.js";
+import { introTick, introLower, popFloor, popGround, popShape, popPerson, drawUnder } from "./intro.js";
+import { bounceTick, wallBounce } from "./wallbounce.js";
 import { minutesOf } from "../schedule-data.js";
 import { ZPX, ROBOT_H, CX, CY, setCentre, setStretch, px, depth } from "./projection.js";
 import { order } from "./order.js";
@@ -98,10 +99,12 @@ function drawStorey(w, t, dy, part = false) {
   app.setTurn(app.cam.a);
 }
 // the first moments going (intro.js): the floor, then what stands on it, each growing into its place
-let going = false;
+let going = false,
+  bouncing = false; // the walls settling after a turn: wallbounce.js
 export function draw(t) {
   app.frameNo++;
   going = introTick();
+  bouncing = bounceTick();
   app.setTurn(app.cam.a);
   const camNow = `${app.cam.x}|${app.cam.y}|${app.cam.z}|${app.cam.a}|${app.world.n}|${app.cv.width}`;
   app.bakeMore = camNow === app.camWas && app.cam.a === app.cam.aTo;
@@ -303,7 +306,10 @@ function drawBody(t, part = false) {
   // (in the first moments each comes growing into its place: intro.js)
   const shape = s => {
     if (!seen(s.bb) || !mine(s)) return;
-    if (coming) popShape(s, () => plain(s));
+    if (coming) return popShape(s, () => plain(s));
+    // (moved for a moment: a wall settling after a turn)
+    const m = bouncing && !part ? wallBounce(s) : null;
+    if (m) drawUnder(m[0], m[1], m[2], m[3], m[4], () => plain(s));
     else plain(s);
   };
   const robot = rb => {

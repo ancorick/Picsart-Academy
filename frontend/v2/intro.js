@@ -105,7 +105,7 @@ function far(i, j) {
 // What `draw` paints, under the camera's canvas changed by x' = a x + tx, y' = b x + d y + ty (camera space). A plain
 // scale (b 0, a = d) is told to the pictures too (app.base: paint.js places them by it); a wall's shear is not: a
 // wall is plain paths.
-function under(a, b, d, tx, ty, draw) {
+export function drawUnder(a, b, d, tx, ty, draw) {
   const keep = app.base,
     [k, e, f] = keep,
     g = app.ctx;
@@ -131,7 +131,7 @@ export function popFloor(draw, even = false) {
   if (sx <= 0 || sy <= 0) return;
   if (sx === 1 && sy === 1) return draw();
   const [x, y] = px(app.world.centre[0], app.world.centre[1], 0);
-  under(sx, 0, sy, x * (1 - sx), y * (1 - sy), draw);
+  drawUnder(sx, 0, sy, x * (1 - sx), y * (1 - sy), draw);
 }
 
 /**
@@ -195,8 +195,8 @@ export function popShape(s, draw) {
   const v = spring((clock - o.at) / o.plan.time, o.plan.damp);
   if (v <= 0) return;
   if (v === 1) return draw();
-  if (o.wall) under(1, (1 - v) * o.m, v, 0, (1 - v) * o.c, draw);
-  else under(v, 0, v, o.x * (1 - v), o.y * (1 - v), draw);
+  if (o.wall) drawUnder(1, (1 - v) * o.m, v, 0, (1 - v) * o.c, draw);
+  else drawUnder(v, 0, v, o.x * (1 - v), o.y * (1 - v), draw);
 }
 
 /** A person, from where they stand (rb.at). @param {any} rb @param {() => void} draw */
@@ -212,7 +212,7 @@ export function popPerson(rb, draw) {
   const v = spring((clock - at) / PLAN.person.time, PLAN.person.damp);
   if (v <= 0) return;
   if (v === 1) return draw();
-  under(v, 0, v, rb.at[0] * (1 - v), rb.at[1] * (1 - v), draw);
+  drawUnder(v, 0, v, rb.at[0] * (1 - v), rb.at[1] * (1 - v), draw);
 }
 
 /**

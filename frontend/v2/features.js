@@ -11,6 +11,8 @@ export const FEATURES = {
   life: true,
   // a lesson's doorway lit while its students come in, "5/10" over its plate (arrivals.js)
   arrivals: true,
+  // after a turn of the camera the walls that rose go a little past their height and settle (wallbounce.js)
+  wallBounce: true,
   // a closed (Staff Only) room under a seamed roof, not a plain grey block (roof.js)
   roofs: true,
   // the first moments: the floor, the walls, the furniture, the people and the plates come one after another, each
