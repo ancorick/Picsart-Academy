@@ -109,10 +109,10 @@ export function draw(t) {
   const one = app.worlds.get(1),
     ms = t * 1000;
   if (app.world.n === 2 && one) {
-    app.laptopsInUse(one, ms);
+    laptopsInUse(one, ms);
     drawStorey(one, t, STOREY * ZPX, true);
   }
-  app.laptopsInUse(app.world, ms);
+  laptopsInUse(app.world, ms);
   drawBody(t);
   const z = app.cam.z;
   app.base = [app.dpr * z, app.dpr * (app.W / 2 - app.cam.x * z), app.dpr * (app.H / 2 - app.cam.y * z)];
@@ -323,4 +323,29 @@ export function setupBuilding() {
       ([x0, y0, x1, y1]) =>
         i > x0 * app.M - tol && i < x1 * app.M + tol && j > y0 * app.M - tol && j < y1 * app.M + tol,
     );
+}
+
+// A laptop is open in front of a person sitting at it (at their own seat, or a visitor sitting at a desk), and gone
+// from the empty places: it comes when someone sits down and goes when they get up.
+function laptopsInUse(world, now) {
+  // (looked at a few times a second, and only for a floor that is drawn)
+  if (now - world.lapsAt < 110) return;
+  world.lapsAt = now;
+  for (const list of world.laptops.values()) for (const l of list) l.on = false;
+  for (const rb of world.robots) {
+    if (rb.moving || rb.out || !rb.sitAt) continue;
+    const ci = Math.floor(rb.i),
+      cj = Math.floor(rb.j);
+    for (let a = ci - 1; a <= ci + 1; a++)
+      for (let b = cj - 1; b <= cj + 1; b++) {
+        for (const l of world.laptops.get(`${a}|${b}`) || []) {
+          const dx = rb.i - l.at[0],
+            dy = rb.j - l.at[1],
+            ux = l.user[0] - l.at[0],
+            uy = l.user[1] - l.at[1];
+          // close, and on the side the laptop faces
+          if (dx * dx + dy * dy < 0.95 * 0.95 && dx * ux + dy * uy > 0.1) l.on = true;
+        }
+      }
+  }
 }

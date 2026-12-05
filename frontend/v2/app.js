@@ -20,24 +20,13 @@ import { createFloorBuilder } from "./floor.js";
 import { groupKey } from "./words.js";
 import { createCamera } from "./camera.js";
 import { share } from "./state.js";
+import { boot, bootStep } from "./boot.js";
+import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
 import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding } from "./building.js";
 import { plates, cardBox, goRoom, nameOfPerson, goPerson, lessonsNow, setupNames } from "./names.js";
 import { GRAIN, SEATED_BACKS, setupPaint } from "./paint.js";
 import { exactTurn, currentView, prewarm } from "./view.js";
-import {
-  img,
-  imgAsked,
-  imgDone,
-  load,
-  COLUMN2,
-  UNDER,
-  FLIGHT,
-  LANDING,
-  flightOf,
-  flightUp,
-  extrasOf,
-  setupPictures,
-} from "./pictures.js";
+import { img, load, COLUMN2, UNDER, FLIGHT, LANDING, flightOf, flightUp, extrasOf, setupPictures } from "./pictures.js";
 import { hover, setupInput } from "./input.js";
 import { office, syncLessons } from "./lessons.js";
 import { nameTeachers, watchSchedule } from "./teachers.js";
@@ -75,7 +64,6 @@ share({
   hoverAt: [() => hoverAt, v => (hoverAt = v)],
   HUD: () => HUD,
   keys: () => keys,
-  laptopsInUse: () => laptopsInUse,
   lightNow: () => lightNow,
   load: () => load,
   logEvent: () => logEvent,
@@ -212,133 +200,43 @@ function worldOf(n) {
   return w;
 }
 
-// ---------- the floor: rooms, walls, furniture, people ----------
-// (the admin panel's changes are temporary, kept for this page only: every load starts from the standard items)
-function savedItems(f) {
-  return f.defaults();
-}
-
-const NORMAL = { j0: [0, -1], j1: [0, 1], i0: [-1, 0], i1: [1, 0] };
-const inside = (L, x, y) => L.rooms.some(r => x > r.i0 && x < r.i0 + r.w && y > r.j0 && y < r.j0 + r.d);
-function wallPieces(L) {
-  // every side of a walled room, minus its doors and open edges. Two rooms sharing a wall line give it twice, cut a
-  // little differently: the stretches on one line are joined, so each bit of wall is there once (twice-drawn walls on
-  // one plane had no order between them, and that tangled the order round them). A stretch with no room on one side
-  // is outside: it stands tall while it is at the back of the view.
-  const lines = new Map();
-  for (const r of L.rooms) {
-    if (r.walls === false) continue;
-    const i1 = r.i0 + r.w,
-      j1 = r.j0 + r.d;
-    // h: a line of constant j (along i), v: of constant i (along j); [where, from, to]
-    const sides = {
-      j0: ["h", r.j0, r.i0, i1],
-      j1: ["h", j1, r.i0, i1],
-      i0: ["v", r.i0, r.j0, j1],
-      i1: ["v", i1, r.j0, j1],
-    };
-    for (const [side, [o, at, from, to]] of Object.entries(sides)) {
-      let parts = [[from, to]];
-      for (const d of r.doors) {
-        if (d.side !== side) continue;
-        const s = from + d.at - (d.w || 1),
-          e = from + d.at + (d.w || 1);
-        parts = parts.flatMap(([p, q]) =>
-          e <= p || s >= q ? [[p, q]] : [...(s > p ? [[p, s]] : []), ...(e < q ? [[e, q]] : [])],
-        );
-      }
-      const key = `${o}${Math.round(at * 50)}`;
-      if (!lines.has(key)) lines.set(key, { o, at, segs: [] });
-      for (const [p, q] of parts) if (q - p >= 0.05) lines.get(key).segs.push([p, q]);
-    }
-  }
-  const out = [];
-  for (const { o, at, segs } of lines.values()) {
-    // the joined stretches, cut where any piece ended, each bit told inside or outside
-    const cuts = [...new Set(segs.flatMap(([p, q]) => [p, q]))].sort((a, b) => a - b);
-    const bits = [];
-    for (let k = 0; k + 1 < cuts.length; k++) {
-      const p = cuts[k],
-        q = cuts[k + 1],
-        m = (p + q) / 2;
-      if (q - p < 0.01 || !segs.some(([a, b]) => a <= m && m <= b)) continue;
-      const P = o === "h" ? [m, at] : [at, m],
-        N = o === "h" ? [0, 1] : [1, 0];
-      const plus = inside(L, P[0] + N[0] * 0.3, P[1] + N[1] * 0.3),
-        minus = inside(L, P[0] - N[0] * 0.3, P[1] - N[1] * 0.3);
-      const n = plus && !minus ? [-N[0], -N[1]] : minus && !plus ? N : null;
-      const last = bits[bits.length - 1];
-      if (last && Math.abs(last.q - p) < 0.01 && String(last.n) === String(n)) last.q = q;
-      else bits.push({ p, q, n });
-    }
-    for (const { p, q, n } of bits) {
-      const A = o === "h" ? [p, at] : [at, p],
-        B = o === "h" ? [q, at] : [at, q];
-      out.push({ A, B, n: n || [0, 0], outside: !!n });
-    }
-  }
-  return out;
-}
-
-// Furniture without a picture is drawn as simple shapes.
-const PIECE = {
-  chair: { h: 0.45, c: "#3d4350", back: 0.95 },
-  armchair: { h: 0.45, c: "#d9c6a5", back: 0.8 },
-  sofa: { h: 0.42, c: "#e8833a", back: 0.8 },
-  bookshelf: { h: 1.9, c: "#b9773d" },
-  sideboard: { h: 0.8, c: "#c58a4a" },
-  kitchen: { h: 0.9, c: "#f4f4f4" },
-  fridge: { h: 1.8, c: "#f4f6f8" },
-  "water-cooler": { h: 1.15, c: "#7cc4ef", round: true },
-  whiteboard: { h: 1.6, c: "#ffffff", panel: true },
-  "photo-backdrop": { h: 2.0, c: "#f4a6c6", panel: true },
-  "ring-light": { h: 1.5, c: "#cfd3da", round: true, thin: true },
-  "coffee-table": { h: 0.4, c: "#c99a5b", round: true },
-  "meeting-table": { h: 0.74, c: "#d8b682", round: true },
-  "work-desk": { h: 0.74, c: "#f1f2f5", desk: true },
-  "work-desk-front": { h: 0.74, c: "#f1f2f5", desk: true },
-  "ceo-desk": { h: 0.76, c: "#8a5a34", desk: true },
-  "platform-pod": { h: 0.74, c: "#f1f2f5", desk: true },
-  "plant-small": { h: 0.5, c: "#3fa65a", plant: true },
-  "plant-medium": { h: 0.8, c: "#3fa65a", plant: true },
-  "plant-tall": { h: 1.3, c: "#2f9450", plant: true },
-};
-const SKIP_ON_WALL = new Set(["window", "pictures", "noticeboard", "photo-wall", "wall-screen", "qa-cards"]);
-
-// (of pictures.js, changed by app.js too)
-// A few new copies per frame at most (recoloured pictures, mipmaps), so a zoom or a first frame does not stall.
+// ---------- the map's state the modules change (state.js), kept here ----------
+// (pictures.js) A few new copies per frame at most (recoloured pictures, mipmaps), so a zoom or a first frame does not
+// stall.
 let budget = 0;
-// the pictures: v1's furniture models and robots: pictures.js
-setupPictures();
-// ---------- projection: projection.js ----------
-const setTurn = a => turnTo(a, world.centre);
-
-// ---------- what is in front of what: order.js ----------
-
-// the shapes for one turn of the camera: view.js
-// (of paint.js, changed by app.js too)
-// (bakeLeft: the milliseconds of painting pictures this frame may still take; the time counted is the pictures' own,
-// not the frame's: counted from the frame's start, a slow phone spent it on the rest and baked almost nothing, and so
-// painted hundreds of things anew every frame for good. bakeMore: the camera stood still since the last frame: more of
-// the frame for the pictures (they cost about what painting the things directly does, and only once), not all of it
-// (after a turn hundreds want theirs at once: one long frame)
+// (paint.js) bakeLeft: the milliseconds of painting pictures this frame may still take; the time counted is the
+// pictures' own, not the frame's: counted from the frame's start, a slow phone spent it on the rest and baked almost
+// nothing, and so painted hundreds of things anew every frame for good. bakeMore: the camera stood still since the last
+// frame: more of the frame for the pictures (they cost about what painting the things directly does, and only once),
+// not all of it (after a turn hundreds want theirs at once: one long frame)
 let bakeLeft = 0;
 let bakeMore = false;
 let frameNo = 0;
 let camWas = "";
 let base = [1, 0, 0]; // the camera transform: scale, shift x, shift y (device pixels)
-// drawing: the shapes, the pictures, the robots: paint.js
-setupPaint();
-// (of building.js, changed by app.js too)
-// drawing the first floor as seen from the second: its flight between the floors in place of its own, the walls round
-// the void standing up to the second floor (views made so are kept apart)
+// (building.js) drawing the first floor as seen from the second: its flight between the floors in place of its own,
+// the walls round the void standing up to the second floor (views made so are kept apart)
 let lowerMode = false;
-// the two floors as one building: a frame drawn, the light, the ground: building.js
-setupBuilding();
-// (of names.js, changed by app.js too)
+// (names.js)
 let plateHover = null; // the room whose plate is under the pointer (its card opens)
-// the rooms' plates and cards, the people's names, the beacon: names.js
-setupNames();
+// (admin.js) pendingCustom: the admin panel's change, the floor made anew with it at the next frame; editing: a drag in
+// the editor is on
+let pendingCustom = null;
+let editing = false;
+// (lessons.js) the rooms' schedule; the moment chosen with the time button (null: now)
+let schedule = null;
+let pickedAt = null;
+// (projection.js) the map turned round the shown floor's centre
+const setTurn = a => turnTo(a, world.centre);
+
+// ---------- the modules' own start, in the order the page always made it ----------
+setupPictures(); // v1's pictures loaded, the furniture drawn in code: pictures.js
+setupPaint(); // drawing: paint.js
+setupBuilding(); // the two floors as one building, a frame drawn: building.js
+setupNames(); // the rooms' plates and cards, the people's names, the beacon: names.js
+// (the walls and the plain furniture: walls.js; the shapes for a turn of the camera: view.js; the card of the first
+// moments: boot.js)
+
 // ---------- camera: camera.js ----------
 const camera = createCamera(
   cam,
@@ -356,57 +254,6 @@ const camera = createCamera(
   { HUD, Z_MAX, px, unproject, setTurn },
 );
 const { clampZ, homeZ, clampCam, fitView, zoomAt, turn, keys } = camera;
-
-// A laptop is open in front of a person sitting at it (at their own seat, or a visitor sitting at a desk), and gone
-// from the empty places: it comes when someone sits down and goes when they get up.
-function laptopsInUse(world, now) {
-  // (looked at a few times a second, and only for a floor that is drawn)
-  if (now - world.lapsAt < 110) return;
-  world.lapsAt = now;
-  for (const list of world.laptops.values()) for (const l of list) l.on = false;
-  for (const rb of world.robots) {
-    if (rb.moving || rb.out || !rb.sitAt) continue;
-    const ci = Math.floor(rb.i),
-      cj = Math.floor(rb.j);
-    for (let a = ci - 1; a <= ci + 1; a++)
-      for (let b = cj - 1; b <= cj + 1; b++) {
-        for (const l of world.laptops.get(`${a}|${b}`) || []) {
-          const dx = rb.i - l.at[0],
-            dy = rb.j - l.at[1],
-            ux = l.user[0] - l.at[0],
-            uy = l.user[1] - l.at[1];
-          // close, and on the side the laptop faces
-          if (dx * dx + dy * dy < 0.95 * 0.95 && dx * ux + dy * uy > 0.1) l.on = true;
-        }
-      }
-  }
-}
-
-// ---------- the first moments ----------
-// A card over the map (index.html, #boot) while the pictures the first frames ask for are on their way: its bar fills
-// as they come, and it fades when all are here and drawn (or after twelve seconds, whatever came).
-let boot = document.getElementById("boot"),
-  bootQuiet = 0,
-  bootFrames = 0,
-  bootShown = -1;
-const bootBar = document.getElementById("boot-bar"),
-  bootStart = performance.now();
-function bootStep(now) {
-  bootFrames++;
-  const all = imgAsked > 0 && imgDone >= imgAsked,
-    share = imgAsked ? Math.round((100 * imgDone) / imgAsked) : 0;
-  if (bootBar && share !== bootShown) {
-    bootShown = share;
-    bootBar.style.width = `${Math.max(4, share)}%`;
-  }
-  if (!all || !bootQuiet) bootQuiet = now;
-  if ((all && bootFrames > 3 && now - bootQuiet > 250) || now - bootStart > 12000) {
-    const el = boot;
-    boot = null;
-    el.classList.add("done");
-    setTimeout(() => el.remove(), 700);
-  }
-}
 
 // ---------- loop, input ----------
 let last = performance.now(),
@@ -463,17 +310,10 @@ function setFloor(n) {
   if (wasOpen) editors[n].toggle(true);
 }
 
-// the buttons, the keys, the pointer (drag, pinch, wheel) and the hover tip: input.js
-setupInput();
-// (of admin.js, changed by app.js too)
-let pendingCustom = null;
-let editing = false;
-// the admin panel: admin.js
-setupAdmin();
-// (of lessons.js, changed by app.js too)
-let schedule = null;
-let pickedAt = null; // pickedAt: the moment chosen with the time button (null: now)
-// the schedule: people go to the lessons: lessons.js
+// ---------- the hand and the panels ----------
+setupInput(); // the buttons, the keys, the pointer (drag, pinch, wheel) and the hover tip: input.js
+setupAdmin(); // the admin panel: admin.js
+
 // ---------- the logs: rooms now, the day's lessons, what people do ----------
 // where people leave a floor and come in again (metres): the main door, the stairs
 const EXITS = { 1: [18.32, 19.1], 2: [17.35, 10.7] };
@@ -547,7 +387,8 @@ function logEvent(n, e) {
 
 // the day and time chooser, the panels and the menu of the buttons: timebox.js
 setupTimeBox();
-// the teachers' names and the schedule kept fresh: teachers.js
+
+// ---------- the start ----------
 resize();
 for (const n of [1, 2]) worldOf(n);
 let start = 1;
@@ -558,7 +399,7 @@ try {
 }
 setFloor(start);
 requestAnimationFrame(frame);
-watchSchedule();
+watchSchedule(); // the teachers' names and the schedule kept fresh: teachers.js
 setTimeout(prewarm, 4000);
 // (the site's checks, tools/check.mjs: with ?test in the address the page lets them see its insides and set the camera)
 if (new URLSearchParams(location.search).has("test"))
