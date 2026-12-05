@@ -9,7 +9,7 @@ export const FEATURES = {
   minimap: true,
   // steam over the kitchen's coffee, the plants swaying, the open laptops' screens alive (life.js)
   life: true,
-  // a lesson's doorway lit while its students come in, "5/10" over its plate (arrivals.js)
+  // a lesson's doorway lit while its students come in (arrivals.js)
   arrivals: true,
   // a lesson beginning: a wave of hops runs along its room's tables and people, its plate jumps (lessonwave.js)
   lessonWave: true,
@@ -21,9 +21,8 @@ export const FEATURES = {
   stairSteps: true,
   // a closed (Staff Only) room under a seamed roof, not a plain grey block (roof.js)
   roofs: true,
-  // in the evening the rooms' floors are lit warm, the lights going on room after room in a wave, and out the same way
-  // at the day's end (roomlights.js)
-  roomLights: true,
+  // the loading card turns into the floor: it grows to the floor's footprint as the floor comes up there (boot.js)
+  bootToFloor: true,
   // the first moments: the floor, the walls, the furniture, the people and the plates come one after another, each
   // growing a little past its size and springing back (intro.js)
   intro: true,

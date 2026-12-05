@@ -1,13 +1,11 @@
 // A lesson's students coming in (FEATURES.arrivals): while they are on their way to its room, its doorways are lit (a
-// warm light falls out of them onto the floor) and a small "5/10" by the room's plate counts who has sat down; when
-// all are in, it shows green for a moment and goes. A lesson found going on when the map opens (its people put in
-// place at once) shows nothing. app.js's state: state.js.
+// warm light falls out of them onto the floor). A lesson found going on when the map opens (its people put in place at
+// once) shows nothing. app.js's state: state.js.
 import { app } from "./state.js";
 import { px } from "./projection.js";
 import { FEATURES } from "./features.js";
 
-const DONE_FOR = 3000, // ms the full count stays
-  FADE = 600; // ms the light comes and goes in
+const FADE = 600; // ms the light comes and goes in
 // room name -> { coming: seen on their way, done: when all were in, light: 0..1 }
 const rooms = new Map();
 let lastAt = 0;
@@ -85,42 +83,4 @@ export function drawDoorLights(t) {
       }
     }
   }
-}
-
-/** The count by a room's plate (screen pixels; after the plates are drawn). */
-export function drawCounts() {
-  if (!FEATURES.arrivals || !app.world) return;
-  const g = app.ctx,
-    now = performance.now();
-  g.save();
-  g.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
-  for (const p of app.plates) {
-    const s = rooms.get(p.key);
-    if (!s || !s.coming || !s.n || !s.n.all) continue;
-    const full = s.n.inside >= s.n.all;
-    if (full && (!s.done || now - s.done > DONE_FOR)) continue;
-    const fade = full ? Math.min(1, (DONE_FOR - (now - s.done)) / 500) : 1,
-      text = `${s.n.inside}/${s.n.all}${full ? " ✓" : ""}`,
-      h = Math.max(14, p.h),
-      fs = Math.round(h * 0.6);
-    g.font = `700 ${fs}px Inter, "Segoe UI", system-ui, sans-serif`;
-    const w = g.measureText(text).width + h * 0.7,
-      x = p.x + p.w + 4,
-      y = p.y + (p.h - h) / 2;
-    g.globalAlpha = fade;
-    g.beginPath();
-    g.roundRect(x, y, w, h, h / 2);
-    g.fillStyle = full ? "#16a34a" : "rgba(22, 35, 59, 0.88)";
-    g.fill();
-    // how many are in, as a bar along its foot
-    if (!full) {
-      g.fillStyle = "#fbbf24";
-      g.fillRect(x + h * 0.35, y + h - 2.5, (w - h * 0.7) * (s.n.inside / s.n.all), 1.5);
-    }
-    g.fillStyle = "#ffffff";
-    g.textBaseline = "middle";
-    g.fillText(text, x + h * 0.35, y + h / 2 + 0.5);
-    g.globalAlpha = 1;
-  }
-  g.restore();
 }
