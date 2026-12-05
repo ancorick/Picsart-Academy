@@ -61,7 +61,7 @@ async function copy(text, btn) {
 function went(kind, got) {
   if (!got) return got;
   remember(kind, got);
-  if (narrow.matches && open) head.click();
+  if (narrow.matches && open) shut();
   return got;
 }
 function goRoom(name) {
@@ -117,12 +117,21 @@ const head = h(
   h("span", { class: "nw-fold", "aria-hidden": "true" }, "▾"),
 );
 const list = h("div", { class: "nw-body", id: "now-list" });
-const panel = h("section", { class: "now", "aria-label": "Уроки сейчас" }, head, list);
+// (a phone: open, the panel is a sheet up from the bottom over a shade on the map; the grip on its top edge)
+const grip = h("div", { class: "nw-grip", "aria-hidden": "true" });
+const panel = h("section", { class: "now", "aria-label": "Уроки сейчас" }, grip, head, list);
 panel.classList.toggle("open", open);
-document.body.append(panel);
-head.addEventListener("click", () => {
-  open = !open;
+const shade = h("div", { class: "nw-shade", "aria-hidden": "true" });
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const sheet = () => narrow.matches && open;
+shade.hidden = !sheet();
+document.body.append(shade, panel);
+function setOpen(v) {
+  open = v;
   panel.classList.toggle("open", open);
+  panel.classList.remove("shut");
+  panel.style.transform = "";
+  shade.hidden = !sheet();
   head.setAttribute("aria-expanded", String(open));
   try {
     localStorage.setItem("office-now-open", open ? "1" : "0");
@@ -131,7 +140,63 @@ head.addEventListener("click", () => {
   }
   shown = "";
   paint();
+}
+// the sheet shut on a phone: it slides down first (from where a finger left it)
+function shut() {
+  if (!sheet() || calm.matches) return setOpen(false);
+  panel.classList.add("shut");
+  panel.style.transform = "";
+  shade.classList.add("shut");
+  setTimeout(() => {
+    shade.classList.remove("shut");
+    setOpen(false);
+  }, 200);
+}
+let dragged = false;
+head.addEventListener("click", () => {
+  if (dragged) return; // (the end of a pull, not a tap)
+  if (open) shut();
+  else setOpen(true);
 });
+shade.addEventListener("click", () => open && shut());
+narrow.addEventListener("change", () => (shade.hidden = !sheet()));
+// pulled down by its top (the grip or the head): it follows the finger, and shuts if let go low enough or fast
+{
+  let from = null;
+  const down = e => {
+    if (!sheet()) return;
+    from = { y: e.clientY, t: performance.now(), id: e.pointerId };
+    dragged = false;
+    // (held from the start: the finger soon leaves the head it pulls)
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = e => {
+    if (!from || e.pointerId !== from.id) return;
+    const dy = Math.max(0, e.clientY - from.y);
+    if (dy > 6 && !dragged) {
+      dragged = true;
+      panel.classList.add("pull");
+    }
+    if (dragged) panel.style.transform = `translateY(${dy}px)`;
+  };
+  const up = e => {
+    if (!from || e.pointerId !== from.id) return;
+    const dy = Math.max(0, e.clientY - from.y),
+      fast = dy / Math.max(1, performance.now() - from.t) > 0.6;
+    from = null;
+    panel.classList.remove("pull");
+    if (dragged && (dy > panel.offsetHeight * 0.25 || dy > 90 || fast)) shut();
+    else panel.style.transform = "";
+    // (the click that follows a pull is not a tap)
+    setTimeout(() => (dragged = false), 0);
+  };
+  for (const el of [grip, head]) {
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  }
+}
 
 // (a chain link, drawn: the button that copies the link to a room)
 const ICON =
