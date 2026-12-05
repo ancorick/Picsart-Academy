@@ -231,6 +231,7 @@ export function makeSofa(ci, cj, M, lateral = 0.7) {
   for (let k = 0; k + 1 < slices.length; k++)
     slices[k].grooveNext = joints.some(j => Math.abs((slices[k].s + slices[k + 1].s) / 2 - j) < 0.004);
   // to the floor: metres to tiles, local (x across, y along) to (i, j)
+  /** @param {number[]} p  [x, y] in the sofa's own metres */
   const toFloor = ([x, y]) => [ci + x * M, cj + y * M];
   for (const sl of slices) {
     sl.P = toFloor(sl.p);

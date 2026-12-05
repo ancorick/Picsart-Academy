@@ -1,3 +1,4 @@
+// @ts-nocheck  (not typed yet: 7 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // Аудитория Claude Shannon (the plan's Classroom 2 on the second floor, with the open end of the hallway south of it)
 // for v2, as in its photos (docs/claude-shannon). Sizes in metres; the room is x 24.9..30.7, y 0..8.93: its west wall
 // (to Donald Knuth, since that room's renovation) and the glass partition go on in one line; the way in is the glass

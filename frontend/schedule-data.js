@@ -40,7 +40,7 @@ function dayList(items, key) {
   for (const s of items) {
     const a = new Date(s.startDate),
       b = new Date(s.endDate);
-    if (isNaN(a) || isNaN(b)) continue;
+    if (isNaN(+a) || isNaN(+b)) continue;
     const first = dayOf(a),
       last = dayOf(b);
     const on = s.isOneTime ? first === key : first <= key && key <= last && (s.repeatDays || []).includes(wd);

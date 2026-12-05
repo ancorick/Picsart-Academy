@@ -1,3 +1,4 @@
+// @ts-nocheck  (not typed yet: 9 places the type checker cannot follow. To take it on: remove this line, npm run types)
 import { inRoom, footprint, sidePoint } from "./house-layout.js";
 
 const SOFT = new Set(["chair", "sofa", "armchair"]);

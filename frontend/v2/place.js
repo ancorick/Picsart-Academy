@@ -77,7 +77,7 @@ function goPerson(name) {
 const asked = new URL(location.href).searchParams;
 let again = false;
 try {
-  again = performance.getEntriesByType("navigation")[0].type === "reload";
+  again = /** @type {PerformanceNavigationTiming} */ (performance.getEntriesByType("navigation")[0]).type === "reload";
 } catch (e) {
   /* no such API: as a first visit */
 }

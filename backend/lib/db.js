@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 export function openDb(dir) {
   if (dir !== ":memory:") mkdirSync(dir, { recursive: true });
+  /** @type {DatabaseSync & { tx?: (f: () => any) => any }} */
   const db = new DatabaseSync(dir === ":memory:" ? ":memory:" : join(dir, "office.db"));
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
   db.exec(SCHEMA);

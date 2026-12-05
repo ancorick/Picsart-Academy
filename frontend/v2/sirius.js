@@ -146,12 +146,12 @@ export function makeSirius(M) {
     at(10.74, 10.92, 1.42, 1.66, 0.001, 0.003, [250, 250, 248]);
     for (let z = 1.46; z < 1.62; z += 0.025) at(10.76, 10.9, z, z + 0.007, 0.003, 0.004, [110, 110, 116]);
     at(10.72, 10.94, 1.18, 1.21, 0.001, 0.08, [26, 26, 29]); // the shelf
-    for (const [y, c] of [
+    for (const [y, c] of /** @type {[number, number[]][]} */ ([
       [10.75, [30, 60, 160]],
       [10.79, [30, 30, 34]],
       [10.83, [190, 40, 40]],
       [10.87, [40, 130, 70]],
-    ])
+    ]))
       at(y, y + 0.022, 1.21, 1.33, 0.02, 0.042, c);
     at(9.38, 9.5, 0.32, 0.4, 0.001, 0.012, [246, 246, 244]); // the socket
     onWall([-1, 0]);
@@ -209,10 +209,10 @@ export function makeSirius(M) {
     solids.push(whole());
     block(x0, x1, y0, y1);
     for (const x of CHAIR_X)
-      for (const [cy, north] of [
+      for (const [cy, north] of /** @type {[number, boolean][]} */ ([
         [CHAIR_Y[0], true],
         [CHAIR_Y[1], false],
-      ]) {
+      ])) {
         chairs.push({ ci: T(x), cj: T(cy), L: T(0.42), D: T(0.42), style: "cantilever", black: true });
         // the place: the sitter looks at the table (north of it: south, +j; south of it: north, -j)
         places.push({ kind: "desk", i: T(x), j: T(cy + (north ? 0.15 : -0.04)), flip: false, back: !north });

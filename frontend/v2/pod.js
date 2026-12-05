@@ -1,3 +1,4 @@
+// @ts-nocheck  (not typed yet: 5 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // The mobile acoustic pod in the hall and the recycling bin beside it (photos sent in chat, the hall by the water
 // cooler), for v2's first floor:
 // - in plan a square with rounded corners, on castors, open at the top: charcoal felt in vertical pleats (they catch

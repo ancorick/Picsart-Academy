@@ -118,8 +118,8 @@ async function browserChecks() {
     res.writeHead(200, { "Content-Type": TYPES[extname(file)] || "application/octet-stream" });
     res.end(readFileSync(file));
   });
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  const base = `http://127.0.0.1:${server.address().port}/?test${backend ? `&backend=${encodeURIComponent(backend)}` : ""}`;
+  await new Promise(r => server.listen(0, "127.0.0.1", () => r(null)));
+  const base = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (server.address()).port}/?test${backend ? `&backend=${encodeURIComponent(backend)}` : ""}`;
   mkdirSync(OUT, { recursive: true });
   try {
     // the long run: errors, the stairs

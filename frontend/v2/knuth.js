@@ -103,6 +103,7 @@ const inPoly = (u, v, pts) => {
   return c;
 };
 // distance from (u, v) to the segment a-b
+/** @param {number} u  @param {number} v  @param {number[]} a  @param {number[]} b */
 const segD = (u, v, [au, av], [bu, bv]) => {
   const du = bu - au,
     dv = bv - av,

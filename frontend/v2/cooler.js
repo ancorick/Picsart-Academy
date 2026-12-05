@@ -1,3 +1,4 @@
+// @ts-nocheck  (not typed yet: 7 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // The water corner of Аудитория Ada Lovelace (docs/ada-lovelace, the photo of the cooler), drawn entirely in code like
 // the vase (the hall's cooler is the same one in white): the black floor-standing water cooler with its blue 19-litre bottle (ridges, a handle, water inside), the
 // cup dispenser on the column beside it (a clear tube of white cups between a beige cap and holder, a cup sticking out

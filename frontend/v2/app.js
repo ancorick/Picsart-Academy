@@ -1,3 +1,4 @@
+// @ts-nocheck  (not typed yet: 71 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // v2: the same office drawn another way, to compare with v1.
 // The data is v1's: the floor plans (house-floor.js), the furniture (the admin editor's saved items or the defaults),
 // the people and how they walk (house-walk.js), the furniture pictures and the robots (piecesV2/). New is the drawing

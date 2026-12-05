@@ -1,3 +1,4 @@
+// @ts-nocheck  (not typed yet: 16 places the type checker cannot follow. To take it on: remove this line, npm run types)
 export const TW = 64,
   TH = 32;
 export const P = (i, j) => [((i - j) * TW) / 2, ((i + j) * TH) / 2];

@@ -17,6 +17,17 @@ Everything runs in the browser with sample data; nothing is sent anywhere.
 
 then open the printed URL (ES modules need http://, `file://` will not work).
 
+The commands (`npm install` once, for the tools; the site itself needs nothing installed):
+
+    npm run dev            the site on http://localhost:3000 (npx serve frontend)
+    npm run backend        the schedule service on port 3001 (npm install in backend/ first)
+    npm test               everything below, before a push
+    npm run lint           ESLint (eslint.config.js)
+    npm run types          the type checker over the scripts (tsconfig.json; types are written as JSDoc, the files stay
+                           plain .js; a file that starts with `// @ts-nocheck` is not typed yet)
+    npm run format         Prettier over the code (format:check only looks)
+    npm run check          the site in headless Chrome (tools/check.mjs)
+
 - `/` (e.g. http://localhost:3000) is the main page: the 2.5D view, `index.html` + `v2/` (the old `/v2` link sends here).
 - the first version of the site (`/v1`) is gone, with its scripts and pictures; its old address leads to the main page.
 - `/schedules` (e.g. http://localhost:3000/schedules) is the rooms' schedule from the Academy's classrooms service

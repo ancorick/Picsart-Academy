@@ -451,6 +451,7 @@ export function makeStairs(
 // and risers, a dark steel stringer on each side (a little over the nosings, deep under them) with the glass balustrade
 // and the black handrail on it, shown down to `deep`
 // metres under the floor, where it is cut (a dark section, as the flight up on the first floor is cut at 2.6 m).
+/** @param {{ x0?: number, x1?: number, top?: number, run?: number, rise?: number, steps?: number, deep?: number }} [flight]  @param {number} [M] */
 export function makeStairsDown({ x0, x1, top, run, rise = 3.3, steps = 18, deep = 2.2 } = {}, M) {
   const T = v => v * M,
     i0 = T(x0),

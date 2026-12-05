@@ -155,6 +155,7 @@ const sf = $("#say"),
 let sayPeople = [],
   sayNow = [],
   sayAt = -1,
+  /** @type {any} */
   sayTimer = 0;
 const isAdmin = () => me && me.account.role === "admin";
 const left = until => {
@@ -414,6 +415,7 @@ pf.addEventListener("submit", async e => {
     said(pf, err);
   }
 });
+/** @type {any} */
 let searchTimer = 0;
 for (const el of ["#p-kind", "#p-all"]) $(el).addEventListener("change", () => loadPeople());
 $("#p-q").addEventListener("input", () => {

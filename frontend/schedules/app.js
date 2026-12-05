@@ -70,7 +70,7 @@ function renderDay(rooms, slots, key, today) {
     h1 = Math.max(21, Math.ceil(Math.max(...slots.map(s => s.to)) / 60));
   const span = (h1 - h0) * 60,
     x = m => ((m - h0 * 60) / span) * 100;
-  board.style.setProperty("--cols", h1 - h0);
+  board.style.setProperty("--cols", String(h1 - h0));
   const scale = el("div", { class: "scale" });
   // (the first hour's label starts at its line, the last one ends at it, so neither sticks out of the board)
   for (let h = h0; h <= h1; h++)
@@ -214,7 +214,9 @@ async function main() {
   const wrap = $("board").parentElement,
     board = $("board");
   if (slots.length && wrap.scrollWidth > wrap.clientWidth + 4) {
+    /** @type {HTMLElement | null} */
     const line = board.querySelector(".nowline"),
+      /** @type {HTMLElement | null} */
       first = board.querySelector(".slot");
     const at = line
       ? line.offsetLeft

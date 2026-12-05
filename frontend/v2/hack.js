@@ -293,6 +293,7 @@ export function makeHack(M) {
     B(x0 + c, x1 - c, y1 - 0.01, y1, 0.08, h, [232, 232, 228]); // the back
     B(mid - 0.01, mid + 0.01, y0, y1 - 0.01, 0.08, h, WHITE); // the upright
     const levels = [0.08, 0.46, 0.84, 1.22, 1.6];
+    /** @type {[number[], number][]}  [colour, height] */
     const things = [
       [[248, 248, 246], 0.05],
       [[40, 40, 44], 0.2],

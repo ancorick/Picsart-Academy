@@ -47,6 +47,7 @@ const hash = s => {
 export function createCrowd(L, robots, rng = Math.random, exit = null, log = null, stairs = null) {
   const floor = stairs ? stairs.n : 0;
   const isGuest = rb => !!(rb.realName && rb.base && floor && rb.base !== floor);
+  /** @param {number[]} range  [from, to] */
   const between = ([a, b]) => a + rng() * (b - a);
   const nameOf = id => (L.byId[id] || {}).name;
   // every place: the chairs people sat on (a teacher's one marked), the empty chairs, standing and coffee places

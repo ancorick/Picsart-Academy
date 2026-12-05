@@ -25,6 +25,7 @@ export async function fetchAll(source, { fetchImpl = fetch, timeoutMs = 20_000 }
 }
 
 // onItems(items): called with every copy taken in (from disk at the start, then each refresh)
+/** @param {{ source: string, store: any, dayOf: (d: Date) => string, intervalMs: number, log?: any, onItems?: (items: any[]) => void }} options */
 export function createSync({ source, store, dayOf, intervalMs, log = console, onItems = () => {} }) {
   const state = { items: [], fetchedAt: null, lastTry: null, lastError: null, running: null };
   return {
