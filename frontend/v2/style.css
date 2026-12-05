@@ -296,6 +296,11 @@ body {
   pointer-events: none;
   transition: background 0.3s ease;
 }
+/* (the card drawn away, turning into a small outline of the floor: boot.js) */
+.boot-tile {
+  position: fixed;
+  background: #f4f5f8;
+}
 .boot-card {
   display: flex;
   flex-direction: column;
