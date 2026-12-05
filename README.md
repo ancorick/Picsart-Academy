@@ -53,18 +53,33 @@ them, skips what is off screen and slips the people in between.
 A link to a place: `/?room=Ada Lovelace` opens on that room (its floor, the camera on it, its card open);
 `/?who=<name>` on that teacher or member of staff, keeping them in view (also up or down the stairs). The panel at the
 top right lists the lessons on at the moment shown and the next ones of the next two hours: a lesson takes the camera to
-its room, the teacher's name to the teacher, the chain button copies the room's link. The map's own parts are modules
-of `v2/`: `projection.js` (floor to screen), `order.js` (what is in front of what), `camera.js`, `flights.js` (the
-stairs walked between the floors), `crowd.js` (the people), `place.js` (links and the lessons' panel).
+its room, the teacher's name to the teacher, the chain button copies the room's link.
 
-A person can have their own avatar instead of a robot from v1's set: `AVATARS` in `v2/app.js` maps the name shown for
+The map's own parts are modules of `v2/`. `app.js` only starts them: it keeps the state they share (the floor shown,
+the camera, the canvas's size, the moment picked, the schedule), hands it over through `state.js` (`app.world` is
+app.js's `world`, read and, where a module changes it, set), runs the frame loop and makes the floors. The rest:
+
+| Module | What it does |
+|--------|--------------|
+| `floor.js`, `walls.js`, `tables.js`, `shapes.js` | a floor made: its rooms, walls, furniture and people as solids, a solid's shape for a turn |
+| `view.js`, `projection.js`, `order.js` | the shapes for one turn of the camera: floor to screen, what is in front of what |
+| `paint.js`, `building.js`, `light.js` | drawing: textures, pictures baked, the robots; the two floors as one building, the light of the hour |
+| `pictures.js` | v1's pictures loaded and recoloured, the furniture drawn in code, the flight between the floors |
+| `names.js` | the rooms' plates and cards, the people's names, a room or a person looked for (links, the lessons' panel) |
+| `camera.js`, `input.js` | the camera's moves; the buttons, the keys, the pointer and the hover tip |
+| `crowd.js`, `flights.js` | the people walking, the stairs walked between the floors |
+| `lessons.js`, `teachers.js`, `timebox.js` | the schedule and who goes where; the teachers' names; the day and time chooser |
+| `admin.js`, `logs.js`, `place.js`, `boot.js` | the admin panel; the logs; links and the lessons' panel; the card while loading |
+
+A person can have their own avatar instead of a robot from v1's set: `AVATARS` in `v2/pictures.js` maps the name shown for
 them (a teacher's from the schedule, one of the staff's) to an avatar drawn in code in the same poses and size.
 `celestial.js` is Celestial Bot (Rafayel Zakharyan): white and gold, a floating halo, small angel wings. `RESIDENTS`
 there keeps such people on the map always, with or without the office's list (Rafayel Zakharyan: on the first floor).
 
 Before a push: `node tools/check.mjs` (every script parses, the backend's checks, then the map in headless Chrome:
-no errors through a long run of everything, the stairs walked both ways, a link to a room, pictures of both floors and
-a phone in `tools/check-out/`). Chrome is found where it usually is, or `CHROME=<path>`.
+no errors through a long run of everything, the stairs walked both ways, a link to a room, the admin panel's editor,
+the hand on the map with Chrome's real mouse and keys, the snow, pictures of both floors and a phone in
+`tools/check-out/`). `npm test` runs it after the lint, the types and the format check. Chrome is found where it usually is, or `CHROME=<path>`.
 
 The main page has an admin panel (the "Админ" button): the editor (`house-editor.js`), its items kept per floor. Pick an item and drag it, draw new ones, change size and height, turn, duplicate, delete,
 undo, reset, export and import JSON; arrows nudge the selected item, Shift or the right button pan the map. The floor
