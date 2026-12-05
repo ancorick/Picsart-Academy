@@ -2,6 +2,7 @@
 // or a room) and the tip that shows what is under the pointer. app.js's state: state.js.
 import { app } from "./state.js";
 import { edHook, adminOpen, editEvent } from "./admin.js";
+import { tapHop } from "./taphop.js";
 
 const KEYS = {
   ArrowLeft: "left",
@@ -28,6 +29,15 @@ function placeTip(sx, sy) {
   app.tip.style.left = `${Math.max(4, Math.min(sx + 14, app.W - w - 6))}px`;
   app.tip.style.top = `${sy + 14 + h > app.H - app.HUD ? Math.max(4, sy - h - 10) : sy + 14}px`;
 }
+// the person at a point of the screen (the nearest to the eye of those there)
+function personAt(sx, sy) {
+  const X = app.cam.x + (sx - app.W / 2) / app.cam.z,
+    Y = app.cam.y + (sy - app.H / 2) / app.cam.z;
+  let rb = null;
+  for (const r of app.world.robots)
+    if (r.hit && Math.hypot(r.hit.x - X, r.hit.y - Y) < r.hit.r && (!rb || r.d > rb.d)) rb = r;
+  return rb;
+}
 // the person under the pointer
 export function hover(sx, sy) {
   if (!app.world || drag || pinch || adminOpen()) return;
@@ -44,10 +54,8 @@ export function hover(sx, sy) {
     return;
   }
   const X = app.cam.x + (sx - app.W / 2) / app.cam.z,
-    Y = app.cam.y + (sy - app.H / 2) / app.cam.z;
-  let rb = null;
-  for (const r of app.world.robots)
-    if (r.hit && Math.hypot(r.hit.x - X, r.hit.y - Y) < r.hit.r && (!rb || r.d > rb.d)) rb = r;
+    Y = app.cam.y + (sy - app.H / 2) / app.cam.z,
+    rb = personAt(sx, sy);
   const v = app.world.vaseHit,
     onVase = !rb && v && Math.hypot(v.x - X, v.y - Y) < v.r;
   app.cv.style.cursor = rb || onVase ? "pointer" : "";
@@ -230,6 +238,11 @@ export function setupInput() {
     }
     if (!ptrs.size) app.cv.classList.remove("drag");
     if (tap && e.pointerType !== "mouse") hover(e.clientX, e.clientY);
+    // (a person tapped hops, their name popping out: taphop.js)
+    if (tap && app.world && !adminOpen() && !app.plateHover) {
+      const rb = personAt(e.clientX, e.clientY);
+      if (rb) tapHop(rb);
+    }
   };
   app.cv.addEventListener("pointerup", up);
   app.cv.addEventListener("pointercancel", up);

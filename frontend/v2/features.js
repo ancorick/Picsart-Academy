@@ -15,6 +15,8 @@ export const FEATURES = {
   wallBounce: true,
   // a lesson beginning: a wave of hops runs along its room's tables and people, its plate jumps (lessonwave.js)
   lessonWave: true,
+  // a person tapped or clicked hops, the tip with their name popping out (taphop.js)
+  tapHop: true,
   // a closed (Staff Only) room under a seamed roof, not a plain grey block (roof.js)
   roofs: true,
   // the first moments: the floor, the walls, the furniture, the people and the plates come one after another, each

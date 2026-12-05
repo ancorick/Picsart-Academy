@@ -5,6 +5,7 @@ import { drawDoorLights, drawCounts } from "./arrivals.js";
 import { introTick, introLower, popFloor, popGround, popShape, popPerson, drawUnder } from "./intro.js";
 import { bounceTick, wallBounce } from "./wallbounce.js";
 import { waveTick, waveLift } from "./lessonwave.js";
+import { hopLift } from "./taphop.js";
 import { minutesOf } from "../schedule-data.js";
 import { ZPX, ROBOT_H, CX, CY, setCentre, setStretch, px, depth } from "./projection.js";
 import { order } from "./order.js";
@@ -324,7 +325,7 @@ function drawBody(t, part = false) {
   };
   const robot = rb => {
     if (coming) return popPerson(rb, () => drawRobot(rb, t, q));
-    const up = waving && !part ? waveLift(rb.i, rb.j) : 0;
+    const up = (waving && !part ? waveLift(rb.i, rb.j) : 0) + hopLift(rb);
     if (up) drawUnder(1, 0, 1, 0, -up, () => drawRobot(rb, t, q));
     else drawRobot(rb, t, q);
   };
