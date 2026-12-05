@@ -577,9 +577,11 @@ export function createShapes({ M, WALL_H, BACK_H, GRAIN, cam, ctx, img, tableSha
       ),
     };
   }
-  // A padlock on a closed room (Staff Only): drawn flat to the screen on the room's grey block (at height z), as big as a
-  // quarter of the room's smaller side: a dark slate body with rounded corners (a little lighter at the top), a steel
-  // shackle, a pale keyhole, a soft shadow under it on the block
+  // A padlock on a closed room (Staff Only): drawn flat to the screen on the room's lid (at height z), as big as a
+  // quarter of the room's smaller side. Brass, so it stands out of the slate roof under it (it was dark slate, and was
+  // lost on it), and with some body: a thick case (its front face over a darker edge below it), a pale rim along its
+  // top, a gloss across it, a dark keyhole in a round plate; a steel shackle, round, lit along its upper left; its
+  // shadow on the lid, falling to the right
   function padlock(i, j, z, size) {
     const fp = fpOf(i - 0.05, j - 0.05, i + 0.05, j + 0.05, z, z + 0.02);
     return {
@@ -589,50 +591,80 @@ export function createShapes({ M, WALL_H, BACK_H, GRAIN, cam, ctx, img, tableSha
       build() {
         const [x, y] = px(i, j, z),
           w = Math.min(size * 0.26, 2.3) * PX,
-          h = w * 0.8,
-          r = w * 0.2;
+          h = w * 0.78,
+          r = w * 0.19,
+          deep = w * 0.11; // the case's thickness, seen under its front face
         const bx = x - w / 2,
-          by = y - h * 0.55,
-          sw = w * 0.6,
-          sh = w * 0.5,
-          th = w * 0.115;
+          by = y - h * 0.6,
+          sw = w * 0.58,
+          sh = w * 0.52,
+          th = w * 0.13;
+        const arch = (g, dx, dy) => {
+          g.beginPath();
+          g.moveTo(x - sw / 2 + th / 2 + dx, by + r);
+          g.lineTo(x - sw / 2 + th / 2 + dx, by - sh + sw / 2 + dy);
+          g.arc(x + dx, by - sh + sw / 2 + dy, sw / 2 - th / 2, Math.PI, 0);
+          g.lineTo(x + sw / 2 - th / 2 + dx, by + r);
+        };
         const draw = g => {
           g.save();
-          // its shadow on the block
+          g.lineJoin = "round";
+          // its shadow on the lid
           g.beginPath();
-          g.ellipse(x, by + h + w * 0.05, w * 0.6, w * 0.15, 0, 0, Math.PI * 2);
-          g.fillStyle = "rgba(30,36,52,.16)";
+          g.ellipse(x + w * 0.1, by + h + deep + w * 0.04, w * 0.68, w * 0.17, 0, 0, Math.PI * 2);
+          g.fillStyle = "rgba(14,20,36,.34)";
           g.fill();
-          // the shackle: a steel arch over the body, its ends inside it
-          g.beginPath();
-          g.lineWidth = th;
-          g.strokeStyle = "#6b7382";
+          // the shackle: a round steel bar, dark along its edge, lit along its upper left
           g.lineCap = "butt";
-          g.moveTo(x - sw / 2 + th / 2, by + r);
-          g.lineTo(x - sw / 2 + th / 2, by - sh + sw / 2);
-          g.arc(x, by - sh + sw / 2, sw / 2 - th / 2, Math.PI, 0);
-          g.lineTo(x + sw / 2 - th / 2, by + r);
+          arch(g, 0, 0);
+          g.lineWidth = th;
+          g.strokeStyle = "#7c8696";
           g.stroke();
-          // the body: dark slate, rounded, a little lighter at the top
-          const body = g.createLinearGradient(0, by, 0, by + h);
-          body.addColorStop(0, "#434b5c");
-          body.addColorStop(1, "#2a303d");
+          arch(g, 0, 0);
+          g.lineWidth = th * 0.66;
+          g.strokeStyle = "#c9d1dc";
+          g.stroke();
+          arch(g, -th * 0.12, -th * 0.1);
+          g.lineWidth = th * 0.24;
+          g.strokeStyle = "#ffffff";
+          g.stroke();
+          // the case's edge below its face: darker brass
           g.beginPath();
-          g.moveTo(bx + r, by);
-          g.lineTo(bx + w - r, by);
-          g.quadraticCurveTo(bx + w, by, bx + w, by + r);
-          g.lineTo(bx + w, by + h - r);
-          g.quadraticCurveTo(bx + w, by + h, bx + w - r, by + h);
-          g.lineTo(bx + r, by + h);
-          g.quadraticCurveTo(bx, by + h, bx, by + h - r);
-          g.lineTo(bx, by + r);
-          g.quadraticCurveTo(bx, by, bx + r, by);
-          g.closePath();
-          g.fillStyle = body;
+          g.roundRect(bx, by + deep, w, h, r);
+          g.fillStyle = "#9a5a12";
           g.fill();
-          // the keyhole: pale, a round head and a slot widening down
-          const ky = by + h * 0.42,
+          // its face: brass, lighter at the top
+          const face = g.createLinearGradient(0, by, 0, by + h);
+          face.addColorStop(0, "#ffd866");
+          face.addColorStop(0.55, "#f6b93a");
+          face.addColorStop(1, "#e09422");
+          g.beginPath();
+          g.roundRect(bx, by, w, h, r);
+          g.fillStyle = face;
+          g.fill();
+          g.lineWidth = Math.max(0.3, w * 0.02);
+          g.strokeStyle = "rgba(122,68,10,.55)";
+          g.stroke();
+          // a pale rim along its top, a gloss across its upper left
+          g.save();
+          g.clip();
+          g.beginPath();
+          g.roundRect(bx + w * 0.05, by + w * 0.045, w * 0.9, h, r * 0.8);
+          g.lineWidth = w * 0.035;
+          g.strokeStyle = "rgba(255,255,255,.5)";
+          g.stroke();
+          g.beginPath();
+          g.ellipse(bx + w * 0.22, by + h * 0.12, w * 0.5, h * 0.3, -0.5, 0, Math.PI * 2);
+          g.fillStyle = "rgba(255,255,255,.2)";
+          g.fill();
+          g.restore();
+          // the keyhole: a darker round plate, the hole in it (a round head and a slot widening down)
+          const ky = by + h * 0.44,
             kr = w * 0.085;
+          g.beginPath();
+          g.arc(x, ky + h * 0.08, w * 0.2, 0, Math.PI * 2);
+          g.fillStyle = "rgba(160,96,16,.4)";
+          g.fill();
           g.beginPath();
           g.arc(x, ky, kr, 0, Math.PI * 2);
           g.moveTo(x - kr * 0.45, ky);
@@ -640,13 +672,13 @@ export function createShapes({ M, WALL_H, BACK_H, GRAIN, cam, ctx, img, tableSha
           g.lineTo(x + kr * 0.8, ky + h * 0.3);
           g.lineTo(x - kr * 0.8, ky + h * 0.3);
           g.closePath();
-          g.fillStyle = "#dfe3ea";
+          g.fillStyle = "#4a2a08";
           g.fill();
           g.restore();
         };
         return {
           d: depth(i, j) + z * 0.001,
-          bb: [bx - w * 0.12 - 2, by - sh - th - 2, bx + w * 1.12 + 2, by + h + w * 0.22 + 2],
+          bb: [bx - w * 0.14 - 2, by - sh - th - 2, bx + w * 1.3 + 2, by + h + deep + w * 0.24 + 2],
           fp,
           parts: [{ draw }],
         };
