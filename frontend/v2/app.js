@@ -69,21 +69,30 @@ import { rgbOf, mixRgb, rgba } from "./colour.js";
 import { ru, groupKey, nameKey } from "./words.js";
 import { createCamera } from "./camera.js";
 import { share } from "./state.js";
+import { hover, setupInput } from "./input.js";
 import { office, says, syncLessons } from "./lessons.js";
 import { nameTeachers, watchSchedule } from "./teachers.js";
 import { setupTimeBox } from "./timebox.js";
-import { edHook, editors, adminOpen, applyCustom, editEvent, drawEditing, setupAdmin } from "./admin.js";
+import { editors, adminOpen, applyCustom, drawEditing, setupAdmin } from "./admin.js";
 // what the modules beside app.js read of it, and change (state.js)
 share({
   base: () => base,
   buildFloor: () => buildFloor,
   cam: () => cam,
+  camera: () => camera,
+  cardBox: () => cardBox,
+  clampCam: () => clampCam,
+  clampZ: () => clampZ,
   ctx: () => ctx,
   cv: () => cv,
   editing: [() => editing, v => (editing = v)],
   EXITS: () => EXITS,
+  fitView: () => fitView,
   FLOORS: () => FLOORS,
   H: () => H,
+  hoverAt: [() => hoverAt, v => (hoverAt = v)],
+  HUD: () => HUD,
+  keys: () => keys,
   load: () => load,
   logEvent: () => logEvent,
   logs: () => logs,
@@ -93,14 +102,21 @@ share({
   pendingCustom: [() => pendingCustom, v => (pendingCustom = v)],
   pickedAt: [() => pickedAt, v => (pickedAt = v)],
   PIECE: () => PIECE,
+  plateHover: [() => plateHover, v => (plateHover = v)],
+  plates: () => plates,
   schedule: [() => schedule, v => (schedule = v)],
+  setFloor: () => setFloor,
   setTurn: () => setTurn,
+  SHOW_TEACHER_NAMES: () => SHOW_TEACHER_NAMES,
   stairsOf: () => stairsOf,
   syncLessons: () => syncLessons,
+  tip: () => tip,
+  turn: () => turn,
   view: [() => view, v => (view = v)],
   W: () => W,
   world: [() => world, v => (world = v)],
   worlds: () => worlds,
+  zoomAt: () => zoomAt,
 });
 
 const FLOORS = {
@@ -2242,249 +2258,8 @@ function setFloor(n) {
   if (wasOpen) editors[n].toggle(true);
 }
 
-document.querySelector(".hud").addEventListener("click", e => {
-  const b = /** @type {Element} */ (e.target).closest("button");
-  if (!b) return;
-  if (b.dataset.floor) {
-    if (+b.dataset.floor !== world.n) setFloor(+b.dataset.floor);
-    return;
-  }
-  const act = b.dataset.act;
-  if (act === "left") turn(-1);
-  if (act === "right") turn(1);
-  if (act === "in") zoomAt(1.5, W / 2, (H - HUD) / 2);
-  if (act === "out") zoomAt(1 / 1.5, W / 2, (H - HUD) / 2);
-  if (act === "fit") fitView();
-});
-const KEYS = {
-  ArrowLeft: "left",
-  ArrowRight: "right",
-  ArrowUp: "up",
-  ArrowDown: "down",
-  KeyA: "left",
-  KeyD: "right",
-  KeyW: "up",
-  KeyS: "down",
-};
-addEventListener("keydown", e => {
-  if (e.defaultPrevented) return; // the admin panel used it (arrows move the selected item)
-  if (
-    e.ctrlKey ||
-    e.metaKey ||
-    e.altKey ||
-    (e.target instanceof Element && e.target.closest("input, textarea, select"))
-  )
-    return;
-  if (KEYS[e.code]) {
-    keys.add(KEYS[e.code]);
-    camera.stopPan();
-    e.preventDefault();
-    return;
-  }
-  if (e.repeat) return;
-  if (e.code === "KeyQ") turn(-1);
-  else if (e.code === "KeyE") turn(1);
-  else if (e.key === "+" || e.key === "=") zoomAt(1.5, W / 2, (H - HUD) / 2);
-  else if (e.key === "-" || e.key === "_") zoomAt(1 / 1.5, W / 2, (H - HUD) / 2);
-  else if (e.key === "0" || e.code === "KeyF") fitView();
-  else if (e.key === "1" || e.key === "2") {
-    if (+e.key !== world.n) setFloor(+e.key);
-  }
-});
-addEventListener("keyup", e => {
-  if (KEYS[e.code]) keys.delete(KEYS[e.code]);
-});
-addEventListener("blur", () => keys.clear());
-
-// drag to pan (it glides on when let go), two fingers to pinch, the wheel to zoom round the pointer
-const ptrs = new Map();
-let drag = null,
-  pinch = null;
-cv.addEventListener("pointerdown", e => {
-  // the admin panel: a click picks or places, a drag moves or draws (Shift or the right button pan the map always)
-  if (adminOpen() && e.button === 0 && !e.shiftKey && !ptrs.size && edHook.down(editEvent(e))) {
-    editing = true;
-    cv.setPointerCapture(e.pointerId);
-    tip.hidden = true;
-    camera.stop();
-    return;
-  }
-  cv.setPointerCapture(e.pointerId);
-  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-  camera.stop();
-  tip.hidden = true;
-  if (ptrs.size === 2) {
-    const [a, b] = [...ptrs.values()];
-    pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: cam.z };
-    drag = null;
-  } else drag = { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0, moved: 0 };
-  cv.classList.add("drag");
-});
-cv.addEventListener("pointermove", e => {
-  if (editing) return edHook && edHook.move(editEvent(e));
-  if (adminOpen() && !ptrs.size) {
-    cv.style.cursor = edHook.cursor();
-    edHook.hover(editEvent(e));
-    tip.hidden = true;
-    return;
-  }
-  if (!ptrs.has(e.pointerId)) {
-    hoverAt = [e.clientX, e.clientY];
-    hover(e.clientX, e.clientY);
-    return;
-  }
-  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pinch && ptrs.size >= 2) {
-    const [a, b] = [...ptrs.values()],
-      d = Math.hypot(a[0] - b[0], a[1] - b[1]),
-      mx = (a[0] + b[0]) / 2,
-      my = (a[1] + b[1]) / 2;
-    const z = clampZ((pinch.z * d) / pinch.d),
-      wx = cam.x + (mx - W / 2) / cam.z,
-      wy = cam.y + (my - H / 2) / cam.z;
-    cam.z = z;
-    cam.x = wx - (mx - W / 2) / z;
-    cam.y = wy - (my - H / 2) / z;
-    if (pinch.mx !== undefined) {
-      cam.x -= (mx - pinch.mx) / z;
-      cam.y -= (my - pinch.my) / z;
-    }
-    pinch.mx = mx;
-    pinch.my = my;
-    clampCam();
-    return;
-  }
-  if (!drag) return;
-  const now = performance.now(),
-    dx = e.clientX - drag.x,
-    dy = e.clientY - drag.y,
-    dtm = Math.max(4, now - drag.t);
-  cam.x -= dx / cam.z;
-  cam.y -= dy / cam.z;
-  clampCam();
-  // the hand's speed in screen pixels per second, smoothed
-  drag.vx = drag.vx * 0.5 + (dx / dtm) * 1000 * 0.5;
-  drag.vy = drag.vy * 0.5 + (dy / dtm) * 1000 * 0.5;
-  drag.x = e.clientX;
-  drag.y = e.clientY;
-  drag.t = now;
-  drag.moved += Math.abs(dx) + Math.abs(dy);
-});
-const up = e => {
-  if (editing) {
-    editing = false;
-    if (edHook) edHook.up(editEvent(e));
-    return;
-  }
-  ptrs.delete(e.pointerId);
-  // a tap (a finger has no hover): opens the plate tapped, or shows who was tapped
-  const tap = drag && drag.moved < 6 && !ptrs.size && e.type === "pointerup";
-  if (drag && ptrs.size === 0 && drag.moved > 6 && performance.now() - drag.t < 60 && Math.hypot(drag.vx, drag.vy) > 60)
-    camera.glide(drag.vx, drag.vy);
-  drag = null;
-  if (ptrs.size < 2) pinch = null;
-  if (ptrs.size === 1) {
-    const [p] = ptrs.values();
-    drag = { x: p[0], y: p[1], t: performance.now(), vx: 0, vy: 0, moved: 99 };
-  }
-  if (!ptrs.size) cv.classList.remove("drag");
-  if (tap && e.pointerType !== "mouse") hover(e.clientX, e.clientY);
-};
-cv.addEventListener("pointerup", up);
-cv.addEventListener("pointercancel", up);
-// (a finger lifted leaves the map too: what its tap opened stays open, till a tap elsewhere)
-cv.addEventListener("pointerleave", e => {
-  if (!ptrs.size && e.pointerType === "mouse") {
-    hoverAt = null;
-    plateHover = null;
-    tip.hidden = true;
-    if (adminOpen()) edHook.hover(null);
-  }
-});
-cv.addEventListener("dblclick", e => {
-  if (!adminOpen()) zoomAt(2, e.clientX, e.clientY);
-});
-cv.addEventListener(
-  "wheel",
-  e => {
-    e.preventDefault();
-    // lines and pages count as pixels; a trackpad pinch comes as a wheel with ctrl held
-    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1);
-    zoomAt(Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX, e.clientY);
-  },
-  { passive: false },
-);
-
-// the hint by the pointer, kept on the screen (over the pointer near the bottom, where the buttons are)
-function placeTip(sx, sy) {
-  tip.hidden = false;
-  const w = tip.offsetWidth,
-    h = tip.offsetHeight;
-  tip.style.left = `${Math.max(4, Math.min(sx + 14, W - w - 6))}px`;
-  tip.style.top = `${sy + 14 + h > H - HUD ? Math.max(4, sy - h - 10) : sy + 14}px`;
-}
-// the person under the pointer
-function hover(sx, sy) {
-  if (!world || drag || pinch || adminOpen()) return;
-  // a room's plate under the pointer opens (the last drawn is on top)
-  let plate = null;
-  for (const p of plates) if (sx >= p.x && sx <= p.x + p.w && sy >= p.y && sy <= p.y + p.h) plate = p;
-  // (an open card stays open while the pointer is on it)
-  const c = cardBox;
-  if (!plate && c && sx >= c.x && sx <= c.x + c.w && sy >= c.y && sy <= c.y + c.h) plate = c;
-  plateHover = plate ? plate.key : null;
-  if (plate) {
-    cv.style.cursor = "pointer";
-    tip.hidden = true;
-    return;
-  }
-  const X = cam.x + (sx - W / 2) / cam.z,
-    Y = cam.y + (sy - H / 2) / cam.z;
-  let rb = null;
-  for (const r of world.robots)
-    if (r.hit && Math.hypot(r.hit.x - X, r.hit.y - Y) < r.hit.r && (!rb || r.d > rb.d)) rb = r;
-  const v = world.vaseHit,
-    onVase = !rb && v && Math.hypot(v.x - X, v.y - Y) < v.r;
-  cv.style.cursor = rb || onVase ? "pointer" : "";
-  if (onVase) {
-    tip.replaceChildren(
-      Object.assign(document.createElement("b"), { textContent: "Ваза с цветами" }),
-      Object.assign(document.createElement("span"), { textContent: "нарисована в коде · Аудитория 3" }),
-    );
-    placeTip(sx, sy);
-    return;
-  }
-  if (!rb) {
-    tip.hidden = true;
-    return;
-  }
-  const room = world.L.byId[rb.room] || {};
-  if (rb.staff) {
-    tip.replaceChildren(
-      Object.assign(document.createElement("b"), { textContent: rb.staff.name }),
-      Object.assign(document.createElement("span"), {
-        textContent: `${rb.staff.role}${room.name ? " · " + room.name : ""}`,
-      }),
-    );
-    placeTip(sx, sy);
-    return;
-  }
-  tip.replaceChildren(
-    Object.assign(document.createElement("b"), {
-      textContent:
-        (rb.lessonTeacher || (rb.teacher && rb.realName)) && SHOW_TEACHER_NAMES
-          ? rb.person
-          : rb.teacher
-            ? "Учитель"
-            : "Студент",
-    }),
-    Object.assign(document.createElement("span"), {
-      textContent: `${room.name || ""}${rb.lesson ? " · на уроке" : ""}${rb.moving ? " · идёт" : ""}`,
-    }),
-  );
-  placeTip(sx, sy);
-}
-
+// the buttons, the keys, the pointer (drag, pinch, wheel) and the hover tip: input.js
+setupInput();
 // (of admin.js, changed by app.js too)
 let pendingCustom = null;
 let editing = false;

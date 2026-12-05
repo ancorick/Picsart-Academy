@@ -1,0 +1,258 @@
+// Input: the buttons at the bottom, the keys, the pointer (drag to pan, pinch and wheel to zoom, a click on a person
+// or a room) and the tip that shows what is under the pointer. app.js's state: state.js.
+import { app } from "./state.js";
+import { edHook, adminOpen, editEvent } from "./admin.js";
+
+const KEYS = {
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
+  KeyA: "left",
+  KeyD: "right",
+  KeyW: "up",
+  KeyS: "down",
+};
+
+// drag to pan (it glides on when let go), two fingers to pinch, the wheel to zoom round the pointer
+const ptrs = new Map();
+let drag = null,
+  pinch = null;
+let up;
+
+// the hint by the pointer, kept on the screen (over the pointer near the bottom, where the buttons are)
+function placeTip(sx, sy) {
+  app.tip.hidden = false;
+  const w = app.tip.offsetWidth,
+    h = app.tip.offsetHeight;
+  app.tip.style.left = `${Math.max(4, Math.min(sx + 14, app.W - w - 6))}px`;
+  app.tip.style.top = `${sy + 14 + h > app.H - app.HUD ? Math.max(4, sy - h - 10) : sy + 14}px`;
+}
+// the person under the pointer
+export function hover(sx, sy) {
+  if (!app.world || drag || pinch || adminOpen()) return;
+  // a room's plate under the pointer opens (the last drawn is on top)
+  let plate = null;
+  for (const p of app.plates) if (sx >= p.x && sx <= p.x + p.w && sy >= p.y && sy <= p.y + p.h) plate = p;
+  // (an open card stays open while the pointer is on it)
+  const c = app.cardBox;
+  if (!plate && c && sx >= c.x && sx <= c.x + c.w && sy >= c.y && sy <= c.y + c.h) plate = c;
+  app.plateHover = plate ? plate.key : null;
+  if (plate) {
+    app.cv.style.cursor = "pointer";
+    app.tip.hidden = true;
+    return;
+  }
+  const X = app.cam.x + (sx - app.W / 2) / app.cam.z,
+    Y = app.cam.y + (sy - app.H / 2) / app.cam.z;
+  let rb = null;
+  for (const r of app.world.robots)
+    if (r.hit && Math.hypot(r.hit.x - X, r.hit.y - Y) < r.hit.r && (!rb || r.d > rb.d)) rb = r;
+  const v = app.world.vaseHit,
+    onVase = !rb && v && Math.hypot(v.x - X, v.y - Y) < v.r;
+  app.cv.style.cursor = rb || onVase ? "pointer" : "";
+  if (onVase) {
+    app.tip.replaceChildren(
+      Object.assign(document.createElement("b"), { textContent: "Ваза с цветами" }),
+      Object.assign(document.createElement("span"), { textContent: "нарисована в коде · Аудитория 3" }),
+    );
+    placeTip(sx, sy);
+    return;
+  }
+  if (!rb) {
+    app.tip.hidden = true;
+    return;
+  }
+  const room = app.world.L.byId[rb.room] || {};
+  if (rb.staff) {
+    app.tip.replaceChildren(
+      Object.assign(document.createElement("b"), { textContent: rb.staff.name }),
+      Object.assign(document.createElement("span"), {
+        textContent: `${rb.staff.role}${room.name ? " · " + room.name : ""}`,
+      }),
+    );
+    placeTip(sx, sy);
+    return;
+  }
+  app.tip.replaceChildren(
+    Object.assign(document.createElement("b"), {
+      textContent:
+        (rb.lessonTeacher || (rb.teacher && rb.realName)) && app.SHOW_TEACHER_NAMES
+          ? rb.person
+          : rb.teacher
+            ? "Учитель"
+            : "Студент",
+    }),
+    Object.assign(document.createElement("span"), {
+      textContent: `${room.name || ""}${rb.lesson ? " · на уроке" : ""}${rb.moving ? " · идёт" : ""}`,
+    }),
+  );
+  placeTip(sx, sy);
+}
+
+// (what the stretch did as the page started, called by app.js where it was)
+export function setupInput() {
+  document.querySelector(".hud").addEventListener("click", e => {
+    const b = /** @type {Element} */ (e.target).closest("button");
+    if (!b) return;
+    if (b.dataset.floor) {
+      if (+b.dataset.floor !== app.world.n) app.setFloor(+b.dataset.floor);
+      return;
+    }
+    const act = b.dataset.act;
+    if (act === "left") app.turn(-1);
+    if (act === "right") app.turn(1);
+    if (act === "in") app.zoomAt(1.5, app.W / 2, (app.H - app.HUD) / 2);
+    if (act === "out") app.zoomAt(1 / 1.5, app.W / 2, (app.H - app.HUD) / 2);
+    if (act === "fit") app.fitView();
+  });
+  addEventListener("keydown", e => {
+    if (e.defaultPrevented) return; // the admin panel used it (arrows move the selected item)
+    if (
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      (e.target instanceof Element && e.target.closest("input, textarea, select"))
+    )
+      return;
+    if (KEYS[e.code]) {
+      app.keys.add(KEYS[e.code]);
+      app.camera.stopPan();
+      e.preventDefault();
+      return;
+    }
+    if (e.repeat) return;
+    if (e.code === "KeyQ") app.turn(-1);
+    else if (e.code === "KeyE") app.turn(1);
+    else if (e.key === "+" || e.key === "=") app.zoomAt(1.5, app.W / 2, (app.H - app.HUD) / 2);
+    else if (e.key === "-" || e.key === "_") app.zoomAt(1 / 1.5, app.W / 2, (app.H - app.HUD) / 2);
+    else if (e.key === "0" || e.code === "KeyF") app.fitView();
+    else if (e.key === "1" || e.key === "2") {
+      if (+e.key !== app.world.n) app.setFloor(+e.key);
+    }
+  });
+  addEventListener("keyup", e => {
+    if (KEYS[e.code]) app.keys.delete(KEYS[e.code]);
+  });
+  addEventListener("blur", () => app.keys.clear());
+  app.cv.addEventListener("pointerdown", e => {
+    // the admin panel: a click picks or places, a drag moves or draws (Shift or the right button pan the map always)
+    if (adminOpen() && e.button === 0 && !e.shiftKey && !ptrs.size && edHook.down(editEvent(e))) {
+      app.editing = true;
+      app.cv.setPointerCapture(e.pointerId);
+      app.tip.hidden = true;
+      app.camera.stop();
+      return;
+    }
+    app.cv.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    app.camera.stop();
+    app.tip.hidden = true;
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: app.cam.z };
+      drag = null;
+    } else drag = { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0, moved: 0 };
+    app.cv.classList.add("drag");
+  });
+  app.cv.addEventListener("pointermove", e => {
+    if (app.editing) return edHook && edHook.move(editEvent(e));
+    if (adminOpen() && !ptrs.size) {
+      app.cv.style.cursor = edHook.cursor();
+      edHook.hover(editEvent(e));
+      app.tip.hidden = true;
+      return;
+    }
+    if (!ptrs.has(e.pointerId)) {
+      app.hoverAt = [e.clientX, e.clientY];
+      hover(e.clientX, e.clientY);
+      return;
+    }
+    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && ptrs.size >= 2) {
+      const [a, b] = [...ptrs.values()],
+        d = Math.hypot(a[0] - b[0], a[1] - b[1]),
+        mx = (a[0] + b[0]) / 2,
+        my = (a[1] + b[1]) / 2;
+      const z = app.clampZ((pinch.z * d) / pinch.d),
+        wx = app.cam.x + (mx - app.W / 2) / app.cam.z,
+        wy = app.cam.y + (my - app.H / 2) / app.cam.z;
+      app.cam.z = z;
+      app.cam.x = wx - (mx - app.W / 2) / z;
+      app.cam.y = wy - (my - app.H / 2) / z;
+      if (pinch.mx !== undefined) {
+        app.cam.x -= (mx - pinch.mx) / z;
+        app.cam.y -= (my - pinch.my) / z;
+      }
+      pinch.mx = mx;
+      pinch.my = my;
+      app.clampCam();
+      return;
+    }
+    if (!drag) return;
+    const now = performance.now(),
+      dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y,
+      dtm = Math.max(4, now - drag.t);
+    app.cam.x -= dx / app.cam.z;
+    app.cam.y -= dy / app.cam.z;
+    app.clampCam();
+    // the hand's speed in screen pixels per second, smoothed
+    drag.vx = drag.vx * 0.5 + (dx / dtm) * 1000 * 0.5;
+    drag.vy = drag.vy * 0.5 + (dy / dtm) * 1000 * 0.5;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    drag.t = now;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+  });
+  up = e => {
+    if (app.editing) {
+      app.editing = false;
+      if (edHook) edHook.up(editEvent(e));
+      return;
+    }
+    ptrs.delete(e.pointerId);
+    // a tap (a finger has no hover): opens the plate tapped, or shows who was tapped
+    const tap = drag && drag.moved < 6 && !ptrs.size && e.type === "pointerup";
+    if (
+      drag &&
+      ptrs.size === 0 &&
+      drag.moved > 6 &&
+      performance.now() - drag.t < 60 &&
+      Math.hypot(drag.vx, drag.vy) > 60
+    )
+      app.camera.glide(drag.vx, drag.vy);
+    drag = null;
+    if (ptrs.size < 2) pinch = null;
+    if (ptrs.size === 1) {
+      const [p] = ptrs.values();
+      drag = { x: p[0], y: p[1], t: performance.now(), vx: 0, vy: 0, moved: 99 };
+    }
+    if (!ptrs.size) app.cv.classList.remove("drag");
+    if (tap && e.pointerType !== "mouse") hover(e.clientX, e.clientY);
+  };
+  app.cv.addEventListener("pointerup", up);
+  app.cv.addEventListener("pointercancel", up);
+  // (a finger lifted leaves the map too: what its tap opened stays open, till a tap elsewhere)
+  app.cv.addEventListener("pointerleave", e => {
+    if (!ptrs.size && e.pointerType === "mouse") {
+      app.hoverAt = null;
+      app.plateHover = null;
+      app.tip.hidden = true;
+      if (adminOpen()) edHook.hover(null);
+    }
+  });
+  app.cv.addEventListener("dblclick", e => {
+    if (!adminOpen()) app.zoomAt(2, e.clientX, e.clientY);
+  });
+  app.cv.addEventListener(
+    "wheel",
+    e => {
+      e.preventDefault();
+      // lines and pages count as pixels; a trackpad pinch comes as a wheel with ctrl held
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? app.H : 1);
+      app.zoomAt(Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX, e.clientY);
+    },
+    { passive: false },
+  );
+}

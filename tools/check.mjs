@@ -179,6 +179,56 @@ async function browserChecks() {
         JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
       );
     });
+    // the hand on the map: a drag pans, the wheel zooms, the arrows move, a number changes the floor, the pointer over
+    // the floor shows who is there
+    await page(base, "1600,900", async p => {
+      await p.ready();
+      const CAM = `(() => { const c = __office.cam; return JSON.stringify({ x: c.x, y: c.y, z: c.z, n: __office.world.n }); })()`;
+      const cam = async () => JSON.parse(await p.eval(CAM));
+      await p.eval(`__office.setFloor(1); __office.camera.fitView(true); 1`);
+      await sleep(1500);
+      const r = {};
+      let a = await cam();
+      await p.eval(`__office.cam.z = __office.cam.z * 2.5; 1`);
+      await sleep(500);
+      a = await cam();
+      await p.mouse("mousePressed", 800, 450, { buttons: 1, clickCount: 1 });
+      for (let k = 1; k <= 8; k++) await p.mouse("mouseMoved", 800 - k * 20, 450 - k * 10, { buttons: 1 });
+      await p.mouse("mouseReleased", 640, 370, { clickCount: 1 });
+      await sleep(400);
+      let b = await cam();
+      r.drag = Math.round(b.x - a.x);
+      a = b;
+      await p.mouse("mouseWheel", 800, 450, { deltaX: 0, deltaY: -400, button: "none" });
+      await sleep(900);
+      b = await cam();
+      r.wheel = +(b.z / a.z).toFixed(2);
+      a = b;
+      await p.key("rawKeyDown", "ArrowRight", "ArrowRight", { windowsVirtualKeyCode: 39 });
+      await sleep(500);
+      await p.key("keyUp", "ArrowRight", "ArrowRight", { windowsVirtualKeyCode: 39 });
+      await sleep(300);
+      b = await cam();
+      r.key = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+      await p.key("keyDown", "2", "Digit2", { text: "2", windowsVirtualKeyCode: 50 });
+      await p.key("keyUp", "2", "Digit2", { windowsVirtualKeyCode: 50 });
+      await sleep(800);
+      r.floor = (await cam()).n;
+      // (the pointer goes over the floor till the tip shows someone)
+      await p.eval(`__office.camera.fitView(true); 1`);
+      await sleep(1200);
+      r.tip = false;
+      for (let y = 200; y < 760 && !r.tip; y += 20)
+        for (let x = 300; x < 1300 && !r.tip; x += 20) {
+          await p.mouse("mouseMoved", x, y, { button: "none" });
+          r.tip = await p.eval(`!document.querySelector(".tip").hidden`);
+        }
+      report(
+        "the hand: drag, wheel, arrows, a floor's number, the tip",
+        r.drag > 50 && r.wheel > 1.3 && r.key > 5 && r.floor === 2 && r.tip && !p.errors.length,
+        JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
+      );
+    });
     // the snow: the floor's own, all over it whatever the camera has just looked at
     await page(base + "&snow=1", "1600,900", async p => {
       await p.ready();
@@ -289,6 +339,13 @@ async function page(url, size, body) {
           await sleep(200);
         }
         throw new Error("the map did not open in 30 s");
+      },
+      // (a real mouse and real keys, as Chrome's own input: pointer capture and the like work as with a hand)
+      mouse(type, x, y, more = {}) {
+        return send("Input.dispatchMouseEvent", { type, x, y, button: "left", ...more });
+      },
+      key(type, key, code, more = {}) {
+        return send("Input.dispatchKeyEvent", { type, key, code, ...more });
       },
       async shot(file) {
         const s = await send("Page.captureScreenshot", { format: "png" });
