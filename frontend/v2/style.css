@@ -162,22 +162,47 @@ body {
 .more-btn {
   display: none !important;
 }
+/* the hint by the pointer, in the look of the rooms' plates and the buttons: pale glass, a dot of colour before the
+   name (input.js sets it: --dot), dark words */
 .tip {
   position: fixed;
+  z-index: 4;
   pointer-events: none;
-  background: #1b2130;
-  color: #fff;
-  border-radius: 8px;
-  padding: 6px 9px;
-  font-size: 12px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  padding: 7px 12px 8px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.94);
+  -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  backdrop-filter: blur(10px) saturate(1.3);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.65),
+    0 8px 22px rgba(8, 16, 38, 0.3),
+    0 1px 3px rgba(8, 16, 38, 0.16);
+  color: #1b2130;
+  font-size: 12.5px;
+  line-height: 1.35;
 }
 .tip[hidden] {
   display: none;
 }
+.tip b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+}
+.tip b::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot, #818cf8);
+  flex: none;
+}
 .tip span {
   display: block;
-  opacity: 0.7;
+  margin-left: 13px;
+  color: #6b7488;
+  font-size: 11.5px;
 }
 /* (a person tapped: their name pops out, a little past its size and back: taphop.js) */
 .tip.pop {

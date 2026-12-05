@@ -7,8 +7,8 @@ import { app } from "./state.js";
 import { ZPX } from "./projection.js";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)"),
-  TIME = 380, // ms the hop takes (and half of it more for the small one after)
-  HIGH = 0.34; // metres
+  TIME = 460, // ms the hop takes (and half of it more for the small one after)
+  HIGH = 0.6; // metres
 // who hops, since when
 const hops = new Map();
 

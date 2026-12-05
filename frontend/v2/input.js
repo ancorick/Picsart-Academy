@@ -60,6 +60,7 @@ export function hover(sx, sy) {
     onVase = !rb && v && Math.hypot(v.x - X, v.y - Y) < v.r;
   app.cv.style.cursor = rb || onVase ? "pointer" : "";
   if (onVase) {
+    app.tip.style.setProperty("--dot", "#f472b6");
     app.tip.replaceChildren(
       Object.assign(document.createElement("b"), { textContent: "Ваза с цветами" }),
       Object.assign(document.createElement("span"), { textContent: "нарисована в коде · Аудитория 3" }),
@@ -72,6 +73,11 @@ export function hover(sx, sy) {
     return;
   }
   const room = app.world.L.byId[rb.room] || {};
+  // (the dot before the name, as on the plates: a teacher's in their colour, the staff green, a student violet)
+  app.tip.style.setProperty(
+    "--dot",
+    rb.staff ? "#34d399" : rb.teacher || rb.lessonTeacher ? rb.color || "#f59e0b" : "#818cf8",
+  );
   if (rb.staff) {
     app.tip.replaceChildren(
       Object.assign(document.createElement("b"), { textContent: rb.staff.name }),
@@ -237,7 +243,8 @@ export function setupInput() {
       drag = { x: p[0], y: p[1], t: performance.now(), vx: 0, vy: 0, moved: 99 };
     }
     if (!ptrs.size) app.cv.classList.remove("drag");
-    if (tap && e.pointerType !== "mouse") hover(e.clientX, e.clientY);
+    // (a press hides the tip: a tap or a click shows it again, of what is under it)
+    if (tap) hover(e.clientX, e.clientY);
     // (a person tapped hops, their name popping out: taphop.js)
     if (tap && app.world && !adminOpen() && !app.plateHover) {
       const rb = personAt(e.clientX, e.clientY);
