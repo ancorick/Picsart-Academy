@@ -365,7 +365,8 @@ export function prewarm() {
 // The ends are found exactly (looked for between two steps along the edge), so the pieces meet in corners.
 const RIM_OUT = 0.24, // tiles out from the floor's edge
   RIM_STEP = 0.25, // tiles: how finely an edge is looked along
-  RIM_EPS = 0.02; // tiles: slack where two edges lie on one line
+  RIM_EPS = 0.02, // tiles: slack where two edges lie on one line
+  RIM_TUBE = 0.06; // tiles: half the bright tube across (an upright stands clear of the wall's corner by it)
 function rimOf(rooms) {
   const M = app.M,
     O = RIM_OUT,
@@ -428,7 +429,24 @@ function rimOf(rooms) {
         return inside(upper, a + gx * S, b + gy * S, O + RIM_EPS);
       }
     : app.world.n === 2
-      ? (i, j) => partHere.some(q => reaches(q, O + RIM_EPS, i, j, gx * S, gy * S))
+      ? (i, j) =>
+          partHere.some(q => {
+            const e = O + RIM_EPS,
+              // (past the part on a side that faces the camera: a storey above the part's own glow there)
+              front =
+                (gx > 0.01 && i > q[2]) ||
+                (gx < -0.01 && i < q[0]) ||
+                (gy > 0.01 && j > q[3]) ||
+                (gy < -0.01 && j < q[1]);
+            return (
+              // over the part's edge, give or take the walls there
+              (!front && inside([q], i, j, e)) ||
+              // over the part or its side: up to the upright line of the part's corner on the screen
+              reaches(q, RIM_TUBE / 2, i, j, gx * S, gy * S) ||
+              // over the part's own glow, a storey lower
+              inside([q], i - gx * S, j - gy * S, e)
+            );
+          })
       : () => false;
   const line = new Path2D();
   for (const [x0, y0, x1, y1] of rects)
@@ -482,7 +500,18 @@ function rimOf(rooms) {
           nx * gx + ny * gy > 0.01 &&
           s * (ux * gx + uy * gy) < -0.01 &&
           !litAt(e.tb + s * 0.5) &&
-          inside(upper, ...toUpper(ax + ux * (e.tb + s * 0.5) - nx * 0.3, ay + uy * (e.tb + s * 0.5) - ny * 0.3));
+          inside(upper, ...toUpper(ax + ux * (e.tb + s * 0.5) - nx * 0.3, ay + uy * (e.tb + s * 0.5) - ny * 0.3)),
+        // where the upright stands along the edge: on the screen along the corner of the walls, the tube just clear of
+        // it (the glow lies out in front of the wall, so its corner is a little along the edge from the wall's); the
+        // second floor's edge comes to the same line (hidden, above). Measured on the second floor's plan (the part is
+        // fitted to it)
+        corner = e => {
+          const r = Math.max(-3, Math.min(3, (ux * gx + uy * gy) / (nx * gx + ny * gy))),
+            d = (O - RIM_TUBE) * r;
+          if (Math.abs(ux) < 0.5) return e.tb + d;
+          const x = fitX(fitX((ax + ux * e.tb) / M, 0, 1) + (ux * d) / M, 1, 0) * M;
+          return (x - ax) / ux;
+        };
       let from = -1;
       for (let k = 0; k <= n; k++) {
         const open = k < n && openAt(T(k));
@@ -491,17 +520,21 @@ function rimOf(rooms) {
           const e0 = end(from, -1),
             e1 = end(k - 1, 1);
           from = -1;
-          if (e1.t - e0.t < 1e-3) continue;
-          const p = at(e0.t),
-            q = at(e1.t);
-          if (upright(e0, -1)) {
-            const top = at(e0.t, S);
+          const up0 = upright(e0, -1),
+            up1 = upright(e1, 1),
+            t0 = up0 ? corner(e0) : e0.t,
+            t1 = up1 ? corner(e1) : e1.t;
+          if (t1 - t0 < 1e-3) continue;
+          const p = at(t0),
+            q = at(t1);
+          if (up0) {
+            const top = at(t0, S);
             line.moveTo(top[0], top[1]);
             line.lineTo(p[0], p[1]);
           } else line.moveTo(p[0], p[1]);
           line.lineTo(q[0], q[1]);
-          if (upright(e1, 1)) {
-            const top = at(e1.t, S);
+          if (up1) {
+            const top = at(t1, S);
             line.lineTo(top[0], top[1]);
           }
         }
