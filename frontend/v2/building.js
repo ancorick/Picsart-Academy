@@ -1,6 +1,7 @@
 // The two floors as one building: a frame drawn (the floor shown, the first under the second, the stairs between
 // them), the light of the hour, the ground round the house. app.js's state: state.js.
 import { app } from "./state.js";
+import { drawDoorLights, drawCounts } from "./arrivals.js";
 import { minutesOf } from "../schedule-data.js";
 import { ZPX, ROBOT_H, CX, CY, setCentre, setStretch, px, depth } from "./projection.js";
 import { order } from "./order.js";
@@ -126,6 +127,7 @@ export function draw(t) {
     app.ctx.globalCompositeOperation = "source-over";
   }
   drawNames();
+  drawCounts(); // "5/10" by a lesson's plate while its students come in: arrivals.js
   if (bakedPx > BAKE_MAX) trimBaked();
 }
 // The light of the hour shown (light.js; the moment picked with the time button, else now; Yerevan time). Looked up
@@ -235,6 +237,7 @@ function drawBody(t, part = false) {
   drawGround(part, k, e, f);
   for (const s of app.view.rugs) if (seen(s.bb)) drawSpriteShape(s);
   app.ctx.setTransform(k, 0, 0, k, e, f);
+  if (!part) drawDoorLights(t); // a lesson's doorways lit while its students come in: arrivals.js
   // everything standing, back to front: the still shapes are sorted already, the people slip in between
   people.length = 0;
   for (const rb of app.world.robots) {
