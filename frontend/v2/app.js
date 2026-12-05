@@ -21,6 +21,7 @@ import { groupKey } from "./words.js";
 import { createCamera } from "./camera.js";
 import { share } from "./state.js";
 import { startFade, fadeOver } from "./floorfade.js";
+import { setupMinimap, drawMinimap } from "./minimap.js";
 import { boot, bootStep } from "./boot.js";
 import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
 import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding } from "./building.js";
@@ -273,6 +274,7 @@ function frame(now) {
   draw(now / 1000);
   drawEditing();
   fadeOver(cv, ctx, sky, now); // a floor changing: floorfade.js
+  drawMinimap(); // the small map in the corner: minimap.js
   if (boot) bootStep(now);
   // the tooltip follows the person under the pointer, also when they walk
   if (hoverAt && now - hoverClock > 120) {
@@ -317,6 +319,7 @@ function setFloor(n) {
 // ---------- the hand and the panels ----------
 setupInput(); // the buttons, the keys, the pointer (drag, pinch, wheel) and the hover tip: input.js
 setupAdmin(); // the admin panel: admin.js
+setupMinimap(); // the small map in the corner: minimap.js
 
 // ---------- the logs: rooms now, the day's lessons, what people do ----------
 // where people leave a floor and come in again (metres): the main door, the stairs

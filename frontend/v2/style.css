@@ -1180,3 +1180,51 @@ body {
     min-height: 38px;
   }
 }
+
+/* the small map in the corner (minimap.js): shown while the whole floor is not on the screen */
+.minimap {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 3;
+  width: 204px;
+  height: 120px;
+  border-radius: 14px;
+  background: rgba(22, 35, 59, 0.92);
+  outline: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 10px 28px rgba(8, 16, 38, 0.32),
+    0 2px 6px rgba(8, 16, 38, 0.14);
+  cursor: pointer;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+.minimap.on {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+@media (max-width: 1240px) {
+  .minimap {
+    bottom: 80px;
+  }
+}
+@media (max-width: 600px) {
+  .minimap {
+    left: 8px;
+    bottom: 66px;
+    width: 148px;
+    height: 88px;
+    border-radius: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .minimap {
+    transition: none;
+  }
+}
