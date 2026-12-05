@@ -25,6 +25,8 @@ export const FEATURES = {
   roofs: true,
   // while it snows the closed rooms' roofs whiten little by little, and now and then the snow slides off (roofsnow.js)
   roofSnow: true,
+  // in the evening the lights go on room after room in a wave, and out the same way at the day's end (roomlights.js)
+  roomLights: true,
   // the first moments: the floor, the walls, the furniture, the people and the plates come one after another, each
   // growing a little past its size and springing back (intro.js)
   intro: true,

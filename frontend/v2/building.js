@@ -7,6 +7,7 @@ import { bounceTick, wallBounce } from "./wallbounce.js";
 import { waveTick, waveLift } from "./lessonwave.js";
 import { hopLift } from "./taphop.js";
 import { roofSnow } from "./roofsnow.js";
+import { roomLights } from "./roomlights.js";
 import { minutesOf } from "../schedule-data.js";
 import { ZPX, ROBOT_H, CX, CY, setCentre, setStretch, px, depth } from "./projection.js";
 import { order } from "./order.js";
@@ -138,6 +139,8 @@ export function draw(t) {
     app.ctx.fillRect(0, 0, app.W, app.H);
     app.ctx.globalCompositeOperation = "source-over";
   }
+  // (the rooms' lamps in the evening, over the dusk: roomlights.js)
+  roomLights(minutesOf(app.pickedAt || new Date()), lightNow().sun, going, app.WALL_H);
   drawNames();
   drawCounts(); // "5/10" by a lesson's plate while its students come in: arrivals.js
   if (bakedPx > BAKE_MAX) trimBaked();
