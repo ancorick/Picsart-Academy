@@ -8,6 +8,7 @@ import { ru, groupKey, nameKey } from "./words.js";
 import { overHead } from "./pictures.js";
 import { office, says } from "./lessons.js";
 import { popPlate } from "./intro.js";
+import { wavePlate } from "./lessonwave.js";
 
 // The room names over everything, in screen pixels (crisp at any zoom): the name on a dark rounded plate with the
 // room's own colour as a small mark, the plan's name under it in a quieter line. They shrink and fade when far out.
@@ -349,7 +350,8 @@ export function drawNames() {
     const sx = app.W / 2 + (n.at[0] - app.cam.x) * z,
       sy = app.H / 2 + (n.at[1] - app.cam.y) * z;
     if (sx < -300 || sx > app.W + 300 || sy < -120 || sy > app.H + 120) continue;
-    const pop = popPlate(n.at);
+    // (growing into its place in the first moments, intro.js; jumping as its lesson begins, lessonwave.js)
+    const pop = popPlate(n.at) * wavePlate(n.key);
     if (pop <= 0) continue;
     const l = app.world.live && app.world.live.get(n.key),
       hue = rgbOf(n.hue);
