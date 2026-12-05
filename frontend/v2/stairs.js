@@ -404,7 +404,9 @@ export function makeStairs(
   const colTop = Math.min(cut, T(rise)),
     column = boxFaces(i1 - T(0.02), top - T(0.02), i1 + T(0.12), top + T(0.12), 0, colTop, "steel");
 
-  // pieces: the flight in parts of about four steps, the counter, the column
+  // pieces: the flight in parts of about four steps, the counter, the column (each a solid; app.js marks them further:
+  // flight, under, lowerOnly)
+  /** @type {any[]} */
   const pieces = [];
   for (let k = 0; k < stairFaces.length; k += 4) {
     const part = stairFaces.slice(k, k + 4),
@@ -631,6 +633,7 @@ export function makeStairsDown({ x0, x1, top, run, rise = 3.3, steps = 18, deep 
     stairFaces.push({ j0: jb, j1: jz, under: cut, top: ga, faces: seg });
     if (last) break;
   }
+  /** @type {any[]} */
   const pieces = [];
   for (let k = 0; k < stairFaces.length; k += 3) {
     const part = stairFaces.slice(k, k + 3),
@@ -798,6 +801,7 @@ function boxesShape(piece, V) {
   // While the camera turns, the view of the whole piece is one straight (affine) map of x, y, z: each face of a box is
   // a rectangle in its own plane, drawn through that map (no outline made afresh for it in every frame); the map is read
   // off px at the piece's middle, and checked at its corners (the first floor seen from the second is spread unevenly)
+  /** @type {any} */
   let J = null;
   if (lod) {
     const f = piece.fp,

@@ -24,6 +24,11 @@ export let stretch = null;
 export function setStretch(f) {
   stretch = f;
 }
+/**
+ * A point of the floor (tiles), z up, as a point of the picture (the camera's own pixels at zoom 1).
+ * @param {number} x  @param {number} y  @param {number} [z]
+ * @returns {[number, number]}
+ */
 export function px(x, y, z = 0) {
   if (stretch) x = stretch(x);
   const dx = x - CX,
