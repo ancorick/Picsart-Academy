@@ -118,29 +118,8 @@ function buildView(a) {
     ];
     ground.push({ path: app.pathOf(c.map(p => px(p[0], p[1], -0.25 * app.M))), fill: "rgba(40,55,85,.10)" });
   }
-  // (a thin pale rim round the floor's outer edge, so the building's outline reads against the night: each room's
-  // outline drawn wide here, under the floors, which cover all of it but the outer half of the outermost edges;
-  // FEATURES.floorRim)
-  // (not on the first floor's part seen from the second: its edge there is not the building's)
-  if (FEATURES.floorRim && !app.lowerMode) {
-    // (out past the outer walls, which stand on the floor's edge: their foot is the building's edge on the screen)
-    const rim = new Path2D(),
-      OUT = 0.24;
-    for (const r of L.rooms) {
-      if (r.hole) continue;
-      rim.addPath(
-        app.pathOf(
-          [
-            [r.i0 - OUT, r.j0 - OUT],
-            [r.i0 + r.w + OUT, r.j0 - OUT],
-            [r.i0 + r.w + OUT, r.j0 + r.d + OUT],
-            [r.i0 - OUT, r.j0 + r.d + OUT],
-          ].map(p => px(p[0], p[1], 0)),
-        ),
-      );
-    }
-    ground.push({ path: rim, stroke: "rgba(214, 226, 248, .75)", lw: 5 });
-  }
+  // (a soft neon line along the building's outer edge, so the eye finds the building against the night; FEATURES.floorRim)
+  if (FEATURES.floorRim && !app.lowerMode) ground.push(...rimOf(L.rooms));
   for (const r of [...L.rooms].sort((p, s) => (p.nested ? 1 : 0) - (s.nested ? 1 : 0))) {
     if (r.hole) continue;
     const pts = [
@@ -366,4 +345,54 @@ export function prewarm() {
     if (jobs.length) idle(step, { timeout: 400 });
   };
   idle(step, { timeout: 400 });
+}
+
+// The building's outer edge, glowing softly like a neon tube: a wide faint haze, a narrower one, a thin bright core.
+// Only the edges with no floor past them, on this floor or the one seen under it (the second floor's edge round the
+// void over the hall looks down on the first floor: no line there). Drawn under the floors, a little out past the outer
+// walls' foot (they stand on the floor's edge), so only its outer half shows, below the building.
+const RIM_OUT = 0.24, // tiles out from the floor's edge
+  RIM_STEP = 0.25; // tiles: how finely an edge is looked along
+function rimOf(rooms) {
+  const rects = rooms.filter(r => !r.hole).map(r => [r.i0, r.j0, r.i0 + r.w, r.j0 + r.d]),
+    // (of the first floor, only its part seen from the second: metres, app.js)
+    below = app.world.n === 2 ? app.LOWER_PART.map(b => b.map(v => v * app.M)) : [],
+    any = [...rooms.map(r => [r.i0, r.j0, r.i0 + r.w, r.j0 + r.d]), ...below];
+  const floorAt = (i, j) => any.some(q => i > q[0] && i < q[2] && j > q[1] && j < q[3]);
+  const line = new Path2D(),
+    O = RIM_OUT;
+  for (const [x0, y0, x1, y1] of rects)
+    for (const [ax, ay, bx, by, nx, ny] of [
+      [x0, y0, x1, y0, 0, -1],
+      [x1, y0, x1, y1, 1, 0],
+      [x1, y1, x0, y1, 0, 1],
+      [x0, y1, x0, y0, -1, 0],
+    ]) {
+      const len = Math.hypot(bx - ax, by - ay),
+        n = Math.max(1, Math.round(len / RIM_STEP)),
+        ux = (bx - ax) / len,
+        uy = (by - ay) / len;
+      let from = -1;
+      for (let k = 0; k <= n; k++) {
+        const t = ((k + 0.5) / (n + 1)) * len,
+          open = k < n && !floorAt(ax + ux * t + nx * 0.3, ay + uy * t + ny * 0.3);
+        if (open && from < 0) from = k;
+        if (!open && from >= 0) {
+          // (a run of open edge: drawn out past the walls, a wall's width longer at each end, so the corners meet)
+          const t0 = (from / n) * len - O,
+            t1 = (k / n) * len + O,
+            p = px(ax + ux * t0 + nx * O, ay + uy * t0 + ny * O, 0),
+            q = px(ax + ux * t1 + nx * O, ay + uy * t1 + ny * O, 0);
+          line.moveTo(p[0], p[1]);
+          line.lineTo(q[0], q[1]);
+          from = -1;
+        }
+      }
+    }
+  return [
+    { path: line, stroke: "rgba(129, 140, 248, .07)", lw: 22 },
+    { path: line, stroke: "rgba(139, 152, 255, .16)", lw: 10 },
+    { path: line, stroke: "rgba(165, 180, 255, .55)", lw: 4 },
+    { path: line, stroke: "rgba(226, 232, 255, .8)", lw: 1.6 },
+  ];
 }
