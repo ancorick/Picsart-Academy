@@ -79,6 +79,17 @@ function spring(p, damp) {
   if (p >= 1) return 1;
   return 1 - Math.exp(-damp * p) * Math.cos(2.5 * Math.PI * p);
 }
+/**
+ * How big the floor is in the first moments, `ms` after they begin: its width and its height, 0..1 and a little past
+ * (the loading card turns into the floor by it: boot.js). @param {number} ms
+ */
+export function floorSize(ms) {
+  const P = PLAN.floor,
+    p = (ms - P.at) / P.time;
+  return [spring(p, P.damp), spring(p - LAG, P.damp)];
+}
+/** When the floor begins to come and when it stands (ms from the first moments' beginning). */
+export const floorTimes = () => [PLAN.floor.at, PLAN.floor.at + PLAN.floor.time * (1 + LAG)];
 const beat = (x, y) => {
   const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
   return (v - Math.floor(v)) * JITTER;

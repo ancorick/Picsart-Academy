@@ -296,6 +296,12 @@ body {
   pointer-events: none;
   transition: background 0.5s ease;
 }
+/* (the card lying down as the floor's outline and growing as the floor does: boot.js) */
+.boot-tile {
+  position: fixed;
+  background: rgb(255 255 255 / 0.94);
+  will-change: transform, opacity;
+}
 .boot-card {
   display: flex;
   flex-direction: column;
