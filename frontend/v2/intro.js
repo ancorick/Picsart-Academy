@@ -28,6 +28,8 @@ const PLAN = {
   // (the snow last, over the floor furnished: it is a thing of the floor as the rest is, snow.js)
   snow: { at: 2200, spread: 420, time: 480, damp: 4.4 },
 };
+const STAIR_AT = 140, // ms after the first things: the flight's lowest steps
+  STAIR_STEP = 150; // ms later for every tile a part of the flight is higher
 const JITTER = 80, // ms: things as far from the middle do not all begin on one beat
   LAG = 0.07, // the floor's height behind its width, of its time
   END = Math.max(...Object.values(PLAN).map(p => p.at + p.spread + p.time * (1 + LAG))) + JITTER;
@@ -173,8 +175,16 @@ function placeOf(s) {
         src.kind === "recwall" ||
         src.kind === "recend" ||
         (src.kind === "box" && (src.wall || src.glass || src.tall)));
+  // (the stairs are built from the bottom up, a few steps after a few steps: the higher a part of the flight, the
+  // later; FEATURES.stairSteps)
   const plan = wall ? P.wall : P.thing,
-    at = how.stand && how.stand(ci, cj) ? -1e9 : plan.at + plan.spread * far(ci, cj) + beat(ci, cj);
+    climbed = FEATURES.stairSteps && !!src && !!src.flight,
+    at =
+      how.stand && how.stand(ci, cj)
+        ? -1e9
+        : climbed
+          ? plan.at + STAIR_AT + f[4] * STAIR_STEP
+          : plan.at + plan.spread * far(ci, cj) + beat(ci, cj);
   if (wall) {
     const alongX = f[1] - f[0] >= f[3] - f[2],
       p = alongX ? px(f[0], cj, 0) : px(ci, f[2], 0),
