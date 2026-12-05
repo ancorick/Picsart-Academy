@@ -17,6 +17,8 @@ export const FEATURES = {
   lessonWave: true,
   // a person tapped or clicked hops, the tip with their name popping out (taphop.js)
   tapHop: true,
+  // the buttons at the bottom come one group after another once the map is built (hudin.js)
+  hudIn: true,
   // a closed (Staff Only) room under a seamed roof, not a plain grey block (roof.js)
   roofs: true,
   // the first moments: the floor, the walls, the furniture, the people and the plates come one after another, each

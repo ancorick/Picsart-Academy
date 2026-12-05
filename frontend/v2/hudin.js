@@ -1,0 +1,23 @@
+// @ts-check
+// The buttons at the bottom in the map's first moments (FEATURES.hudIn): they come one group after another once the
+// map is built (intro.js: as its plates come), each growing a little past its size and settling (style.css,
+// .hud.hud-in). Without the first moments (FEATURES.intro off) they come at once, the same way. Not with "reduce
+// motion", not for the checks.
+import { FEATURES } from "./features.js";
+import { SHOWN } from "./intro.js";
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/** The loading card gone: the buttons come in turn. */
+export function hudIn() {
+  if (!FEATURES.hudIn || !SHOWN || calm.matches) return;
+  const hud = /** @type {HTMLElement} */ (document.querySelector(".hud"));
+  if (!hud) return;
+  hud.style.setProperty("--hud-at", FEATURES.intro ? "2000ms" : "120ms");
+  hud.classList.add("hud-in");
+  // (the last group in place: the buttons as they always are)
+  const last = hud.querySelector(".group:last-of-type") || hud;
+  const done = () => hud.classList.remove("hud-in");
+  last.addEventListener("animationend", done, { once: true });
+  setTimeout(done, 4500);
+}

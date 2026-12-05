@@ -55,6 +55,27 @@ body {
   --hue: 148 163 184;
   --deep: 40 48 70;
 }
+/* (the map's first moments: the groups come one after another once the map is built, each a little past its size and
+   back: hudin.js) */
+.hud.hud-in .group {
+  animation: hud-pop 0.5s cubic-bezier(0.3, 1.55, 0.5, 1) both;
+  animation-delay: var(--hud-at, 0ms);
+}
+.hud.hud-in .group:nth-child(2) {
+  animation-delay: calc(var(--hud-at, 0ms) + 110ms);
+}
+.hud.hud-in .group:nth-child(3) {
+  animation-delay: calc(var(--hud-at, 0ms) + 220ms);
+}
+.hud.hud-in .group:nth-child(4) {
+  animation-delay: calc(var(--hud-at, 0ms) + 330ms);
+}
+@keyframes hud-pop {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.6);
+  }
+}
 .group.floors {
   --hue: 129 140 248;
   --deep: 49 46 129;
