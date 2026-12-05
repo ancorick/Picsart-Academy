@@ -1229,8 +1229,7 @@ export function createFloorBuilder({
     }
     if (X.ENTRANCE) {
       const E = X.ENTRANCE,
-        [c0, c1, c2, c3] = E.column,
-        b = E.board;
+        [c0, c1, c2, c3] = E.column;
       const oldBoard = o =>
         o && o.piece === "whiteboard" && Math.abs(o.ci - 20.7 * M) < 0.8 * M && Math.abs(o.cj - 18.85 * M) < 0.8 * M;
       L.objects = L.objects.filter(o => !oldBoard(o));

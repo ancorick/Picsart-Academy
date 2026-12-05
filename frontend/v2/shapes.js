@@ -477,8 +477,7 @@ export function createShapes({ M, WALL_H, BACK_H, GRAIN, cam, ctx, img, tableSha
           ),
         );
         for (const [k, z, sz] of t.dots) {
-          const u = at(k),
-            d = sz / t.q / 2;
+          const d = sz / t.q / 2;
           cell(k - d, k + d, z - sz / 2, z + sz / 2);
         }
         parts.push({ path, fill: col(t.c || [246, 248, 248]) });

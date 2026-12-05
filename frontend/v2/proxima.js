@@ -19,8 +19,7 @@ import { boxMesh } from "./stairs.js";
 import { decal } from "./decal.js";
 import { pane, mark } from "./glass.js";
 
-const GREEN = [30, 78, 56],
-  GREEN_L = [38, 94, 68],
+const GREEN_L = [38, 94, 68],
   SKIRT = [150, 148, 144],
   SKIRT_G = [36, 58, 47],
   FRAME = [26, 26, 29];

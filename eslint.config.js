@@ -15,8 +15,8 @@ export default defineConfig([
   ]),
   js.configs.recommended,
   { languageOptions: { ecmaVersion: "latest", sourceType: "module" } },
-  // (a `catch (e)` that needs no `e` is fine; what is left over unused is pointed at, not an error)
-  { rules: { "no-unused-vars": ["warn", { caughtErrors: "none" }], "no-useless-assignment": "warn" } },
+  // (a `catch (e)` that needs no `e` is fine)
+  { rules: { "no-unused-vars": ["error", { caughtErrors: "none" }] } },
   { files: ["frontend/**/*.js"], languageOptions: { globals: globals.browser } },
   { files: ["backend/**/*.{js,mjs}", "tools/**/*.mjs", "*.js"], languageOptions: { globals: globals.node } },
 ]);

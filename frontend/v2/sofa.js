@@ -471,8 +471,7 @@ export function sofaShape(piece, V) {
     if (y > bb[3]) bb[3] = y;
   };
   const key = (x, y, z) => depth(x, y) + K * z;
-  const G = geometry(piece),
-    slices = piece.slices;
+  const G = geometry(piece);
   // every point on screen once
   const SX = new Float64Array(G.n),
     SY = new Float64Array(G.n);

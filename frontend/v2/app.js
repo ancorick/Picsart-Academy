@@ -521,7 +521,7 @@ function extrasOf(n, L) {
     const POD = makePod({}, M);
     x = {
       BOOTHS: makeBooths({}, M),
-      REC: L.byId.reception ? Reception.reception(L.byId.reception, M) : null,
+      REC: L.byId.reception ? Reception.reception(L.byId.reception) : null,
       ENTRANCE: makeEntrance(M),
       CEO: makeCeoDesk(M),
       WINDOWS: makeWindows(M),
@@ -1162,7 +1162,7 @@ function drawRobot(rb, t, q) {
   const av = avatarOf(rb),
     sp = av || rb.sprite;
   let name,
-    flip = false,
+    flip,
     lift = 0,
     h = ROBOT_H,
     filter = null;

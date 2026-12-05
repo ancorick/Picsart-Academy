@@ -12,8 +12,7 @@
 const TABLE = "#36383c",
   BENCH = "#c27430",
   FRONT = "#b4652a",
-  FRAME = "#141518",
-  CLAD = "#3a3b3f";
+  FRAME = "#141518";
 
 export function restyle(objects) {
   for (const o of objects) {
@@ -30,7 +29,7 @@ export function restyle(objects) {
 }
 
 // r: the reception room (tiles). Returns the cladding (boxes, made by the caller's box()) and the sign's place.
-export function reception(r, M) {
+export function reception(r) {
   const i1 = r.i0 + r.w,
     face = i1 - 0.11; // the east wall's inner face (the wall is 0.22 thick)
   const south = r.j0 + r.d - 0.11; // the south wall's inner face

@@ -83,7 +83,7 @@ function rel(a, b) {
   }
   return guess(a, b);
 }
-const before = (a, b) => (rel(a, b) < 0 ? -1 : 1);
+
 // p: a plane shape, o: the other; from p's side: -2 p first, 2 o first, 0 not decided here
 function planeSide(p, o, DX, DY) {
   const P = p.plane,

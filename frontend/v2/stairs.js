@@ -873,8 +873,7 @@ function boxesShape(piece, V) {
     if (r3 > bb[3]) bb[3] = r3;
   }
   const n = list.length,
-    topK = topLight * 0.98,
-    half = (V.hair || 0) / 2;
+    topK = topLight * 0.98;
   const items = list.map(({ b, rgb: c, edge, add = 0, grain, lap, rider }, k) => {
     const cs = corners[k],
       parts = [],

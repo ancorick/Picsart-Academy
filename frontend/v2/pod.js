@@ -10,7 +10,6 @@
 import { face, boxFaces } from "./stairs.js";
 
 const FELT = [80, 80, 84],
-  FELT_IN = [66, 66, 70],
   RIM = [56, 56, 60],
   BOARD = [244, 245, 246],
   CLAMP = [70, 72, 76];

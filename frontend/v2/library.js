@@ -22,12 +22,9 @@ const WHITE = [240, 240, 236],
   CASTER = [40, 40, 44],
   PANEL = [150, 152, 156],
   KNOB = [70, 72, 76];
-const BRICK = [222, 214, 206],
-  BRICK_PINK = [208, 190, 180],
+const BRICK_PINK = [208, 190, 180],
   BRICK_WHITE = [238, 234, 228],
   MORTAR = [244, 242, 238];
-const PAINT = [236, 234, 230],
-  PLASTER = [228, 226, 222];
 
 // the room (the inner faces of its walls)
 const X0 = 0,
@@ -47,7 +44,7 @@ const BANDS = [
   [1.7, 2.05],
   [2.05, 2.38],
 ];
-const TOP = 2.38;
+
 // the tables: the middles of the plan's (1.2 m long), the chairs 0.33 m north of them; each table here stands a little
 // south of the plan's middle (0.5 m deep, 0.21 m from the chairs' middles: a chair and a table must not overlap)
 const COLS = [0.95, 2.65, 4.35],
@@ -242,7 +239,7 @@ export function makeLibrary(M) {
   // --- the training tables: a white top on two white legs (a foot along the table's depth on two castors, a column, an
   // arm under the top, the folding knob), a grey panel along the front (south) side; a laptop in front of each chair,
   // open while someone sits there (the lid up on the far side)
-  const desks = [];
+
   let n = 0;
   for (const ty of ROWS)
     for (const tx of COLS) {

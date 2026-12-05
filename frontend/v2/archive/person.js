@@ -63,7 +63,7 @@ function shade(hex, k) {
 const tones = hex => [shade(hex, 0.35), hex, shade(hex, -0.45)];
 
 // The pose: the parts' places in the figure's own frame (a: forward, b: to its right, z: up; units of its height).
-function pose(kind, frame, look) {
+function pose(kind, frame) {
   const P = { dz: 0, hip: 0.235, legs: [], arms: [], bob: 0 };
   const side = [-1, 1];
   if (kind === "walk") {
@@ -122,7 +122,7 @@ export function drawFigure(g, look, kind, frame, F, kx, kz) {
   const [fu, fv] = F,
     ru = -fv,
     rv = fu; // its right, on the floor
-  const P = pose(kind, frame, look),
+  const P = pose(kind, frame),
     dz = P.dz + P.bob;
   // a point of the figure's frame on the screen, and its depth (bigger: nearer the camera)
   // (the figure is seen from lower down than the room, nearly from the front as in v1's pictures: its depth on the

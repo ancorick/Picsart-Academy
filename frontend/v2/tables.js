@@ -54,7 +54,6 @@ export function createTables({ M, PIECE, boxShape }) {
       lo = alongX ? x0 : y0,
       hi = alongX ? x1 : y1;
     const laps = (o.laptops || []).map(lp => laptop(lp, z1));
-    const busy = laps.map(l => (alongX ? [l.foot[0] - 0.03, l.foot[2] + 0.03] : [l.foot[1] - 0.03, l.foot[3] + 0.03]));
     // one piece: a table is a whole object (its order against people and chairs is worked out by rel, not by cutting it)
     const cuts = [lo, hi];
     const out = [];

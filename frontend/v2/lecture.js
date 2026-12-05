@@ -24,18 +24,15 @@ import { makeCooler, makeCupHolder, makeBin } from "./cooler.js";
 
 const BLACK = [28, 28, 31],
   WHITE = [240, 240, 236],
-  SEAM = [208, 208, 204],
   STEEL = [70, 72, 76],
   MESH = [44, 44, 47];
 const BOARD = [44, 50, 48],
   CHALK = [236, 214, 224],
   CHALK_DIM = [92, 98, 96],
-  OAK = [196, 132, 74],
-  OAK_DARK = [58, 40, 26];
+  OAK = [196, 132, 74];
 const FOAM = [24, 24, 27],
   FOAM_LINE = [50, 50, 54],
-  CREAM = [236, 230, 214],
-  DARK = [76, 76, 80];
+  CREAM = [236, 230, 214];
 
 // the room
 const X0 = 5.1,

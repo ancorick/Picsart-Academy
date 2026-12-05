@@ -30,8 +30,7 @@ const WHITE = [240, 240, 238],
   CASTER = [40, 40, 44],
   KNOB = [92, 94, 100],
   PANEL = [234, 234, 232];
-const FRAME = [26, 26, 29],
-  SKIRT = [92, 90, 88];
+const SKIRT = [92, 90, 88];
 
 // the room (the inner faces of its walls; the glass stands on the line y 6.13)
 const X0 = 17.76,

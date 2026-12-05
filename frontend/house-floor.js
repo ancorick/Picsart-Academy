@@ -942,7 +942,7 @@ export function floorLayout() {
       for (const dx of [-0.3, 0.3]) chair(tx + dx, ty - 0.4, "+j", meetOn.has(mt++) ? "student" : null, true);
     for (const dx of [-0.3, 0.3]) chair(tx + dx, 4.35, "+j", meetOn.has(mt++) ? "student" : null, true);
   }
-  chair(8.4, 5.65, "-j", meetOn.has(mt++) ? "student" : null, true);
+  chair(8.4, 5.65, "-j", meetOn.has(mt) ? "student" : null, true);
   spot("stand", 7.4, 0.9);
   spot("stand", 4.3, 7.5);
   spot("stand", 12.9, 7.4);
@@ -956,7 +956,7 @@ export function floorLayout() {
   // --- Аудитория 5, Managers: the two tables are editor items (defaultItems), 3 chairs on each long side.
   const mgrOn = pick(12, 5);
   let mg = 0;
-  for (const [ty, north_, south_] of [
+  for (const [, north_, south_] of [
     [2.39, 1.59, 3.19],
     [5.2, 4.4, 6.0],
   ]) {

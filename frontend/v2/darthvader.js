@@ -22,8 +22,7 @@ import { pane, mark } from "./glass.js";
 import { beanBag } from "./proxima.js";
 
 const GREEN = "#1e4e38",
-  SKIRT_G = [36, 58, 47],
-  FRAME = [26, 26, 29];
+  SKIRT_G = [36, 58, 47];
 const X0 = 7.4,
   X1 = 12.7,
   Y0 = 7.7,
@@ -32,8 +31,7 @@ const X0 = 7.4,
   L = 0.015;
 const WF = X0 + FACE,
   EF = X1 - FACE,
-  NF = Y0 + 0.05,
-  SF = Y1 - FACE;
+  NF = Y0 + 0.05;
 const BANDS = [
   [0, 1.0],
   [1.0, 1.35],
@@ -272,7 +270,7 @@ export function makeDarthVader(M) {
     B(9.68, 9.76, 9.24, 9.3, h + 0.1, h + 0.15, [252, 252, 252]);
     B(10.2, 10.36, 9.45, 9.49, h, h + 0.02, [24, 24, 27]); // the remote
     for (const x of CHAIR_X)
-      for (const [cy, face] of [
+      for (const [, face] of [
         [CHAIR_Y[0], -1],
         [CHAIR_Y[1], 1],
       ]) {

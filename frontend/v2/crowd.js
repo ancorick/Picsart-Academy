@@ -634,7 +634,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
       }
       rb.wait -= dt;
       if (rb.wait > 0 || starts <= 0) continue;
-      let p = null,
+      let p,
         speed = 1,
         why = "walk";
       if (rb.absent) {

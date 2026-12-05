@@ -24,10 +24,7 @@ const CHERRY = [178, 86, 38],
   EDGE = [244, 242, 236],
   FRAME = [28, 28, 31],
   BLACK = [22, 22, 25];
-const CREAM = [238, 232, 218],
-  CONCRETE = [158, 158, 156],
-  YELLOW = [240, 206, 18],
-  GLOSS = [246, 246, 244];
+const GLOSS = [246, 246, 244];
 
 // the room (the inner faces of its walls)
 const X0 = 5.36,
@@ -115,8 +112,7 @@ export function makeHopper(M) {
     walls = [],
     blockers = [],
     flats = [],
-    chairs = [],
-    seats = [];
+    chairs = [];
   const block = (x0, x1, y0, y1) =>
     blockers.push({ ci: T((x0 + x1) / 2), cj: T((y0 + y1) / 2), L: T(x1 - x0), D: T(y1 - y0) });
   // what was put on a wall (the boxes so far), cut into the bands of height, one decal a band

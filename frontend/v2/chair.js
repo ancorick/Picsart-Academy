@@ -15,8 +15,7 @@ const FRAME = [32, 33, 37],
   SEAT = [70, 72, 78],
   CUSHION = [84, 86, 93],
   BACK = [74, 76, 83],
-  METAL = [120, 124, 132],
-  WHEEL = [22, 22, 25];
+  METAL = [120, 124, 132];
 
 // (ci, cj): the chair's middle in tiles; z: the floor under it (tiles); dir: [du, dv] the way its sitter looks, along
 // one axis; M: tiles per metre; tint: the mesh back's colour (Аудитория Alan Turing's chairs: orange, burgundy, grey),

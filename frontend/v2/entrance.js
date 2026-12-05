@@ -15,8 +15,7 @@ const WALL = 19.6,
   DOOR_H = 2.12,
   COLUMN = [18.83, 19.49, FACE - 0.5, FACE];
 const BOARD = { x0: 20.0, x1: 21.55, y: FACE - 0.45, z0: 0.8, z1: 1.9, foot: 0.28 };
-const STEEL = [24, 24, 27],
-  GLASS = [168, 190, 198];
+const STEEL = [24, 24, 27];
 
 export function makeEntrance(M) {
   const T = v => v * M;

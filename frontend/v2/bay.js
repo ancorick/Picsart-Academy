@@ -17,7 +17,6 @@ import { pane } from "./glass.js";
 const X0 = 16.85,
   X1 = 24.9,
   Y0 = 6.13,
-  YS = 8.93,
   Y1 = 10.3;
 const XW = X1 - 0.069; // the face of the bay's east wall (half the plan's wall thickness)
 const RAIL = [17.86, XW]; // the railing along y 10.3, from the stairs on
