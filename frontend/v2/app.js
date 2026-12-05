@@ -11,36 +11,18 @@
 // The camera eases: wheel and buttons zoom smoothly round the pointer, a drag follows the hand and glides on.
 import { floorLayout, floorLayout2, defaultItems, defaultItems2, S } from "../house-floor.js";
 import { createLogs } from "./logs.js";
-import { minutesOf } from "../schedule-data.js";
-import { ZPX, ROBOT_H, CX, CY, setTurn as turnTo, setCentre, setStretch, px, depth, unproject } from "./projection.js";
-import { order } from "./order.js";
+import { ZPX, CX, CY, setTurn as turnTo, setCentre, setStretch, px, unproject } from "./projection.js";
 import { createFlights } from "./flights.js";
 import { setOfficeMap } from "./officeMap.js";
 import { createTables } from "./tables.js";
 import { createShapes } from "./shapes.js";
 import { createFloorBuilder } from "./floor.js";
-import { lightAt } from "./light.js";
 import { groupKey } from "./words.js";
 import { createCamera } from "./camera.js";
 import { share } from "./state.js";
-import { plates, cardBox, goRoom, nameOfPerson, goPerson, lessonsNow, drawNames, setupNames } from "./names.js";
-import {
-  texNow,
-  layTextures,
-  GRAIN,
-  paint,
-  bakedPx,
-  BAKE_MAX,
-  trimBaked,
-  drawBaked,
-  drawSpriteShape,
-  scootOn,
-  SEATED_BACKS,
-  drawRobot,
-  drawLive,
-  people,
-  setupPaint,
-} from "./paint.js";
+import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding } from "./building.js";
+import { plates, cardBox, goRoom, nameOfPerson, goPerson, lessonsNow, setupNames } from "./names.js";
+import { GRAIN, SEATED_BACKS, setupPaint } from "./paint.js";
 import { exactTurn, currentView, prewarm } from "./view.js";
 import {
   img,
@@ -63,12 +45,15 @@ import { setupTimeBox } from "./timebox.js";
 import { editors, adminOpen, applyCustom, drawEditing, setupAdmin } from "./admin.js";
 // what the modules beside app.js read of it, and change (state.js)
 share({
+  BACK_H: () => BACK_H,
   bakeLeft: [() => bakeLeft, v => (bakeLeft = v)],
-  base: () => base,
+  bakeMore: [() => bakeMore, v => (bakeMore = v)],
+  base: [() => base, v => (base = v)],
   budget: [() => budget, v => (budget = v)],
   buildFloor: () => buildFloor,
   cam: () => cam,
   camera: () => camera,
+  camWas: [() => camWas, v => (camWas = v)],
   cardBox: () => cardBox,
   clampCam: () => clampCam,
   clampZ: () => clampZ,
@@ -81,14 +66,16 @@ share({
   fitView: () => fitView,
   fitX: () => fitX,
   FLIGHT_UPPER: () => FLIGHT_UPPER,
+  flightPoint: () => flightPoint,
   FLOORS: () => FLOORS,
   flyers: () => flyers,
-  frameNo: () => frameNo,
+  frameNo: [() => frameNo, v => (frameNo = v)],
   grow: () => grow,
   H: () => H,
   hoverAt: [() => hoverAt, v => (hoverAt = v)],
   HUD: () => HUD,
   keys: () => keys,
+  laptopsInUse: () => laptopsInUse,
   lightNow: () => lightNow,
   load: () => load,
   logEvent: () => logEvent,
@@ -110,6 +97,7 @@ share({
   setTurn: () => setTurn,
   shapesOf: () => shapesOf,
   SHOW_TEACHER_NAMES: () => SHOW_TEACHER_NAMES,
+  sky: () => sky,
   solidShape: () => solidShape,
   spriteShape: () => spriteShape,
   stairsOf: () => stairsOf,
@@ -341,292 +329,12 @@ let camWas = "";
 let base = [1, 0, 0]; // the camera transform: scale, shift x, shift y (device pixels)
 // drawing: the shapes, the pictures, the robots: paint.js
 setupPaint();
-// ---------- the two floors as one building ----------
-// The second floor stands on the first, the stairs between them. Seen from the first floor, the second is not there;
-// seen from the second, the first shows below it, a storey down, where the second has no floor: through the void
-// over the Hall and Study Place and down the stairwell (the second floor's own floor covers the rest). Changing floors
-// is at once, as it always was.
-// floor to floor, in tiles: the rooms' height (the walls at the back stand as high), so the walls round the void reach
-// the second floor
-const STOREY = BACK_H;
+// (of building.js, changed by app.js too)
 // drawing the first floor as seen from the second: its flight between the floors in place of its own, the walls round
 // the void standing up to the second floor (views made so are kept apart)
 let lowerMode = false;
-// the part fitted east-west under the second floor, piece by piece between points of the first floor's plan and where
-// they come (metres, in the first floor's plan; UNDER moves them on to the second's): Ada Lovelace's north-west corner
-// (x 5.1 m) stays; the face of its east wall (16.475 m, the flight stands against it) comes to the flight between the
-// floors (FLIGHT.x0), spreading Ada Lovelace about 9%; Study Place's east wall (24.99 m) comes under the second floor's
-// east wall of the bay (24.9 m), the Hall and Study Place a little closer together (about 5%). Things keep their size.
-const FIT_X = [
-  [5.1, 5.1],
-  [16.475, FLIGHT.x0 - UNDER[0]],
-  [24.99, 24.9 - UNDER[0]],
-];
-const fitX = (x, from, to) => {
-  // (piecewise straight through the points, on past the ends as the end pieces)
-  const k = x <= FIT_X[1][from] ? 0 : 1,
-    [a, b] = [FIT_X[k], FIT_X[k + 1]];
-  return a[to] + ((x - a[from]) * (b[to] - a[to])) / (b[from] - a[from]);
-};
-const STRETCH = x => fitX(x / M, 0, 1) * M;
-// The part of the first floor seen from the second (the user's outline): Ada Lovelace, the Hall east of it with the
-// stairs and the tech support, and Study Place, to the south wall, from Ada Lovelace's west wall (x 5.1 m) to Study
-// Place's east wall (24.99 m); on the north from the Hall's line along them (y 8.68 m: the strip with the planters in
-// front of Ada Lovelace shows through the void too, else the sky showed there). The floors' outlines do not
-// match (the first floor reaches further south), so this part is shown whole, a storey down, and nothing else of the
-// first floor: the second floor's own floor covers what of it lies under the second floor's rooms.
-const LOWER_PART = [[5.1, 8.68, 24.99, 19.6]];
-const inLowerPart = (i, j, tol = 0.15 * M) =>
-  LOWER_PART.some(([x0, y0, x1, y1]) => i > x0 * M - tol && i < x1 * M + tol && j > y0 * M - tol && j < y1 * M + tol);
-const hull = pts => {
-  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
-    cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lo = [],
-    hi = [];
-  for (const q of p) {
-    while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop();
-    lo.push(q);
-  }
-  for (const q of p.reverse()) {
-    while (hi.length > 1 && cross(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop();
-    hi.push(q);
-  }
-  return [...lo.slice(0, -1), ...hi.slice(0, -1)];
-};
-// a floor's camera space against the shown floor's (their centres differ, and the first floor lies UNDER-moved under
-// the second): what to add to a point of floor w
-function shiftOf(w) {
-  const k = w.n === 1 && world.n === 2 ? 1 : w.n === 2 && world.n === 1 ? -1 : 0;
-  const [a, b] = px(UNDER[0] * M * k, UNDER[1] * M * k),
-    keep = [CX, CY];
-  setCentre(w.centre);
-  const [c, d] = px(0, 0);
-  setCentre(keep);
-  return [a - c, b - d];
-}
-// floor w drawn dy lower on the screen than its place (camera pixels at zoom 1); part: only the first floor's part
-function drawStorey(w, t, dy, part = false) {
-  const keep = { world, view, x: cam.x, y: cam.y },
-    [sx, sy] = shiftOf(w);
-  cam.x -= sx;
-  cam.y -= sy + dy;
-  world = w;
-  lowerMode = part;
-  setStretch(part ? STRETCH : null);
-  view = w === keep.world && !part ? keep.view : currentView();
-  drawBody(t, part);
-  lowerMode = false;
-  setStretch(null);
-  world = keep.world;
-  view = keep.view;
-  cam.x = keep.x;
-  cam.y = keep.y;
-  setTurn(cam.a);
-}
-function draw(t) {
-  frameNo++;
-  setTurn(cam.a);
-  const camNow = `${cam.x}|${cam.y}|${cam.z}|${cam.a}|${world.n}|${cv.width}`;
-  bakeMore = camNow === camWas && cam.a === cam.aTo;
-  camWas = camNow;
-  // the background, in screen pixels
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-  // the second floor shown: the first floor's part a storey down under it first
-  const one = worlds.get(1),
-    ms = t * 1000;
-  if (world.n === 2 && one) {
-    laptopsInUse(one, ms);
-    drawStorey(one, t, STOREY * ZPX, true);
-  }
-  laptopsInUse(world, ms);
-  drawBody(t);
-  const z = cam.z;
-  base = [dpr * z, dpr * (W / 2 - cam.x * z), dpr * (H / 2 - cam.y * z)];
-  // the hour's light over all of it (not the plates): plain by day, hardly dimmer in the morning and the evening, a cool dusk at night
-  const tint = lightNow().tint;
-  if (tint) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.globalCompositeOperation = "multiply";
-    ctx.fillStyle = tint;
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = "source-over";
-  }
-  drawNames();
-  if (bakedPx > BAKE_MAX) trimBaked();
-}
-// The light of the hour shown (light.js; the moment picked with the time button, else now; Yerevan time). Looked up
-// every few seconds.
-let lightKept = { at: -1, pick: undefined, v: null };
-function lightNow() {
-  const at = Math.floor(performance.now() / 3000);
-  if (lightKept.v && lightKept.at === at && lightKept.pick === pickedAt) return lightKept.v;
-  const v = lightAt(minutesOf(pickedAt || new Date()));
-  lightKept = { at, pick: pickedAt, v };
-  return v;
-}
-// The floor under everything (hundreds of fills, the same every frame while the camera stands): painted directly
-// while the camera moves; from the second frame it stands, painted once into a picture of the screen and copied.
-const groundPics = [null, null];
-function drawGround(part, k, e, f) {
-  const slot = groundPics[+part] || (groundPics[+part] = { c: null, view: null, key: "", ready: false });
-  let tex = 0;
-  for (const name in texNow) if (texNow[name]) tex++;
-  const key = `${k}|${e}|${f}|${cv.width}|${cv.height}|${tex}|${lightNow().sun.toFixed(2)}`;
-  if (slot.view !== view || slot.key !== key || cv.width * cv.height > 9e6) {
-    slot.view = view;
-    slot.key = key;
-    slot.ready = false;
-    paint(view.ground);
-    return;
-  }
-  if (!slot.ready) {
-    const c = slot.c || (slot.c = document.createElement("canvas"));
-    if (c.width !== cv.width || c.height !== cv.height) {
-      c.width = cv.width;
-      c.height = cv.height;
-    }
-    const g = c.getContext("2d");
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, c.width, c.height);
-    g.setTransform(k, 0, 0, k, e, f);
-    g.lineWidth = ctx.lineWidth;
-    paint(view.ground, g);
-    slot.ready = true;
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(slot.c, 0, 0);
-  ctx.setTransform(k, 0, 0, k, e, f);
-}
-// one floor (the global world and its view), everything but the background and the names
-function drawBody(t, part = false) {
-  setTurn(cam.a);
-  // only the first floor's part seen from the second: what stands on it, inside the column over it (the bare floor
-  // shows in all of the column: looking down through the void at a slant, a little of the floor beyond the part shows)
-  let only = null;
-  if (part) {
-    const column = new Path2D(),
-      bbP = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const [x0, y0, x1, y1] of LOWER_PART) {
-      const foot = [
-        [x0, y0],
-        [x1, y0],
-        [x1, y1],
-        [x0, y1],
-      ].map(([x, y]) => px(x * M, y * M, 0));
-      const h = hull([...foot, ...foot.map(([x, y]) => [x, y - STOREY * ZPX])]);
-      column.moveTo(h[0][0], h[0][1]);
-      for (const q of h.slice(1)) column.lineTo(q[0], q[1]);
-      column.closePath();
-      grow(bbP, h);
-    }
-    only = bbP;
-    const z = cam.z;
-    ctx.save();
-    ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z), dpr * (H / 2 - cam.y * z));
-    ctx.clip(column);
-  }
-  const mine = s => !part || inLowerPart((s.fp[0] + s.fp[1]) / 2, (s.fp[2] + s.fp[3]) / 2);
-  const { z } = cam,
-    q = view.q;
-  budget = 12;
-  // everything in camera space
-  const k = dpr * z,
-    e = dpr * (W / 2 - cam.x * z),
-    f = dpr * (H / 2 - cam.y * z);
-  base = [k, e, f];
-  ctx.setTransform(k, 0, 0, k, e, f);
-  if (GRAIN) GRAIN.setTransform(new DOMMatrix([1 / k, 0, 0, 1 / k, 0, 0]));
-  ctx.lineWidth = 1 / z;
-  // what is on screen, in camera space, with a margin for the tall pictures
-  const m = 40 / z;
-  let vx0 = cam.x - W / 2 / z - m,
-    vx1 = cam.x + W / 2 / z + m,
-    vy0 = cam.y - H / 2 / z - m,
-    vy1 = cam.y + H / 2 / z + m;
-  if (only) {
-    vx0 = Math.max(vx0, only[0]);
-    vy0 = Math.max(vy0, only[1]);
-    vx1 = Math.min(vx1, only[2]);
-    vy1 = Math.min(vy1, only[3]);
-  }
-  const seen = b => b[2] >= vx0 && b[0] <= vx1 && b[3] >= vy0 && b[1] <= vy1;
-  layTextures();
-  drawGround(part, k, e, f);
-  for (const s of view.rugs) if (seen(s.bb)) drawSpriteShape(s);
-  ctx.setTransform(k, 0, 0, k, e, f);
-  // everything standing, back to front: the still shapes are sorted already, the people slip in between
-  people.length = 0;
-  for (const rb of world.robots) {
-    if (rb.out || (part && !inLowerPart(rb.i, rb.j, 0))) {
-      rb.hit = null;
-      continue;
-    }
-    rb.z = world.heightAt(rb.i, rb.j);
-    rb.at = px(rb.i, rb.j, rb.z);
-    rb.d = depth(rb.i, rb.j) + 0.25;
-    rb.scoot = rb.moving ? scootOn(world.L, rb.i, rb.j) : null;
-    if (rb.at[0] < vx0 || rb.at[0] > vx1 || rb.at[1] < vy0 || rb.at[1] - ROBOT_H > vy1) {
-      rb.hit = null;
-      rb.was = null;
-      continue;
-    }
-    people.push(rb);
-  }
-  // (those on the flight between the floors: the first floor's sight, at their height on it)
-  for (const f of flyers) {
-    const rb = f.rb,
-      upper = world.n === 2;
-    // (past the top they are on the second floor's landing: not the first floor's sight)
-    if (upper ? f.s <= FLIGHT_UPPER : f.s > (part ? FLIGHT_UPPER : 1)) continue;
-    flightPoint(f, upper);
-    rb.at = px(rb.i, rb.j, rb.z);
-    rb.d = depth(rb.i, rb.j) + 0.25;
-    rb.scoot = null;
-    rb.hit = null;
-    if (rb.at[0] < vx0 || rb.at[0] > vx1 || rb.at[1] < vy0 || rb.at[1] - ROBOT_H > vy1) {
-      rb.was = null;
-      continue;
-    }
-    people.push(rb);
-  }
-  people.sort((a, b) => a.d - b.d);
-  const shapes = view.shapes;
-  world.vaseHit = null;
-  bakeLeft = bakeMore ? 12 : 4;
-  let i = 0;
-  const upTo = d => {
-    for (; i < shapes.length && shapes[i].d <= d; i++) {
-      const s = shapes[i];
-      if (!seen(s.bb) || !mine(s)) continue;
-      if (s.sprite) drawSpriteShape(s);
-      else if (s.live) drawLive(s, t);
-      else if (s.bake) drawBaked(s);
-      else paint(s.parts);
-    }
-  };
-  if (view.grid) {
-    const shape = s => {
-      if (!seen(s.bb) || !mine(s)) return;
-      if (s.sprite) drawSpriteShape(s);
-      else if (s.live) drawLive(s, t);
-      else if (s.bake) drawBaked(s);
-      else paint(s.parts);
-    };
-    for (const [kind, it] of order(people, view)) {
-      if (kind) drawRobot(it, t, q);
-      else shape(shapes[it]);
-    }
-  } else {
-    for (const rb of people) {
-      upTo(rb.d);
-      drawRobot(rb, t, q);
-    }
-    upTo(Infinity);
-  }
-  if (part) ctx.restore();
-}
+// the two floors as one building: a frame drawn, the light, the ground: building.js
+setupBuilding();
 // (of names.js, changed by app.js too)
 let plateHover = null; // the room whose plate is under the pointer (its card opens)
 // the rooms' plates and cards, the people's names, the beacon: names.js
