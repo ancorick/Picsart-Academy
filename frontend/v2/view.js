@@ -1,0 +1,331 @@
+// The shapes for one turn of the camera: the floor's solids, pictures and people put in drawing order for the angle
+// the camera looks from, made again when it turns, and made ahead for the next turns. app.js's state: state.js.
+import { app } from "./state.js";
+import * as Reception from "./reception.js";
+import { WINDOWS1, WINDOWS2 } from "./windows.js";
+import { PX, VC, VS, stretch, setStretch, px } from "./projection.js";
+import { orderShapes } from "./order.js";
+import { img, fresh, load, quarterOf, quarter } from "./pictures.js";
+
+// ---------- the shapes for one turn of the camera ----------
+export let exactTurn = true;
+function buildView(a) {
+  app.setTurn(a);
+  exactTurn = Math.abs(a - Math.round(a / (Math.PI / 2)) * (Math.PI / 2)) < 1e-9;
+  const { L } = app.world,
+    q = quarterOf(a),
+    shapes = [],
+    bb = [Infinity, Infinity, -Infinity, -Infinity];
+  // While the camera turns close in, what is well off the screen is not made at all (its place on the floor, kept from
+  // when it was last made, says where it is); with the whole floor in view (following it) nothing is left out
+  const cull = !exactTurn && !app.camera.following && app.W > 0;
+  const m = Math.max(160 / app.cam.z, 130),
+    vx0 = app.cam.x - app.W / 2 / app.cam.z - m,
+    vx1 = app.cam.x + app.W / 2 / app.cam.z + m,
+    vy0 = app.cam.y - app.H / 2 / app.cam.z - m,
+    vy1 = app.cam.y + app.H / 2 / app.cam.z + m;
+  const away = f => {
+    let x0 = Infinity,
+      x1 = -Infinity,
+      y0 = Infinity,
+      y1 = -Infinity;
+    for (const x of [f[0], f[1]])
+      for (const y of [f[2], f[3]])
+        for (const z of [f[4], f[5]]) {
+          const [sx, sy] = px(x, y, z);
+          if (sx < x0) x0 = sx;
+          if (sx > x1) x1 = sx;
+          if (sy < y0) y0 = sy;
+          if (sy > y1) y1 = sy;
+        }
+    return x1 < vx0 || x0 > vx1 || y1 < vy0 || y0 > vy1;
+  };
+  // (the first floor seen from the second: only its part under the void is drawn, so only that is made)
+  const outside = (x0, y0, x1, y1) =>
+    app.lowerMode &&
+    !app.LOWER_PART.some(
+      ([a, b, c, d]) =>
+        x1 > a * app.M - 0.15 * app.M &&
+        x0 < c * app.M + 0.15 * app.M &&
+        y1 > b * app.M - 0.15 * app.M &&
+        y0 < d * app.M + 0.15 * app.M,
+    );
+  for (const s of app.world.solids) {
+    if (cull && s.wfp && away(s.wfp)) continue;
+    if (
+      s.wfp &&
+      outside(
+        (s.wfp[0] + s.wfp[1]) / 2,
+        (s.wfp[2] + s.wfp[3]) / 2,
+        (s.wfp[0] + s.wfp[1]) / 2,
+        (s.wfp[2] + s.wfp[3]) / 2,
+      )
+    )
+      continue;
+    if (app.lowerMode ? s.mainOnly : s.lowerOnly) continue; // (the first floor seen by itself, or from the second)
+    // what is painted into its own picture keeps its shape (and that picture) per standing turn, so a floor rebuilt
+    // by the admin panel does not paint the sofa and the stairs afresh
+    let sh;
+    if (exactTurn && (s.kind === "mesh" || s.kind === "sofa")) {
+      const kept = s.kept || (s.kept = new Map());
+      // (per quarter: the camera's angle grows on past a full turn, the same view at a + 2π)
+      const key = app.lowerMode ? `low${q}` : q;
+      sh = kept.get(key);
+      if (!sh) kept.set(key, (sh = app.solidShape(s, q)));
+    } else sh = app.solidShape(s, q);
+    if (!sh && s.kind === "sprite") {
+      // the picture is not here yet: plain shapes stand in for it
+      const o = s.o;
+      for (const t of s.stand ||
+        (s.stand = app.shapesOf(o, o.ci - o.L / 2, o.cj - o.D / 2, o.ci + o.L / 2, o.cj + o.D / 2)))
+        shapes.push(app.solidShape(t, q));
+      continue;
+    }
+    if (sh && sh.fp && !s.wfp) s.wfp = sh.fp;
+    if (sh) sh.src = s;
+    shapes.push(sh);
+  }
+  const shadows = shapes.flatMap(s => s.ground || []);
+  // at a quarter turn (the camera standing) the true back-to-front order, else (while turning) by the middles
+  // the true back-to-front order, at a standing camera and in every frame of a turn alike
+  const exact = exactTurn;
+  const o = orderShapes(shapes);
+  shapes.length = 0;
+  shapes.push(...o.list);
+  const grid = o.grid,
+    after = o.after;
+  for (const s of shapes) {
+    if (s.bb[0] < bb[0]) bb[0] = s.bb[0];
+    if (s.bb[1] < bb[1]) bb[1] = s.bb[1];
+    if (s.bb[2] > bb[2]) bb[2] = s.bb[2];
+    if (s.bb[3] > bb[3]) bb[3] = s.bb[3];
+  }
+  // the floor: the building's shadow, the floors tinted by the room colour with a fine plank grid, the rugs, the names
+  const ground = [];
+  // (the second floor casts none: the first floor's part shows under it, and the shadow lay over that)
+  for (const r of app.world.n === 2 ? [] : L.rooms) {
+    if (r.hole) continue; // (an opening down to the floor below: no floor, no shadow)
+    const c = [
+      [r.i0, r.j0],
+      [r.i0 + r.w, r.j0],
+      [r.i0 + r.w, r.j0 + r.d],
+      [r.i0, r.j0 + r.d],
+    ];
+    ground.push({ path: app.pathOf(c.map(p => px(p[0], p[1], -0.25 * app.M))), fill: "rgba(40,55,85,.10)" });
+  }
+  for (const r of [...L.rooms].sort((p, s) => (p.nested ? 1 : 0) - (s.nested ? 1 : 0))) {
+    if (r.hole) continue;
+    const pts = [
+      [r.i0, r.j0],
+      [r.i0 + r.w, r.j0],
+      [r.i0 + r.w, r.j0 + r.d],
+      [r.i0, r.j0 + r.d],
+    ].map(p => px(p[0], p[1], 0));
+    app.grow(bb, pts);
+    // v1's floor: oak boards (tiles in a kitchen) with a wash of the room's colour
+    const floor = app.pathOf(pts);
+    ground.push({ path: floor, tex: r.kitchen ? "tex-kitchen-tile" : "tex-floor-oak" });
+    if (r.tint) ground.push({ path: floor, fill: r.tint });
+    // and v1's shade along the walls at the back, fading out 0.9 tiles into the room
+    if (r.walls === false) continue;
+    for (const [side, n] of Object.entries(app.NORMAL)) {
+      const nu = n[0] * VC - n[1] * VS,
+        nv = n[0] * VS + n[1] * VC;
+      if (nu + nv > -1e-6) continue;
+      const i1 = r.i0 + r.w,
+        j1 = r.j0 + r.d;
+      const [A, B] = {
+        j0: [
+          [r.i0, r.j0],
+          [i1, r.j0],
+        ],
+        j1: [
+          [r.i0, j1],
+          [i1, j1],
+        ],
+        i0: [
+          [r.i0, r.j0],
+          [r.i0, j1],
+        ],
+        i1: [
+          [i1, r.j0],
+          [i1, j1],
+        ],
+      }[side];
+      const A2 = [A[0] - n[0] * 0.9, A[1] - n[1] * 0.9],
+        B2 = [B[0] - n[0] * 0.9, B[1] - n[1] * 0.9];
+      const [ax, ay] = px((A[0] + B[0]) / 2, (A[1] + B[1]) / 2),
+        [bx, by] = px((A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2);
+      const g = app.ctx.createLinearGradient(ax, ay, bx, by);
+      // (darker right at the wall's foot, where it meets the floor)
+      g.addColorStop(0, "rgba(45,30,18,.36)");
+      g.addColorStop(0.2, "rgba(60,40,20,.16)");
+      g.addColorStop(1, "rgba(60,40,20,0)");
+      ground.push({ path: app.pathOf([A, B, B2, A2].map(p => px(p[0], p[1]))), fill: g });
+    }
+  }
+  // the light of the north wall's windows on the floor: a pale patch per pane, slanting a little, fading into the
+  // room; as strong as the day is bright at the moment shown (lightNow: none at night). Daylight is white, never
+  // yellow: lightening a wooden or an olive floor alone left a tan patch, so the floor's own colour is taken out
+  // under the light first (grey: the gradient's share of it), and the light is a shade cool
+  for (const [a, b] of app.world.n === 1 ? WINDOWS1 : WINDOWS2) {
+    const n = Math.max(1, Math.round((b - a) / 1.1)),
+      w = (b - a) / n,
+      y0 = 0.13 * app.M,
+      len = 3.4 * app.M,
+      slant = 0.8 * app.M;
+    for (let k = 0; k < n; k++) {
+      const x0 = (a + k * w + 0.06) * app.M,
+        x1 = (a + (k + 1) * w - 0.06) * app.M;
+      const path = app.pathOf(
+        [
+          [x0, y0],
+          [x1, y0],
+          [x1 + slant, y0 + len],
+          [x0 + slant, y0 + len],
+        ].map(p => px(p[0], p[1], 0.004)),
+      );
+      const [ax, ay] = px((x0 + x1) / 2, y0),
+        [bx, by] = px((x0 + x1) / 2 + slant, y0 + len);
+      const g = app.ctx.createLinearGradient(ax, ay, bx, by);
+      g.addColorStop(0, "rgba(238,244,255,.5)");
+      g.addColorStop(0.5, "rgba(238,244,255,.24)");
+      g.addColorStop(1, "rgba(238,244,255,0)");
+      const grey = app.ctx.createLinearGradient(ax, ay, bx, by);
+      grey.addColorStop(0, "rgba(128,128,128,1)");
+      grey.addColorStop(0.5, "rgba(128,128,128,.6)");
+      grey.addColorStop(1, "rgba(128,128,128,0)");
+      ground.push({
+        draw(c) {
+          const sun = app.lightNow().sun;
+          if (sun < 0.02) return;
+          c.globalAlpha = sun;
+          c.globalCompositeOperation = "saturation";
+          c.fillStyle = grey;
+          c.fill(path);
+          c.globalCompositeOperation = "screen";
+          c.fillStyle = g;
+          c.fill(path);
+          c.globalCompositeOperation = "source-over";
+          c.globalAlpha = 1;
+        },
+      });
+    }
+  }
+  ground.push(...shadows); // shadows of code-drawn furniture, on the floor
+  const rec = app.world.solids.find(s => s.kind === "recwall");
+  if (rec) ground.push(...Reception.ground(rec.R, px, PX));
+  for (const t of ["tex-floor-oak", "tex-kitchen-tile"]) load(t);
+  const rugs = [];
+  for (const f of app.world.flats) {
+    if (f.sprite) {
+      if (img[f.sprite.piece]) rugs.push(app.spriteShape(f.sprite, q));
+      continue;
+    }
+    const [x0, y0, x1, y1] = f.b;
+    if (f.round) {
+      const [x, y] = px((x0 + x1) / 2, (y0 + y1) / 2, 0.01);
+      ground.push({ path: app.ellipsePath(x, y, ((x1 - x0) / 2) * PX), fill: f.c });
+    } else
+      ground.push({
+        path: app.pathOf(
+          [
+            [x0, y0],
+            [x1, y0],
+            [x1, y1],
+            [x0, y1],
+          ].map(p => px(p[0], p[1], 0.01)),
+        ),
+        fill: f.c,
+      });
+  }
+  // (one plate per name: a room made of several pieces is named once, at the piece marked `sub` if there is one)
+  const named = L.rooms.filter(r => (r.label || r.card) && !r.noName),
+    keep = new Map();
+  for (const r of named) if (!keep.has(r.name) || (r.sub && !keep.get(r.name).sub)) keep.set(r.name, r);
+  const names = named
+    .filter(r => keep.get(r.name) === r)
+    .map(r => {
+      const [x, y] = r.label || [r.i0 + r.w / 2, r.j0 + r.d / 2];
+      // (plain: a plate that does not open under the pointer: the locked rooms, the marks)
+      return {
+        at: px(x, y, 0),
+        key: r.name,
+        name: r.name,
+        plan: r.caption || r.plan || "",
+        hue: r.tint ? r.tint.slice(0, 7) : "#ffffff",
+        plain: /staff only/i.test(`${r.caption || r.plan || ""} ${r.name || ""}`),
+      };
+    });
+  for (const m of app.world.marks)
+    names.push({ at: px(m.x * app.M, m.y * app.M, m.z * app.M), name: m.name, plan: "", hue: "#fbbf24", plain: true });
+  return { a, q, shapes, ground, rugs, names, bb, exact, grid, after };
+}
+// the shapes for the camera's turn: kept per quarter while the camera stands, made afresh each frame while it turns
+export function currentView() {
+  const still = app.cam.a === app.cam.aTo;
+  if (!still) return buildView(app.cam.a);
+  const q = quarter() + (app.lowerMode ? "low" : "");
+  let v = app.world.views.get(q);
+  // pictures arriving while the page loads remake the shapes at most four times a second
+  // (the same quarter a full turn on is the same view: the angle grows on as the camera goes round)
+  if (!v || quarterOf(v.a) !== quarterOf(app.cam.a) || (v.fresh !== fresh && performance.now() - v.made > 250)) {
+    v = buildView(app.cam.a);
+    v.fresh = fresh;
+    v.made = performance.now();
+    app.world.views.set(q, v);
+  }
+  return v;
+}
+
+// The views of every quarter of both floors (and of the first floor's part seen from the second) made ahead, one at a
+// time while the page is idle and the camera stands: the first turn to a quarter then finds it made, no long frame
+// at its end
+export function prewarm() {
+  const jobs = [];
+  for (const n of [1, 2])
+    for (let k = 0; k < 4; k++) {
+      jobs.push([n, k, false]);
+      if (n === 1) jobs.push([1, k, true]);
+    }
+  const one = () => {
+    const [n, k, low] = jobs[0],
+      w = app.worlds.get(n);
+    if (!w) {
+      jobs.shift();
+      return;
+    }
+    const key = k + (low ? "low" : ""),
+      had = w.views.get(key);
+    if (had && had.fresh === fresh) {
+      jobs.shift();
+      return;
+    }
+    const keep = { world: app.world, view: app.view, lowerMode: app.lowerMode, stretch };
+    app.world = w;
+    app.lowerMode = low;
+    setStretch(low ? app.STRETCH : null);
+    try {
+      const v = buildView((k * Math.PI) / 2);
+      v.fresh = fresh;
+      v.made = performance.now();
+      w.views.set(key, v);
+    } finally {
+      app.world = keep.world;
+      app.view = keep.view;
+      app.lowerMode = keep.lowerMode;
+      setStretch(keep.stretch);
+      app.setTurn(app.cam.a);
+    }
+    jobs.shift();
+  };
+  const idle =
+    window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 10, didTimeout: false }), 200));
+  const step = dl => {
+    // (not while the camera turns or the admin panel edits a floor)
+    if (app.cam.a === app.cam.aTo && !app.pendingCustom && jobs.length && (dl.timeRemaining() > 8 || dl.didTimeout))
+      one();
+    if (jobs.length) idle(step, { timeout: 400 });
+  };
+  idle(step, { timeout: 400 });
+}
