@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 6 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // The logs panel of v2 (as v1's "Logs"): how full each room is now and who is at which lesson, the day's lessons room by
 // room with their times, and a feed of what people do (who went from which room to which and why, who left the
 // building and who came in). Everything is read from the map itself: the floors' people (crowd.js), the schedule and the
@@ -50,7 +49,9 @@ export function createLogs(src) {
     ["feed", "Лента"],
   ];
   let tab = "rooms",
+    /** @type {any} */
     timer = 0,
+    /** @type {any} */
     pending = 0,
     shown = -1,
     onlyFloor = false,
@@ -97,7 +98,7 @@ export function createLogs(src) {
   }
 
   // (the floor shown first)
-  const worlds = () => [...src.worlds()].sort((a, b) => (b.n === src.floor()) - (a.n === src.floor()) || a.n - b.n);
+  const worlds = () => [...src.worlds()].sort((a, b) => +(b.n === src.floor()) - +(a.n === src.floor()) || a.n - b.n);
   const numbers = l => {
     const o = src.office(dayOf(src.moment()));
     return o && o.groups[src.groupKey(l.group)];
@@ -144,7 +145,7 @@ export function createLogs(src) {
       );
       const list = names
         .map(name => ({ name, c: by.get(name) || { n: 0 }, l: live.get(name) }))
-        .sort((a, b) => !!b.l - !!a.l || b.c.n - a.c.n || a.name.localeCompare(b.name));
+        .sort((a, b) => +!!b.l - +!!a.l || b.c.n - a.c.n || a.name.localeCompare(b.name));
       out.push(
         h(
           "ul",

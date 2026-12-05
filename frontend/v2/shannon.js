@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 7 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // Аудитория Claude Shannon (the plan's Classroom 2 on the second floor, with the open end of the hallway south of it)
 // for v2, as in its photos (docs/claude-shannon). Sizes in metres; the room is x 24.9..30.7, y 0..8.93: its west wall
 // (to Donald Knuth, since that room's renovation) and the glass partition go on in one line; the way in is the glass
@@ -109,7 +108,7 @@ const inPoly = (u, v, pts) => {
   return c;
 };
 // distance from (u, v) to the segment a-b
-const toSeg = (u, v, [au, av], [bu, bv]) => {
+const toSeg = /** @param {any} u @param {any} v @param {any[]} p2 @param {any[]} p3 */ (u, v, [au, av], [bu, bv]) => {
   const du = bu - au,
     dv = bv - av,
     t = Math.max(0, Math.min(1, ((u - au) * du + (v - av) * dv) / (du * du + dv * dv)));
@@ -289,14 +288,17 @@ const WASH = [
   [0.8, 0.1],
   [0.6, 0.38],
 ];
+/** @type {[number[], number[]]} */
 const LAPEL_R = [
     [0.92, 0.845],
     [0.72, 0.51],
   ],
+  /** @type {[number[], number[]]} */
   LAPEL_L = [
     [0.655, 0.75],
     [0.69, 0.51],
   ],
+  /** @type {[number[], number[]]} */
   ARM = [
     [0.62, 0.69],
     [0.6, 0.36],
@@ -383,6 +385,7 @@ function portrait(u, v) {
 }
 // the name beside him: "C" over his shoulder, "LAUDE" stepping down it, "SHANNON" straight down (u, v of each letter's
 // top left), the strokes thin
+/** @type {[string, number, number][]} */
 const NAME = [
   ["C", 0.876, 1.052],
   ["L", 0.91, 0.961],
@@ -390,7 +393,7 @@ const NAME = [
   ["U", 1.0, 0.887],
   ["D", 1.062, 0.876],
   ["E", 1.135, 0.842],
-  ..."SHANNON".split("").map((c, k) => [c, 1.186, 0.751 - k * 0.074]),
+  ..."SHANNON".split("").map((c, k) => /** @type {[string, number, number]} */ ([c, 1.186, 0.751 - k * 0.074])),
 ];
 const NQ = [0.007, 0.0075];
 

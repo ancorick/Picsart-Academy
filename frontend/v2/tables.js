@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet)
 // The tables: a table's pieces (the top, the legs, a divider, the laptops on it) as boxes painted in their order, and
 // a piece of furniture of the plan as the solids it is drawn with. app.js gives the scale, the kinds of furniture and
 // how a box is shaped (createTables).

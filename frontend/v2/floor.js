@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet)
 // A floor made: its plan (house-floor.js) with the walls, the glass, the furniture and the rooms' own things as solids
 // to draw, the marks, the laptops, the people (crowd.js). app.js gives what it has of its own to make them with
 // (createFloorBuilder) and draws what comes back.
@@ -1181,7 +1180,8 @@ export function createFloorBuilder({
     // sideboard in the corner
     if (X.WS2) {
       const S2 = X.WS2,
-        inR = (o, [a, b, c, d]) => o.ci > a * M && o.ci < c * M && o.cj > b * M && o.cj < d * M;
+        inR = /** @param {any} o @param {any[]} p1 */ (o, [a, b, c, d]) =>
+          o.ci > a * M && o.ci < c * M && o.cj > b * M && o.cj < d * M;
       const gone = o =>
         o && ((o.piece === "bookshelf" && inR(o, S2.area)) || (o.piece === "sideboard" && inR(o, S2.corner)));
       L.objects = L.objects.filter(o => !gone(o));
@@ -1284,12 +1284,19 @@ export function createFloorBuilder({
       // storey's height while at the back: raise, their outward side).
       // (and the stretch of the outer wall north of Study Place's north-east corner, under the end of the bay, up to the
       // second floor however the camera stands: it closes the corner there)
-      for (const [x0, y0, x1, y1, nn, always] of [
+      for (const [
+        x0,
+        y0,
+        x1,
+        y1,
+        nn,
+        always,
+      ] of /** @type {[number, number, number, number, number[], undefined | boolean][]} */ ([
         [5.1, 10.1, 5.1, 19.6, [-1, 0]],
         [5.1, 10.1, 16.4, 10.1, [0, -1]],
         [21.75, 9.39, 24.99, 9.39, [0, -1]],
         [24.99, 8.68, 24.99, 9.39, [1, 0], true],
-      ]) {
+      ])) {
         const tol = 0.05 * M;
         for (const w of solids) {
           if (w.kind !== "box" || !w.wall || w.b[4] > 0.01) continue;

@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 9 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // Аудитория Vardan Grigoryan (the plan's Studio) for v2's first floor, as in its photos (docs/vardan-grigoryan). Sizes
 // in metres; the room is x 0..3.37, y 6.65..10.1, the door at the north end of the east wall.
 // - the south wall white, the Academy's graffiti on it: the red play button, "PICSART ACADEMY" on a black band, and
@@ -210,6 +209,7 @@ export function makeStudio(M) {
     at(WF + 0.02, EF - 0.02, 0, 0.08, 0, 0.008, [196, 194, 190]);
     const p = 0.031,
       start = 2.98; // a letter's square, where the lines start (x)
+    /** @type {[string, number, number][]} */
     const lines = [
       ["ANYTHING TECH", 0, 1.94],
       ["EVERYTHING", 3, 1.72],

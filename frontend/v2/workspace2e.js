@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 15 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // The Work Space of the second floor, its east part (from the second wall column, x 13.03, to the east wall) as in its
 // photos (docs/workspace2, docs/workspace3), for v2. Sizes in metres; the east wall's face at x 17.65, the north wall's
 // (the windows) at y 0.11.
@@ -410,6 +409,7 @@ export function makeWorkspace2East(M) {
   }
   // the bean bags by the window, leaning back to it (their hollows to the room), and the peace lily in the corner
   const LEAN_N = -2.27,
+    /** @type {[number, number, (a: any, h: any) => number[]][]}  [x, y, the print] */
     BAGS = [
       [16.15, 0.6, popArt],
       [16.96, 0.64, label],
@@ -558,6 +558,7 @@ export function makeWorkspace2East(M) {
     );
     // on the top: piles of books and the pots
     const z = Ht + 0.03,
+      /** @type {[number, number, number[], string, number, number][]}  [y, half width, colour, plant, size, seed] */
       pots = [
         [1.86, 0.09, [30, 30, 33], "pothos", 0.75, 31],
         [2.56, 0.11, [182, 98, 62], "lily", 0.75, 33],

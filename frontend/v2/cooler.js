@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 7 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // The water corner of Аудитория Ada Lovelace (docs/ada-lovelace, the photo of the cooler), drawn entirely in code like
 // the vase (the hall's cooler is the same one in white): the black floor-standing water cooler with its blue 19-litre bottle (ridges, a handle, water inside), the
 // cup dispenser on the column beside it (a clear tube of white cups between a beige cap and holder, a cup sticking out
@@ -12,7 +11,7 @@
 // Sizes in metres; M: tiles per metre.
 
 const S2 = Math.SQRT2;
-const rgb = ([r, g, b], k = 1, a = 1) =>
+const rgb = /** @param {any[]} p0 @param {any} [k] @param {any} [a] */ ([r, g, b], k = 1, a = 1) =>
   `rgba(${Math.round(Math.min(255, r * k))},${Math.round(Math.min(255, g * k))},${Math.round(Math.min(255, b * k))},${a})`;
 function seeded(seed) {
   let s = seed;
@@ -21,6 +20,10 @@ function seeded(seed) {
 
 // a body of revolution at (x, y) from height z (tiles), profile [[h, r], …] in tiles; fill(g, x0, x1, y0, y1) gives
 // its paint; returns the parts to paint (body, then the top's ellipse)
+/**
+ * @param {any} V  @param {number} x  @param {number} y  @param {number} z  @param {number[][]} profile
+ * @param {{ body: any, top: any, rim?: any, ridges?: any[], bottom?: boolean }} look
+ */
 function lathe(V, x, y, z, profile, { body, top, rim, ridges = [], bottom = true }) {
   const { px, PX, ZPX } = V;
   const [cx, cy0] = px(x, y, z);
@@ -275,15 +278,17 @@ export function makeCooler(x0, y0, M, { white = false, face = [0, 1], scale = 1,
               0.5,
             );
             poly(g, [F(0.07, 0.68), F(W0 - 0.07, 0.68), F(W0 - 0.07, 0.73), F(0.07, 0.73)], "#d9dbde");
-            for (const [u, c2] of withBottle
-              ? [
-                  [0.105, "#c8453c"],
-                  [0.195, "#3f86c8"],
-                ]
-              : [
-                  [0.105, "#e6e7e9"],
-                  [0.195, "#e6e7e9"],
-                ]) {
+            for (const [u, c2] of /** @type {[number, string][]} */ (
+              withBottle
+                ? [
+                    [0.105, "#c8453c"],
+                    [0.195, "#3f86c8"],
+                  ]
+                : [
+                    [0.105, "#e6e7e9"],
+                    [0.195, "#e6e7e9"],
+                  ]
+            )) {
               poly(g, [F(u, 0.64), F(u + 0.035, 0.64), F(u + 0.035, 0.68), F(u, 0.68)], c2);
               poly(g, [F(u + 0.01, 0.62), F(u + 0.025, 0.62), F(u + 0.025, 0.64), F(u + 0.01, 0.64)], "#9da2a8");
             }
@@ -358,6 +363,7 @@ export function makeCupHolder(x0, y, M, n = [1, 0], { dir = 1, lift = 0, axis = 
     cx = x0 + 0.05 * dir,
     L = v => T(v + lift),
     Y = axis === "y";
+  /** @param {number} p  @param {number} q  @returns {[number, number]} */
   const XY = (p, q) => (Y ? [q, p] : [p, q]);
   const a0 = T(Math.min(x0, cx - r)),
     a1 = T(Math.max(x0, cx + r)),

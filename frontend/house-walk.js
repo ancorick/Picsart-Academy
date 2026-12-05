@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 9 places the type checker cannot follow. To take it on: remove this line, npm run types)
 import { inRoom, footprint, sidePoint } from "./house-layout.js";
 
 const SOFT = new Set(["chair", "sofa", "armchair"]);
@@ -433,7 +432,7 @@ export function createLife(rng = Math.random, onMove = null) {
     roamed = false,
     all = null;
   const mood = { ...CALM }; // how much people roam: see `tune`
-  const between = ([a, b]) => a + rng() * (b - a);
+  const between = /** @param {any[]} p0 */ ([a, b]) => a + rng() * (b - a);
   const grid = room => {
     if (!grids.has(room)) grids.set(room, walkGrid(layout, room));
     return grids.get(room);

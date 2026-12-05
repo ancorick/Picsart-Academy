@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 71 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // v2: the same office drawn another way, to compare with v1.
 // The data is v1's: the floor plans (house-floor.js), the furniture (the admin editor's saved items or the defaults),
 // the people and how they walk (house-walk.js), the furniture pictures and the robots (piecesV2/). New is the drawing
@@ -89,9 +88,9 @@ const WALL_H = 1.0 * M,
 const HUD = 76; // the buttons at the bottom of the screen
 const Z_MAX = 5;
 
-const cv = document.getElementById("map"),
+const cv = /** @type {HTMLCanvasElement} */ (document.getElementById("map")),
   ctx = cv.getContext("2d", { alpha: false }),
-  tip = document.querySelector(".tip");
+  tip = /** @type {HTMLElement} */ (document.querySelector(".tip"));
 let W = 0,
   H = 0,
   dpr = 1;
@@ -1033,8 +1032,9 @@ let bakeLeft = 0,
   frameNo = 0,
   camWas = "";
 const bakedPics = new Set();
-const BAKE_MAX =
-  (navigator.deviceMemory && navigator.deviceMemory <= 4) || matchMedia("(pointer: coarse)").matches ? 16e6 : 40e6;
+// (the device's memory in GB, where the browser tells it)
+const deviceMemory = /** @type {{ deviceMemory?: number }} */ (navigator).deviceMemory;
+const BAKE_MAX = (deviceMemory && deviceMemory <= 4) || matchMedia("(pointer: coarse)").matches ? 16e6 : 40e6;
 function trimBaked() {
   const old = [...bakedPics].filter(s => s.cache && s.cache.used < frameNo).sort((a, b) => a.cache.used - b.cache.used);
   for (const s of old) {
@@ -1454,8 +1454,8 @@ function drawBody(t, part = false) {
         [x0, y1],
       ].map(([x, y]) => px(x * M, y * M, 0));
       const h = hull([...foot, ...foot.map(([x, y]) => [x, y - STOREY * ZPX])]);
-      column.moveTo(...h[0]);
-      for (const q of h.slice(1)) column.lineTo(...q);
+      column.moveTo(h[0][0], h[0][1]);
+      for (const q of h.slice(1)) column.lineTo(q[0], q[1]);
       column.closePath();
       grow(bbP, h);
     }
@@ -2200,7 +2200,7 @@ function setFloor(n) {
   cam.a = cam.aTo = Math.round(cam.aTo / (Math.PI / 2)) * (Math.PI / 2);
   view = currentView();
   fitView(true);
-  for (const b of document.querySelectorAll("[data-floor]"))
+  for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-floor]")))
     b.setAttribute("aria-selected", String(+b.dataset.floor === n));
   tip.hidden = true;
   try {
@@ -2212,7 +2212,7 @@ function setFloor(n) {
 }
 
 document.querySelector(".hud").addEventListener("click", e => {
-  const b = e.target.closest("button");
+  const b = /** @type {Element} */ (e.target).closest("button");
   if (!b) return;
   if (b.dataset.floor) {
     if (+b.dataset.floor !== world.n) setFloor(+b.dataset.floor);
@@ -2241,7 +2241,7 @@ addEventListener("keydown", e => {
     e.ctrlKey ||
     e.metaKey ||
     e.altKey ||
-    (e.target && e.target.closest && e.target.closest("input, textarea, select"))
+    (e.target instanceof Element && e.target.closest("input, textarea, select"))
   )
     return;
   if (KEYS[e.code]) {
@@ -2595,8 +2595,8 @@ function outline(o, fill) {
   ctx.stroke(pathOf(hi));
   const v = new Path2D();
   for (let k = 0; k < 4; k++) {
-    v.moveTo(...lo[k]);
-    v.lineTo(...hi[k]);
+    v.moveTo(lo[k][0], lo[k][1]);
+    v.lineTo(hi[k][0], hi[k][1]);
   }
   ctx.stroke(v);
   ctx.restore();
@@ -2787,8 +2787,8 @@ function logEvent(n, e) {
 // people go there; "Сейчас" goes back to the present.
 const timeBtn = document.getElementById("time-btn"),
   timeBox = document.getElementById("timebox"),
-  tbDate = document.getElementById("tb-date"),
-  tbSlider = document.getElementById("tb-slider"),
+  tbDate = /** @type {HTMLInputElement} */ (document.getElementById("tb-date")),
+  tbSlider = /** @type {HTMLInputElement} */ (document.getElementById("tb-slider")),
   tbTime = document.getElementById("tb-time"),
   tbNote = document.getElementById("tb-note");
 const DAY_RU = { Sun: "Вс", Mon: "Пн", Tue: "Вт", Wed: "Ср", Thu: "Чт", Fri: "Пт", Sat: "Сб" };
@@ -2838,7 +2838,7 @@ timeBox.querySelector(".tb-now").addEventListener("click", () => {
   showMoment();
   syncLessons();
 });
-for (const b of timeBox.querySelectorAll(".tb-step"))
+for (const b of /** @type {NodeListOf<HTMLElement>} */ (timeBox.querySelectorAll(".tb-step")))
   b.addEventListener("click", () => {
     const now = pickedAt || new Date(),
       t = new Date(+now + +b.dataset.step * 60_000);
@@ -2890,7 +2890,7 @@ moreBtn.addEventListener("click", () => {
   moreBtn.setAttribute("aria-expanded", String(open));
 });
 moreMenu.addEventListener("click", e => {
-  if (e.target.closest("button, a")) shutMore();
+  if (/** @type {Element} */ (e.target).closest("button, a")) shutMore();
 });
 cv.addEventListener("pointerdown", shutMore);
 addEventListener("keydown", e => {
@@ -2915,7 +2915,7 @@ function nameTeachers() {
     const t = clean(it.teacher),
       n = floorOf.get(it.roomName),
       end = new Date(it.endDate);
-    if (!t || !n || t === "Students" || isNaN(end) || dayOf(end) < today) continue;
+    if (!t || !n || t === "Students" || isNaN(+end) || dayOf(end) < today) continue;
     const c = count.get(t) || new Map();
     c.set(n, (c.get(n) || 0) + 1);
     count.set(t, c);
@@ -2931,7 +2931,7 @@ function nameTeachers() {
   for (const w of worlds.values()) {
     const list = byFloor
       .get(w.n)
-      .sort((a, b) => home.has(b[0]) - home.has(a[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))
+      .sort((a, b) => +home.has(b[0]) - +home.has(a[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([t]) => t);
     w.crowd.setTeachers(list, new Map([...home].filter(([, n]) => n === w.n).map(([room]) => [room, room])));
   }

@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 5 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // The mobile acoustic pod in the hall and the recycling bin beside it (photos sent in chat, the hall by the water
 // cooler), for v2's first floor:
 // - in plan a square with rounded corners, on castors, open at the top: charcoal felt in vertical pleats (they catch
@@ -131,7 +130,7 @@ export function makePod({ column = [30.24, 15.44, 1.0, 0.7], height = 1.9 } = {}
     [ci, cj, ci_m, cj_m] = column;
   const hx = cj_m / 2,
     hy = ci_m / 2; // the column's half sizes in the drawing's frame
-  const toPlan = ([sx, sy]) => [ci + T(sy), cj - T(sx)];
+  const toPlan = /** @param {any[]} p0 */ ([sx, sy]) => [ci + T(sy), cj - T(sx)];
   // the L in the drawing's frame (m): a, b the arm by the column's right side; c, d the arm along its bottom
   // both ends come to a point in the middle of the screen's thickness (a rhombus end), 0.17 m long
   // (the screen stands right against the column)
@@ -165,7 +164,7 @@ export function makePod({ column = [30.24, 15.44, 1.0, 0.7], height = 1.9 } = {}
   const sgn = area > 0 ? 1 : -1;
   const z0 = T(0.1),
     z1 = T(height);
-  const pieceOf = ([sx, sy]) => (sy < c - 0.02 && sx > a - 0.02 ? "arm1" : "arm2"); // the right arm, or the bottom one
+  const pieceOf = /** @param {any[]} p0 */ ([sx, sy]) => (sy < c - 0.02 && sx > a - 0.02 ? "arm1" : "arm2"); // the right arm, or the bottom one
   const faces = [];
   const push = (f, part) => {
     f.part = part;
@@ -286,11 +285,11 @@ export function makePod({ column = [30.24, 15.44, 1.0, 0.7], height = 1.9 } = {}
     "arm2",
   );
   // castors
-  for (const [sp, part] of [
+  for (const [sp, part] of /** @type {[any[] | number[], string][]} */ ([
     [[(a + b) / 2, topEnd + 0.1], "arm1"],
     [[(a + b) / 2, d - 0.2], "arm2"],
     [[leftEnd + 0.05, (c + d) / 2], "arm2"],
-  ]) {
+  ])) {
     const [x, y] = toPlan(sp);
     push(
       boxFaces(x - T(0.04), y - T(0.04), x + T(0.04), y + T(0.04), 0, T(0.1), "rim", { rgb: [30, 30, 33] })[0],
@@ -376,6 +375,7 @@ export function makeBin({ ci = 33.2, cj = 14.55, L = 0.75, D = 0.45, H = 0.8 } =
 // The 2nd floor's felt screen by the column at the stairs (photo sent in chat): the pod's felt and pleats, but one
 // straight panel on castors, its narrow ends chamfered, a white board on its long face; it stands against the column's
 // face. x0..x1 along i, y0..y1 along j (m); board: the side the board hangs on ("n", "s", "w", "e").
+/** @param {{ x0?: number, x1?: number, y0?: number, y1?: number, board?: string, height?: number }} [screen]  @param {number} [M] */
 export function makeScreen({ x0, x1, y0, y1, board = "n", height = 1.9 } = {}, M) {
   const T = v => v * M,
     ch = 0.07,

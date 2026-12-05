@@ -23,8 +23,8 @@ The commands (`npm install` once, for the tools; the site itself needs nothing i
     npm run backend        the schedule service on port 3001 (npm install in backend/ first)
     npm test               everything below, before a push
     npm run lint           ESLint (eslint.config.js)
-    npm run types          the type checker over the scripts (tsconfig.json; types are written as JSDoc, the files stay
-                           plain .js; a file that starts with `// @ts-nocheck` is not typed yet)
+    npm run types          the type checker over all the scripts (tsconfig.json; types are written as JSDoc, the
+                           files stay plain .js)
     npm run format         Prettier over the code (format:check only looks)
     npm run check          the site in headless Chrome (tools/check.mjs)
 

@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet)
 // The shapes for one turn of the camera: a solid of a floor (a box, a wall, a pane of glass, a cylinder, a ball, a
 // picture, a padlock, a room's own thing) made into what is painted, for where the camera stands now (projection.js).
 // app.js gives the canvas, the camera and the pictures (createShapes), and asks for a solid's shape (solidShape).
@@ -359,8 +358,8 @@ export function createShapes({ M, WALL_H, BACK_H, GRAIN, cam, ctx, img, tableSha
     const P = (u, w, z) => (ax === 1 ? px(u, c + w, z) : px(c + w, u, z));
     const nrm = ax === 1 ? [0, 1] : [1, 0],
       al = ax === 1 ? [1, 0] : [0, 1];
-    const facing = ([nx, ny]) => nx * VC - ny * VS + (nx * VS + ny * VC);
-    const lightOf = ([nx, ny]) => {
+    const facing = /** @param {any[]} p0 */ ([nx, ny]) => nx * VC - ny * VS + (nx * VS + ny * VC);
+    const lightOf = /** @param {any[]} p0 */ ([nx, ny]) => {
       const nu = nx * VC - ny * VS,
         nv = nx * VS + ny * VC;
       return (nu * LIGHT[0] - nv * LIGHT[1]) / (Math.hypot(nu, nv) || 1);
@@ -465,8 +464,8 @@ export function createShapes({ M, WALL_H, BACK_H, GRAIN, cam, ctx, img, tableSha
               ub = Math.max(at(k0), at(k1)),
               pts = [P(ua, wt, za), P(ub, wt, za), P(ub, wt, zb), P(ua, wt, zb)];
             grow(bb, pts);
-            path.moveTo(...pts[0]);
-            for (let n = 1; n < 4; n++) path.lineTo(...pts[n]);
+            path.moveTo(pts[0][0], pts[0][1]);
+            for (let n = 1; n < 4; n++) path.lineTo(pts[n][0], pts[n][1]);
             path.closePath();
           };
         [...t.text].forEach((ch, i) =>

@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 16 places the type checker cannot follow. To take it on: remove this line, npm run types)
 export const TW = 64,
   TH = 32;
 export const P = (i, j) => [((i - j) * TW) / 2, ((i + j) * TH) / 2];
@@ -199,6 +198,7 @@ function canonical(type, opt) {
         : [];
   const doorAt = doors.length ? doors[0].at : pl.door.at;
   if (opt.annexOut) doors.push({ ...pl.annexDoor, kind: "annex" });
+  /** A piece of furniture put on the floor, with whatever more `o` gives it. @returns {any} */
   const put = (piece, u, v, L, Dd, o = {}) => {
     const ob = { piece, ci: u, cj: v, L, D: Dd, ...o };
     objects.push(ob);
@@ -410,6 +410,7 @@ const ARMS = [
   { id: "TR", band: "j0", dir: 1, type: "A" },
 ];
 
+/** A room's slot: by a side of the headquarters ({ kind: "side", hq }) or along an arm ({ kind: "arm", id, band, dir }). @returns {any} */
 function slotOf(n) {
   if (n < SIDE_SLOTS.length) return { kind: "side", ...SIDE_SLOTS[n] };
   const k = n - SIDE_SLOTS.length;
@@ -667,6 +668,7 @@ function socketAt(slot, armEnd) {
 }
 
 function hqPlan(r, desks, out) {
+  /** @returns {any} */
   const put = (piece, ci, cj, L, D, o = {}) => {
     const ob = { room: "hq", piece, ci, cj, L, D, ...o };
     out.objects.push(ob);

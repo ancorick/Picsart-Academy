@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 7 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // Аудитория Proxima (the plan's Meeting room 1 on the second floor) for v2, as in its photos (docs/proxima). Sizes in
 // metres; the room is x 4.45..7.4, y 7.7..11.1; its front on the hallway (north) is the glass with the glass door.
 // - the walls dark bottle green, a green box stepping out along their top (the ducts behind it), a grey skirting;
@@ -353,10 +352,10 @@ export function makeProxima(M) {
   }
 
   // --- the long walls: green, the box along the top, the skirting; on the east wall the key holder over the bean bag
-  for (const [side, n] of [
+  for (const [side, n] of /** @type {[number, number[]][]} */ ([
     [-1, [-1, 0]],
     [1, [1, 0]],
-  ]) {
+  ])) {
     const f = side < 0 ? WF + L : EF - L,
       at = (u0, u1, z0, z1, d0, d1, c) => B(side < 0 ? f + d0 : f - d1, side < 0 ? f + d1 : f - d0, u0, u1, z0, z1, c);
     // (no skin of green over the lining here: the lining box itself is the wall's face, lit as the column standing out

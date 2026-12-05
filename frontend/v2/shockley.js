@@ -1,4 +1,3 @@
-// @ts-nocheck  (not typed yet: 5 places the type checker cannot follow. To take it on: remove this line, npm run types)
 // Аудитория William Shockley (the plan's Classroom 5 on the second floor) for v2, as in its photos
 // (docs/william-shockley). Sizes in metres; the room is x 0..4.45, y 9.24..18.09; the way in is the door at the east end
 // of the north wall (x 3.53..4.34).
@@ -176,7 +175,7 @@ const BODY_C = [
 function painting(u, v) {
   const n = Math.sin(u * 41 + v * 13) * Math.sin(u * 17 - v * 31) + Math.sin((u - v) * 57) * 0.5;
   // in front: the left one and the right one; the middle one behind them
-  for (const [h, body, suit, shirt, tie] of [
+  for (const [h, body, suit, shirt, tie] of /** @type {[any, any, number[][], number[], number[] | null][]} */ ([
     [
       SHOCKLEY,
       BODY_A,
@@ -201,7 +200,7 @@ function painting(u, v) {
       [172, 202, 222],
       null,
     ],
-  ]) {
+  ])) {
     const f = face(u, v, h, n);
     if (f) return f;
     if (inPoly(u, v, body)) {
