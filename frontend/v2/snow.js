@@ -8,6 +8,7 @@
 // the layer takes no pointer), none at all for those who ask for less motion, and nothing is drawn while the page is
 // hidden. Turned off in config.js (NEW_YEAR).
 import { NEW_YEAR } from "../config.js";
+import { officeMap } from "./officeMap.js";
 
 const FROM = [12, 1],
   TO = [1, 15]; // [month, day], both included
@@ -118,7 +119,7 @@ if (wanted()) {
   const flake = begun => {
     const k = Math.pow(Math.random(), 1.9),
       far = k < 0.3,
-      map = globalThis.officeMap;
+      map = officeMap;
     // (anywhere on the floor, on the screen or not: the snow is the floor's, not the window's)
     let spot = null;
     const p = map ? map.spot() : null;
@@ -175,7 +176,7 @@ if (wanted()) {
     clock += dt;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    const map = globalThis.officeMap,
+    const map = officeMap,
       zoom = map ? map.zoom : 1,
       big = Math.max(0.55, Math.min(1.9, Math.sqrt(zoom)));
     // the wind: two slow waves, now to one side, now to the other, now still; a gust lifts the fall a little too
@@ -227,7 +228,7 @@ if (wanted()) {
   addEventListener("resize", size);
   // (the site's checks, tools/check.mjs: where on the screen the flakes are now)
   if (new URLSearchParams(location.search).has("test"))
-    globalThis.__snow = () => flakes.filter(f => !f.none).map(f => globalThis.officeMap.at(f.i, f.j, f.up, f.low));
+    globalThis.__snow = () => flakes.filter(f => !f.none).map(f => officeMap.at(f.i, f.j, f.up, f.low));
   size();
   requestAnimationFrame(frame);
 }

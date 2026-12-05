@@ -6,11 +6,11 @@
 // The panel: the lessons going on at the moment the map shows (the time button; default now) and the next ones of the
 // next two hours, each with its room, floor, teacher and time; a lesson's row takes the camera to its room, the
 // teacher's name to the teacher. Folded to a pill by its head; kept folded or open in this browser.
-// app.js gives: globalThis.officeMap { ready(), lessons() -> { at, picked, minutes, list: [{ room, floor, teacher,
-// group, from, to, numbers }] } | null, goRoom(name), goPerson(name) }.
+// app.js gives the map (officeMap.js): ready(), lessons(), goRoom(name), goPerson(name).
 import { hhmm } from "../schedule-data.js";
+import { officeMap } from "./officeMap.js";
 
-const map = () => globalThis.officeMap;
+const map = () => officeMap;
 const narrow = matchMedia("(max-width: 600px)");
 const SOON = 120; // minutes ahead the panel looks for the next lessons
 const h = (tag, attrs = {}, ...kids) => {

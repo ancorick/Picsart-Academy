@@ -67,6 +67,7 @@ import {
 } from "./projection.js";
 import { fpOf, orderShapes, order } from "./order.js";
 import { createFlights } from "./flights.js";
+import { setOfficeMap } from "./officeMap.js";
 import { createCamera } from "./camera.js";
 
 const FLOORS = {
@@ -95,8 +96,9 @@ const sky = "#16233b"; // v1's navy
 // cam.x / cam.y: the screen centre in camera space (pixels at zoom 1); a: the turn, aTo: where it is turning to
 const cam = { x: 0, y: 0, z: 1, a: 0, aTo: 0 };
 // (the snow falls on the office, nowhere else, as a thing of the floor: snow.js asks for a point of the shown floor to
-// fall on, anywhere in its rooms, and where on the screen a point `up` over the floor is now; zoom: the map's)
-globalThis.officeMap = {
+// fall on, anywhere in its rooms, and where on the screen a point `up` over the floor is now; zoom: the map's;
+// officeMap.js: what each of these is)
+setOfficeMap({
   // (a point of the shown floor's rooms, [i, j]; the second floor shown: also of the first floor's part seen a storey
   // down through the void, [i, j, true], where the second floor has no room over it)
   spot() {
@@ -152,7 +154,7 @@ globalThis.officeMap = {
   lessons: () => lessonsNow(),
   goRoom: name => goRoom(name),
   goPerson: name => goPerson(name),
-};
+});
 let world = null,
   view = null; // view: the shapes for the camera's current turn
 // both floors, made once and kept: their people live on (walk, sit, go to lessons) whichever floor is shown, and a floor
