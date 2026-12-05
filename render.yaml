@@ -1,0 +1,25 @@
+# Render blueprint for the schedule service (backend/). The site itself is published from frontend/ (see netlify.toml).
+services:
+  - type: web
+    name: picsart-office-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: CORS_ORIGINS
+        value: https://picsart-academy-office-v1.netlify.app
+      - key: REFRESH_MINUTES
+        value: "5"
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: INTEGRATION_KEY
+        generateValue: true
+      # the demo's quick way in to the panel (anybody becomes admin); set to "0" once real people's data is kept
+      - key: DEMO_LOGIN
+        value: "1"
+    # the office's database (people, attendance, accounts) and the daily snapshots live in DATA_DIR: on a free instance
+    # they are lost when it restarts. To keep them (needs a paid instance), add a disk and point DATA_DIR at it:
+    # disk: { name: schedule-data, mountPath: /var/data, sizeGB: 1 }
+    # (and an env var DATA_DIR=/var/data)

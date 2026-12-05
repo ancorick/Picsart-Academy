@@ -1,0 +1,41 @@
+# The site (frontend/) is plain static files. The build step only stamps script and stylesheet addresses with the commit
+# (tools/stamp.mjs), so every deploy is loaded fresh instead of from a browser's cache.
+[build]
+  publish = "frontend"
+  command = "node tools/stamp.mjs frontend"
+
+# The pages themselves are always checked with the server (they carry the stamped addresses)
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/v2/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/schedules/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# The rooms' schedule (schedules/): the classrooms service answers browsers on localhost and itself only, so the
+# site asks for it at its own address and Netlify passes the request on (query string included)
+# (the first version of the site is gone: its old address leads to the main page)
+[[redirects]]
+  from = "/v1/*"
+  to = "/"
+  status = 301
+  force = true
+[[redirects]]
+  from = "/api/schedules"
+  to = "https://classrooms.picsartacademy.am/api/schedules"
+  status = 200
+  force = true

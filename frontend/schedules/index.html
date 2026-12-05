@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Расписание аудиторий · Picsart Academy</title>
+<link rel="icon" href="data:,">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/schedules/style.css">
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>Расписание аудиторий</h1>
+    <p class="when" id="when">Загружаю расписание…</p>
+  </header>
+
+  <section class="day" aria-labelledby="day-title">
+    <div class="day-head">
+      <h2 id="day-title">Сегодня</h2>
+      <p class="now" id="now"></p>
+    </div>
+    <div class="board-wrap"><div class="board" id="board"></div></div>
+  </section>
+
+  <section class="week" aria-labelledby="week-title">
+    <h2 id="week-title">Неделя</h2>
+    <div class="board-wrap"><div class="weekgrid" id="week"></div></div>
+  </section>
+
+  <footer class="foot">
+    <ul class="legend" id="legend"></ul>
+    <p class="source">Данные: <a href="https://classrooms.picsartacademy.am/api/schedules">classrooms.picsartacademy.am</a>. Время ереванское. Другой день: добавьте к адресу <code>?date=2026-12-01</code>.</p>
+  </footer>
+</main>
+<script type="module" src="/schedules/app.js"></script>
+</body>
+</html>

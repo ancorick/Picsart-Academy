@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Управление · AI Office</title>
+<link rel="icon" href="data:,">
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="../">← Карта</a>
+  <b>Управление офисом</b>
+  <span class="who" id="who"></span>
+  <button type="button" class="ghost" id="logout" hidden>Выйти</button>
+</header>
+
+<main id="app">
+  <p class="note" id="boot">Загрузка…</p>
+
+  <!-- the login -->
+  <form class="card login" id="login" hidden>
+    <h2>Вход</h2>
+    <label>Логин <input name="login" autocomplete="username" required></label>
+    <label>Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit">Войти</button>
+    <div class="demo" id="demo" hidden>
+      <button type="button" class="ghost" id="demo-login">Быстрый вход как администратор</button>
+      <p class="note">Демо-версия: вход без пароля.</p>
+    </div>
+    <p class="error" role="alert"></p>
+  </form>
+
+  <!-- the panel -->
+  <section id="panel" hidden>
+    <!-- the line over one's character on the map -->
+    <form class="card form say" id="say" autocomplete="off">
+      <h3>Надпись над персонажем на карте</h3>
+      <div class="row">
+        <div class="combo say-name" id="say-who" hidden>
+          <input name="name" maxlength="120" placeholder="Чья: начните писать имя" role="combobox" aria-expanded="false" aria-controls="say-list" aria-autocomplete="list" aria-label="Чья надпись">
+          <button type="button" class="combo-arrow" tabindex="-1" aria-label="Показать список"></button>
+          <ul class="combo-list" id="say-list" role="listbox" hidden></ul>
+        </div>
+        <input name="text" maxlength="80" placeholder="Например: «Сегодня без домашки» или «Консультации после 16:00»" aria-label="Текст надписи">
+        <button type="submit">Показать</button>
+      </div>
+      <p class="note" id="say-note"></p>
+      <p class="error" role="alert"></p>
+      <ul class="say-now" id="say-now" aria-label="Надписи, которые сейчас на карте"></ul>
+    </form>
+    <nav class="tabs" role="tablist">
+      <button type="button" data-tab="people" data-admin>Люди</button>
+      <button type="button" data-tab="courses">Курсы</button>
+      <button type="button" data-tab="attendance">Посещаемость</button>
+      <button type="button" data-tab="accounts" data-admin>Аккаунты</button>
+    </nav>
+
+    <!-- people -->
+    <section class="tab" data-tab="people" hidden>
+      <div class="bar">
+        <select id="p-kind"><option value="">Все</option><option value="staff" selected>Персонал</option><option value="teacher">Учителя</option><option value="student">Студенты</option></select>
+        <input id="p-q" type="search" placeholder="Поиск по имени, роли, почте">
+        <label class="check"><input type="checkbox" id="p-all"> и неактивные</label>
+        <button type="button" id="p-new">+ Добавить</button>
+      </div>
+      <form class="card form" id="p-form" hidden>
+        <h3 id="p-form-title">Новый человек</h3>
+        <div class="grid">
+          <label>Имя <input name="name" required maxlength="120"></label>
+          <label>Тип <select name="kind"><option value="staff">Персонал</option><option value="teacher">Учитель</option><option value="student">Студент</option></select></label>
+          <label class="role">Роль <select name="role"></select></label>
+          <label>Этаж <select name="floor"><option value="">—</option><option value="1">1</option><option value="2">2</option></select></label>
+          <label>Почта <input name="email" type="email" maxlength="120"></label>
+          <label class="check"><input type="checkbox" name="active" checked> Активен (на месте)</label>
+          <label class="wide">Заметка <input name="note" maxlength="500"></label>
+        </div>
+        <div class="row"><button type="submit">Сохранить</button><button type="button" class="ghost" id="p-cancel">Отмена</button></div>
+        <p class="error" role="alert"></p>
+      </form>
+      <table class="list"><thead><tr><th>Имя</th><th>Тип / роль</th><th>Этаж</th><th>Откуда</th><th></th></tr></thead><tbody id="p-list"></tbody></table>
+    </section>
+
+    <!-- courses -->
+    <section class="tab" data-tab="courses" hidden>
+      <div class="bar">
+        <input id="c-q" type="search" placeholder="Поиск группы, учителя, комнаты">
+        <label class="check"><input type="checkbox" id="c-all"> и закончившиеся</label>
+      </div>
+      <p class="note">Группы берутся из расписания. «Студентов» — сколько их в группе: число вручную или список поимённо (тогда число по списку, если его не задать).</p>
+      <table class="list"><thead><tr><th>Группа</th><th>Учитель</th><th>Комнаты</th><th>Студентов</th><th>Сегодня</th><th></th></tr></thead><tbody id="c-list"></tbody></table>
+      <section class="card" id="roster" hidden>
+        <h3>Студенты группы <span id="r-group"></span></h3>
+        <form class="row" id="r-add">
+          <input name="name" list="r-known" placeholder="Имя студента (новый или из списка)" required maxlength="120">
+          <datalist id="r-known"></datalist>
+          <button type="submit">Добавить в группу</button>
+          <button type="button" class="ghost" id="r-close">Закрыть</button>
+        </form>
+        <p class="error" role="alert"></p>
+        <ul class="people" id="r-list"></ul>
+      </section>
+    </section>
+
+    <!-- attendance -->
+    <section class="tab" data-tab="attendance" hidden>
+      <div class="bar">
+        <input type="date" id="a-date">
+        <select id="a-group"></select>
+      </div>
+      <p class="note" id="a-note"></p>
+      <form class="card" id="a-form" hidden>
+        <h3 id="a-title"></h3>
+        <p class="big" id="a-count"></p>
+        <div id="a-roster"></div>
+        <label class="row" id="a-num"><span id="a-num-text">Пришло студентов</span> <input type="number" name="present" min="0" max="1000"></label>
+        <div class="row"><button type="submit">Сохранить</button><button type="button" class="ghost" id="a-reset">Сбросить (все на месте)</button></div>
+        <p class="error" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- accounts -->
+    <section class="tab" data-tab="accounts" hidden>
+      <form class="card form" id="u-form">
+        <h3>Новый аккаунт</h3>
+        <div class="grid">
+          <label>Логин <input name="login" required pattern="[\w.@\-]{3,60}" autocomplete="off"></label>
+          <label>Пароль <input name="password" type="text" required minlength="8" autocomplete="off"></label>
+          <label>Роль <select name="role"><option value="teacher">Учитель</option><option value="admin">Администратор</option></select></label>
+          <label>Человек <select name="personId"></select></label>
+        </div>
+        <div class="row"><button type="submit">Создать</button></div>
+        <p class="error" role="alert"></p>
+      </form>
+      <table class="list"><thead><tr><th>Логин</th><th>Роль</th><th>Человек</th><th>Статус</th><th></th></tr></thead><tbody id="u-list"></tbody></table>
+    </section>
+  </section>
+</main>
+<script type="module" src="admin.js"></script>
+</body>
+</html>

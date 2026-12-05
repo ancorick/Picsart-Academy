@@ -1,0 +1,195 @@
+/* the office's management panel (admin/): people, courses, attendance, accounts.
+   The same family as the map's buttons and panels (v2/style.css): white on a pale ground, the chosen thing dark,
+   32 px buttons and fields, tabs as a switch. */
+:root { --ink: #1b2130; --soft: #4b5468; --muted: #8a93a6; --line: #e7eaf1; --wash: #f1f3f8; --ground: #eef1f6; --accent: #2563eb;
+  --live: #15803d; --live-bg: #edf8f1; --bad: #b91c1c; --bad-line: #f2d0d0; --font: "Inter", "Segoe UI", system-ui, sans-serif;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 14px rgba(16, 24, 40, 0.06); }
+* { box-sizing: border-box; }
+[hidden]:not(.card) { display: none !important; }
+.card[hidden] { display: none; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.45 var(--font); }
+a { color: var(--accent); }
+
+/* the bar at the top: back to the map, the title, who is signed in */
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 10px 20px; background: #fff; border-bottom: 1px solid var(--line); }
+.top b { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.top .back { flex: none; white-space: nowrap; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 9px; background: var(--wash); color: var(--ink); text-decoration: none; font-size: 13px; font-weight: 500; }
+.top .back:hover { background: #e4e8f0; }
+.top .who { margin-left: auto; color: var(--muted); font-size: 13px; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+h2, h3 { margin: 0 0 12px; letter-spacing: -0.01em; }
+h2 { font-size: 20px; }
+h3 { font-size: 15px; }
+
+/* cards: white, soft */
+.card { background: #fff; border-radius: 16px; padding: 18px 20px; margin: 14px 0; box-shadow: var(--shadow); }
+.login { max-width: 360px; margin: 72px auto; display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.login h2 { margin-bottom: 4px; }
+.demo { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; margin-top: 2px; border-top: 1px solid var(--line); }
+.demo .note { margin: 0; font-size: 12px; text-align: center; }
+
+/* fields */
+label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 12.5px; }
+label.check { flex-direction: row; align-items: center; gap: 7px; font-size: 13px; color: var(--soft); cursor: pointer; }
+input, select, button { font: inherit; }
+input, select { height: 32px; padding: 0 10px; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; min-width: 0; color-scheme: light; font-size: 13.5px; }
+input[type=checkbox] { height: auto; accent-color: var(--ink); margin: 0; }
+input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16); }
+.login input { height: 38px; font-size: 14px; }
+
+/* buttons: 32 px; the main one dark, the others white with a line */
+button { height: 32px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 9px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+button:hover { background: #2c3548; }
+button.ghost { background: #fff; color: var(--ink); border-color: var(--line); font-weight: 500; }
+button.ghost:hover { background: var(--wash); }
+button.danger { background: #fff; color: var(--bad); border-color: var(--bad-line); font-weight: 500; }
+button.danger:hover { background: #fdf2f2; }
+button.small { height: 28px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, .top .back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.login button { height: 38px; font-size: 14px; }
+
+/* the tabs: a switch, as the floors' one on the map */
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; margin-bottom: 12px; background: #fff; border-radius: 12px; box-shadow: var(--shadow); }
+.tabs button { height: 32px; padding: 0 16px; background: transparent; color: var(--soft); border: 0; border-radius: 9px; font-weight: 500; }
+.tabs button:hover { background: var(--wash); color: var(--ink); }
+.tabs button[aria-selected=true] { background: var(--ink); color: #fff; font-weight: 600; }
+
+/* rows of controls */
+.bar, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.bar input[type=search] { flex: 1; min-width: 200px; }
+.row label, label.row { flex-direction: row; align-items: center; gap: 8px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.grid .wide { grid-column: 1 / -1; }
+
+/* the lists: a white table */
+.list { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 10px; background: #fff; border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.list th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12.5px; padding: 10px 12px; background: #fafbfd; border-bottom: 1px solid var(--line); }
+.list td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.list tbody tr:last-child td { border-bottom: 0; }
+.list tbody tr:hover td { background: #fafbfd; }
+.list tr.off td { opacity: 0.5; }
+.list td.act { text-align: right; white-space: nowrap; }
+.list td.act button + button { margin-left: 4px; }
+.list input[type=number] { width: 84px; }
+.tag { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--wash); color: var(--soft); font-size: 12px; }
+.tag.on { background: var(--live-bg); color: var(--live); }
+.muted, .note { color: var(--muted); }
+.note { font-size: 13px; }
+.error { color: var(--bad); min-height: 1em; margin: 6px 0 0; font-size: 13px; }
+.big { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+
+/* a group's students; the attendance roster */
+.people { list-style: none; margin: 12px 0 0; padding: 0; columns: 2 240px; }
+.people li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+#a-roster { columns: 2 240px; margin-bottom: 12px; }
+#a-roster label { flex-direction: row; align-items: center; gap: 9px; color: var(--ink); font-size: 14px; padding: 5px 0; break-inside: avoid; cursor: pointer; }
+#a-roster label.absent span { text-decoration: line-through; color: var(--bad); }
+
+@media (max-width: 640px) {
+  .list th:nth-child(3), .list td:nth-child(3) { display: none; }
+  .list { display: block; overflow-x: auto; }
+  main { padding: 12px; }
+  .top { padding: 8px 12px; gap: 10px; }
+  .top .who { display: none; }
+  .top #logout { margin-left: auto; }
+  .tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabs button { flex: 1 0 auto; padding: 0 12px; }
+  .bar input[type=search] { flex: 1 1 100%; min-width: 0; }
+}
+
+/* ---------- the map's plates' look: pale glass in a colour of its own, pills, things that open and fold ---------- */
+/* each tab has a colour (as each room has on the map); the page, the tabs, the cards and the tags take it */
+body { --hue: 148 163 184; --hue-deep: 40 48 70; transition: background-color 0.25s; }
+body[data-tab=people] { --hue: 129 140 248; --hue-deep: 49 46 129; }
+body[data-tab=courses] { --hue: 251 146 60; --hue-deep: 124 45 18; }
+body[data-tab=attendance] { --hue: 52 211 153; --hue-deep: 6 78 59; }
+body[data-tab=accounts] { --hue: 244 114 182; --hue-deep: 131 24 67; }
+body { background-color: color-mix(in srgb, rgb(var(--hue)) 14%, #f4f6fa); }
+.top { background: rgb(255 255 255 / 0.82); backdrop-filter: blur(8px); }
+.top .back { border-radius: 999px; background: rgb(var(--hue) / 0.2); color: rgb(var(--hue-deep)); }
+.top .back:hover { background: rgb(var(--hue) / 0.32); }
+
+/* the tabs: pills of pale glass, a dot of the tab's colour, the chosen one tinted and ringed */
+.tabs { gap: 4px; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.7); backdrop-filter: blur(8px); }
+.tabs button { border-radius: 999px; padding: 0 16px 0 12px; display: inline-flex; align-items: center; gap: 7px; transition: background-color 0.18s, color 0.18s, box-shadow 0.18s; }
+.tabs button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--dot)); box-shadow: 0 0 0 1px rgb(var(--dot-deep) / 0.25); }
+.tabs button[data-tab=people] { --dot: 129 140 248; --dot-deep: 49 46 129; }
+.tabs button[data-tab=courses] { --dot: 251 146 60; --dot-deep: 124 45 18; }
+.tabs button[data-tab=attendance] { --dot: 52 211 153; --dot-deep: 6 78 59; }
+.tabs button[data-tab=accounts] { --dot: 244 114 182; --dot-deep: 131 24 67; }
+.tabs button:hover { background: rgb(var(--dot) / 0.16); color: rgb(var(--dot-deep)); }
+.tabs button[aria-selected=true] { background: rgb(var(--dot) / 0.28); color: rgb(var(--dot-deep)); box-shadow: inset 0 0 0 1px rgb(var(--dot) / 0.7); font-weight: 600; }
+
+/* buttons: pills; the main one deep in the tab's colour */
+button { border-radius: 999px; background: rgb(var(--hue-deep)); border-color: rgb(var(--hue-deep)); transition: background-color 0.15s, transform 0.1s; }
+button:hover { background: color-mix(in srgb, rgb(var(--hue-deep)) 82%, white); }
+button:active { transform: scale(0.97); }
+button.ghost { background: rgb(255 255 255 / 0.75); color: rgb(var(--hue-deep)); border-color: rgb(var(--hue) / 0.5); }
+button.ghost:hover { background: rgb(var(--hue) / 0.2); }
+button.danger { background: rgb(255 255 255 / 0.75); color: var(--bad); border-color: var(--bad-line); }
+button.danger:hover { background: #fdf2f2; }
+.tabs button, .tabs button:hover { border-color: transparent; }
+.tabs button { background: transparent; color: var(--soft); }
+.tabs button[aria-selected=true] { background: rgb(var(--dot) / 0.28); }
+input, select { border-radius: 999px; padding: 0 14px; border-color: rgb(var(--hue) / 0.4); background: rgb(255 255 255 / 0.85); }
+input[type=checkbox] { border-radius: 4px; }
+input:focus, select:focus { border-color: rgb(var(--hue-deep) / 0.8); box-shadow: 0 0 0 3px rgb(var(--hue) / 0.3); }
+
+/* cards: pale glass with a ring of the colour; they grow in and fold away */
+.card { background: color-mix(in srgb, rgb(var(--hue)) 9%, rgb(255 255 255 / 0.9)); box-shadow: inset 0 0 0 1px rgb(var(--hue) / 0.45), var(--shadow); border-radius: 18px; backdrop-filter: blur(6px);
+  transition: opacity 0.2s, transform 0.2s, display 0.2s allow-discrete; transform-origin: top center; }
+.card[hidden] { opacity: 0; transform: translateY(-8px) scale(0.98); }
+@starting-style { .card { opacity: 0; transform: translateY(-8px) scale(0.98); } }
+section.tab:not([hidden]) { animation: tab-in 0.22s ease-out; }
+@keyframes tab-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* the lists: glass, rows tinted under the pointer, tags as pills with a dot */
+.list { background: rgb(255 255 255 / 0.82); box-shadow: inset 0 0 0 1px rgb(var(--hue) / 0.35), var(--shadow); border-radius: 18px; }
+.list th { background: rgb(var(--hue) / 0.16); color: rgb(var(--hue-deep) / 0.75); border-bottom-color: rgb(var(--hue) / 0.35); }
+.list td { border-bottom-color: rgb(var(--hue) / 0.18); }
+.list tbody tr:hover td { background: rgb(var(--hue) / 0.1); }
+.tag { display: inline-flex; align-items: center; gap: 6px; background: rgb(var(--hue) / 0.2); color: rgb(var(--hue-deep)); }
+.tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--hue-deep) / 0.45); }
+.tag.on { background: rgb(34 197 94 / 0.2); color: #14532d; }
+.tag.on::before { background: #22c55e; }
+.big { color: rgb(var(--hue-deep)); }
+#a-roster label.absent span { text-decoration: none; background: rgb(251 146 60 / 0.2); color: #9a3412; padding: 1px 10px; border-radius: 999px; }
+.login { border-radius: 22px; }
+.demo { border-top-color: rgb(var(--hue) / 0.35); }
+@media (prefers-reduced-motion: reduce) { .card, section.tab:not([hidden]), body, .tabs button, button { transition: none; animation: none; } }
+
+/* the line over one's character on the map */
+.say .row > input[name=text] { flex: 1; min-width: 240px; }
+.say h3 { margin: 0 0 4px; }
+.say { position: relative; z-index: 1; }
+/* the field with a list of names of its own (not the browser's): glass of the tab's colour, the row under the pointer
+   or the arrows tinted, the one chosen marked, a dot by those whose line is on the map now */
+.combo { position: relative; flex: 0 1 250px; min-width: 200px; }
+.combo > input { width: 100%; padding-right: 34px; }
+.combo-arrow, .combo-arrow:hover { position: absolute; right: 4px; top: 50%; translate: 0 -50%; width: 28px; height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.combo-arrow::before { content: ""; position: absolute; left: 9px; top: 8px; width: 7px; height: 7px; border-right: 2px solid rgb(var(--hue-deep) / 0.7); border-bottom: 2px solid rgb(var(--hue-deep) / 0.7); rotate: 45deg; transition: rotate 0.18s, top 0.18s; }
+.combo:has(.combo-list:not([hidden])) .combo-arrow::before { rotate: 225deg; top: 12px; }
+.combo-list { position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; width: max(100%, 300px); max-height: 320px; overflow-y: auto; margin: 0; padding: 6px; list-style: none;
+  background: rgb(255 255 255 / 0.96); backdrop-filter: blur(10px); border-radius: 16px; box-shadow: inset 0 0 0 1px rgb(var(--hue) / 0.45), 0 14px 34px rgb(20 30 60 / 0.18);
+  scrollbar-width: thin; scrollbar-color: rgb(var(--hue) / 0.6) transparent; animation: combo-in 0.14s ease-out; }
+@keyframes combo-in { from { opacity: 0; transform: translateY(-4px); } }
+.combo-list li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; cursor: pointer; color: var(--ink); font-size: 13.5px; }
+.combo-list li small { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.combo-list li:hover, .combo-list li.at { background: rgb(var(--hue) / 0.2); }
+.combo-list li.on { font-weight: 600; color: rgb(var(--hue-deep)); }
+.combo-list li.on .combo-name::before { content: "✓ "; }
+.combo-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgb(34 197 94 / 0.2); }
+.combo-list li.combo-none { cursor: default; color: var(--muted); background: none; }
+/* the lines showing now */
+.say-now { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.say-now:empty { display: none; }
+.say-now li { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border-radius: 14px; background: rgb(255 255 255 / 0.75); box-shadow: inset 0 0 0 1px rgb(var(--hue) / 0.3); }
+.say-now b { flex: none; font-weight: 600; }
+.say-now b[tabindex] { cursor: pointer; }
+.say-now b[tabindex]:hover { text-decoration: underline; }
+.say-now .say-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+.say-now small { flex: none; color: var(--muted); font-size: 12px; }
+.say-del, .say-del:hover { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 0; background: transparent; color: var(--bad); font-size: 18px; line-height: 1; cursor: pointer; }
+.say-del:hover { background: #fdecec; }
+@media (prefers-reduced-motion: reduce) { .combo-list { animation: none; } .combo-arrow::before { transition: none; } }

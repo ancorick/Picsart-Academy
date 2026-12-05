@@ -1,0 +1,72 @@
+# Picsart Academy AI Community Office (static copy)
+
+Exact copy of https://ai-office-demo.pages.dev/ — plain static files, no build step, no framework.
+Everything runs in the browser with sample data; nothing is sent anywhere.
+
+## Layout of the repository
+
+- `frontend/` is the site: everything the browser loads (the pages, scripts, pictures). Run and publish this folder.
+- `backend/` is the server side: the rooms' schedule service (Node + Express), which keeps its own copy of the Academy's
+  schedule and serves it to the site (see `backend/README.md`; `npm install && npm start` there, port 3001).
+- `tools/` is the build step (Netlify, Vercel), `docs/` the photos and plans the furniture is drawn from, `screenshots/` and
+  `backup/` are kept for reference. Paths in the text below are relative to `frontend/`.
+
+## Run
+
+    npx serve frontend
+
+then open the printed URL (ES modules need http://, `file://` will not work).
+
+- `/` (e.g. http://localhost:3000) is the main page: the 2.5D view, `index.html` + `v2/` (the old `/v2` link sends here).
+- the first version of the site (`/v1`) is gone, with its scripts and pictures; its old address leads to the main page.
+- `/schedules` (e.g. http://localhost:3000/schedules) is the rooms' schedule from the Academy's classrooms service
+  (`schedules/`): today's board and the week, in Yerevan time; `?date=YYYY-MM-DD` for another day. The service answers
+  browsers on localhost only, so on Netlify or Vercel the page asks the site's own `/api/schedules`, which
+  `netlify.toml` / `vercel.json` pass on.
+
+Deploy, from GitHub, on Netlify (`netlify.toml`) or Vercel (`vercel.json`; import the repository, leave the root
+directory and the preset as they are, the file sets the rest): `frontend/` is published as it is; the build step
+(`tools/stamp.mjs`) only adds the commit to every script and stylesheet address (`app.js?v=<commit>`), so each deploy is
+loaded fresh rather than mixed with files a browser kept from an earlier one, and the pages themselves are never served
+from cache.
+
+The main page is drawn by `v2/app.js`: the robots are pictures (`piecesV2/`), walls, floors, tables, glass and the
+furniture are flat-shaded shapes drawn in code, the outer walls at the back of the view
+stand tall and all others are low cut-aways, the floor is oak boards or kitchen tiles washed with the room's
+colour, soft shadows sit under everything, and
+the camera turns round the floor in quarter turns. Controls: drag (it glides on), wheel / pinch / double-click / + −
+to zoom smoothly round the pointer, arrows or WASD to pan, Q / E to turn, 0 or F for the whole floor, 1 / 2 for the
+floor. The still shapes are made once per quarter turn (Path2D, sorted back to front) and a frame only transforms
+them, skips what is off screen and slips the people in between.
+
+A link to a place: `/?room=Ada Lovelace` opens on that room (its floor, the camera on it, its card open);
+`/?who=<name>` on that teacher or member of staff, keeping them in view (also up or down the stairs). The panel at the
+top right lists the lessons on at the moment shown and the next ones of the next two hours: a lesson takes the camera to
+its room, the teacher's name to the teacher, the chain button copies the room's link. The map's own parts are modules
+of `v2/`: `projection.js` (floor to screen), `order.js` (what is in front of what), `camera.js`, `flights.js` (the
+stairs walked between the floors), `crowd.js` (the people), `place.js` (links and the lessons' panel).
+
+A person can have their own avatar instead of a robot from v1's set: `AVATARS` in `v2/app.js` maps the name shown for
+them (a teacher's from the schedule, one of the staff's) to an avatar drawn in code in the same poses and size.
+`celestial.js` is Celestial Bot (Rafayel Zakharyan): white and gold, a floating halo, small angel wings. `RESIDENTS`
+there keeps such people on the map always, with or without the office's list (Rafayel Zakharyan: on the first floor).
+
+Before a push: `node tools/check.mjs` (every script parses, the backend's checks, then the map in headless Chrome:
+no errors through a long run of everything, the stairs walked both ways, a link to a room, pictures of both floors and
+a phone in `tools/check-out/`). Chrome is found where it usually is, or `CHROME=<path>`.
+
+The main page has an admin panel (the "Админ" button): the editor (`house-editor.js`), its items kept per floor. Pick an item and drag it, draw new ones, change size and height, turn, duplicate, delete,
+undo, reset, export and import JSON; arrows nudge the selected item, Shift or the right button pan the map. The floor
+is rebuilt from the items at each change (at most once a frame while dragging), the people walk on round the new
+furniture.
+
+## Files
+
+| File | Responsibility |
+|---|---|
+| `index.html` | Main page (v2): the map canvas and its buttons, loads `v2/app.js` |
+| `house-layout.js` | **Floor plan**: isometric tile math, room polygons and sides, HQ size, platform rooms, doors, furniture placement, sprite choice per role |
+| `house-pieces.js` | **Furniture & robot sprites** catalog (`PIECES`): file names, sizes, anchors, badge points, `.scarf.webp` variants |
+| `house-walk.js` | **Robots' movement**: walk grid, pathfinding, idle activities (coffee, stretch, look), draw order |
+
+`v2/vase.js`: a vase of flowers drawn entirely in code (floor 1, by the green armchairs): a glazed body of revolution with gold bands, and a 3D bouquet (roses, tulips, daisies, leaves, baby's breath) that turns with the camera and sways.

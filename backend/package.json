@@ -1,0 +1,18 @@
+{
+  "name": "picsart-office-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rooms' schedule service for the Picsart Academy AI office: keeps its own copy of the classrooms schedule and serves it to the site",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node check.mjs"
+  },
+  "engines": { "node": ">=22.13" },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  }
+}

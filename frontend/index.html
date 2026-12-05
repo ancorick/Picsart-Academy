@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Picsart Academy · AI Office</title>
+<link rel="icon" href="data:,">
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="v2/style.css">
+</head>
+<body>
+<canvas id="map" aria-label="Этаж Академии в 2.5D: тяните мышью, колесо — масштаб, Q и E — поворот"></canvas>
+<div class="boot" id="boot" role="status">
+  <div class="boot-card">
+    <div class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    <b>Picsart Academy · AI Office</b>
+    <span id="boot-text">Загружаем офис…</span>
+    <div class="boot-bar" aria-hidden="true"><i id="boot-bar"></i></div>
+  </div>
+</div>
+<script>setTimeout(function () { var t = document.getElementById("boot-text"); if (t) t.textContent = "Грузится дольше обычного: проверьте связь или обновите страницу"; }, 15000);</script>
+<div class="hud">
+  <div class="group floors" role="tablist" aria-label="Этажи">
+    <button type="button" data-floor="1" aria-selected="true" aria-label="1 этаж">1<span class="word"> этаж</span></button>
+    <button type="button" data-floor="2" aria-selected="false" aria-label="2 этаж">2<span class="word"> этаж</span></button>
+  </div>
+  <div class="group icons">
+    <button type="button" data-act="left" title="Повернуть влево (Q)" aria-label="Повернуть влево">⟲</button>
+    <button type="button" data-act="right" title="Повернуть вправо (E)" aria-label="Повернуть вправо">⟳</button>
+  </div>
+  <div class="group icons">
+    <button type="button" class="wide" data-act="out" aria-label="Отдалить">−</button>
+    <button type="button" data-act="fit" title="Весь этаж" aria-label="Весь этаж">▢</button>
+    <button type="button" class="wide" data-act="in" aria-label="Приблизить">+</button>
+  </div>
+  <div class="group panels">
+    <button type="button" class="dot" data-act="time" id="time-btn" aria-expanded="false" aria-controls="timebox" title="Выбрать день и время: кто на каких занятиях">Сейчас</button>
+    <button type="button" class="more-btn" id="more-btn" aria-expanded="false" aria-controls="more-menu" aria-label="Ещё: логи, админ, управление">⋯</button>
+    <div class="more" id="more-menu">
+      <button type="button" class="dot" data-act="logs" id="logs-btn" aria-controls="logs" title="Логи: занятость комнат, расписание дня, кто куда вышел и вошёл">Логи</button>
+      <button type="button" class="dot" data-act="admin" title="Админ-панель: редактор карты">Админ</button>
+      <a class="dot" href="admin/" title="Люди, курсы, посещаемость, аккаунты">Управление</a>
+    </div>
+  </div>
+</div>
+<section class="timebox" id="timebox" aria-label="День и время" hidden>
+  <div class="tb-head"><b>День и время</b><button type="button" class="tb-close" aria-label="Закрыть">×</button></div>
+  <label class="tb-row"><span>День</span><input type="date" id="tb-date"></label>
+  <label class="tb-row"><span>Время</span><output id="tb-time">12:00</output></label>
+  <input type="range" id="tb-slider" min="360" max="1380" step="5" value="720" aria-label="Время суток">
+  <div class="tb-ticks" aria-hidden="true"><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+  <p class="tb-note" id="tb-note"></p>
+  <div class="tb-actions"><button type="button" class="tb-step" data-step="-30">−30 мин</button><button type="button" class="tb-step" data-step="30">+30 мин</button><button type="button" class="tb-now">Сейчас</button></div>
+</section>
+<div class="tip" hidden></div>
+<script type="module" src="v2/app.js"></script>
+<script type="module" src="v2/snow.js"></script>
+<script type="module" src="v2/place.js"></script>
+</body>
+</html>
