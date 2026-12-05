@@ -41,7 +41,7 @@ import { makeWorkspace2 } from "./workspace2.js";
 import { makeWorkspace2East } from "./workspace2e.js";
 import { makeWorkspace2West } from "./workspace2w.js";
 import { makeHack } from "./hack.js";
-import { loadSchedule, liveLessons, hhmm, dayOf, minutesOf, weekdayOf, onDay } from "../schedule-data.js";
+import { liveLessons, hhmm, dayOf, minutesOf, onDay } from "../schedule-data.js";
 import { BACKEND } from "../config.js";
 import {
   PX,
@@ -70,7 +70,9 @@ import { rgbOf, mixRgb, rgba } from "./colour.js";
 import { ru, groupKey, nameKey } from "./words.js";
 import { createCamera } from "./camera.js";
 import { share } from "./state.js";
-import { edHook, adminBtn, editors, adminOpen, applyCustom, editEvent, drawEditing, setupAdmin } from "./admin.js";
+import { nameTeachers, watchSchedule } from "./teachers.js";
+import { setupTimeBox } from "./timebox.js";
+import { edHook, editors, adminOpen, applyCustom, editEvent, drawEditing, setupAdmin } from "./admin.js";
 // what the modules beside app.js read of it, and change (state.js)
 share({
   base: () => base,
@@ -84,14 +86,17 @@ share({
   H: () => H,
   load: () => load,
   logEvent: () => logEvent,
+  logs: () => logs,
   M: () => M,
   nameTeachers: () => nameTeachers,
   pathOf: () => pathOf,
   pendingCustom: [() => pendingCustom, v => (pendingCustom = v)],
+  pickedAt: [() => pickedAt, v => (pickedAt = v)],
   PIECE: () => PIECE,
-  schedule: () => schedule,
+  schedule: [() => schedule, v => (schedule = v)],
   setTurn: () => setTurn,
   stairsOf: () => stairsOf,
+  syncLessons: () => syncLessons,
   view: [() => view, v => (view = v)],
   W: () => W,
   world: [() => world, v => (world = v)],
@@ -2655,177 +2660,9 @@ function logEvent(n, e) {
   logs.push(n, e);
 }
 
-// ---------- the day and time chooser ----------
-// "Время" opens a small box: a day and a time of day (Yerevan time). The rooms then show what is on at that moment and
-// people go there; "Сейчас" goes back to the present.
-const timeBtn = document.getElementById("time-btn"),
-  timeBox = document.getElementById("timebox"),
-  tbDate = /** @type {HTMLInputElement} */ (document.getElementById("tb-date")),
-  tbSlider = /** @type {HTMLInputElement} */ (document.getElementById("tb-slider")),
-  tbTime = document.getElementById("tb-time"),
-  tbNote = document.getElementById("tb-note");
-const DAY_RU = { Sun: "Вс", Mon: "Пн", Tue: "Вт", Wed: "Ср", Thu: "Чт", Fri: "Пт", Sat: "Сб" };
-const atMoment = (day, minutes) => new Date(`${day}T${hhmm(minutes)}:00+04:00`); // Yerevan is UTC+4 all year
-function pickMoment(day, minutes) {
-  if (!day || !Number.isFinite(minutes)) return;
-  pickedAt = atMoment(day, Math.max(0, Math.min(1439, minutes)));
-  tbDate.value = day;
-  tbSlider.value = String(Math.max(360, Math.min(1380, minutes)));
-  showMoment();
-  syncLessons();
-}
-function showMoment() {
-  const now = pickedAt || new Date(),
-    day = dayOf(now),
-    mins = minutesOf(now);
-  tbTime.textContent = hhmm(mins);
-  timeBtn.textContent = pickedAt ? `${DAY_RU[weekdayOf(day)]} ${hhmm(mins)}` : "Сейчас";
-  const live = world && world.live ? world.live.size : 0;
-  tbNote.textContent = !schedule
-    ? "Расписание ещё загружается…"
-    : live
-      ? `В это время идут занятия в комнатах: ${[...world.live.keys()].join(", ")}.`
-      : "В это время на этом этаже занятий нет.";
-}
-timeBtn.addEventListener("click", () => {
-  const open = timeBox.hidden;
-  timeBox.hidden = !open;
-  timeBtn.setAttribute("aria-expanded", String(open));
-  if (open) {
-    const now = pickedAt || new Date();
-    tbDate.value = dayOf(now);
-    tbSlider.value = String(Math.max(360, Math.min(1380, minutesOf(now))));
-    showMoment();
-  }
-});
-timeBox.querySelector(".tb-close").addEventListener("click", () => {
-  timeBox.hidden = true;
-  timeBtn.setAttribute("aria-expanded", "false");
-});
-tbSlider.addEventListener("input", () => pickMoment(tbDate.value || dayOf(new Date()), +tbSlider.value));
-tbDate.addEventListener("change", () => pickMoment(tbDate.value, +tbSlider.value));
-timeBox.querySelector(".tb-now").addEventListener("click", () => {
-  pickedAt = null;
-  tbDate.value = dayOf(new Date());
-  tbSlider.value = String(Math.max(360, Math.min(1380, minutesOf(new Date()))));
-  showMoment();
-  syncLessons();
-});
-for (const b of /** @type {NodeListOf<HTMLElement>} */ (timeBox.querySelectorAll(".tb-step")))
-  b.addEventListener("click", () => {
-    const now = pickedAt || new Date(),
-      t = new Date(+now + +b.dataset.step * 60_000);
-    pickMoment(dayOf(t), minutesOf(t));
-  });
-// the box follows what the map shows (a floor switch, a new schedule)
-setInterval(() => {
-  if (!timeBox.hidden) showMoment();
-}, 1500);
-// On a narrow screen the three panels (the time, the logs, the admin panel) share one place over the buttons: opening
-// one shuts the others. Escape shuts the time box, then the logs (the admin panel takes it first, to deselect).
-const narrow = matchMedia("(max-width: 600px)");
-const shutTime = () => {
-  timeBox.hidden = true;
-  timeBtn.setAttribute("aria-expanded", "false");
-};
-const shutAdmin = () => {
-  if (adminOpen()) editors[world.n].toggle(false);
-};
-document.getElementById("logs-btn").addEventListener("click", () => {
-  if (narrow.matches && !logs.el.hidden) {
-    shutTime();
-    shutAdmin();
-  }
-});
-timeBtn.addEventListener("click", () => {
-  if (narrow.matches && !timeBox.hidden) {
-    logs.toggle(false);
-    shutAdmin();
-  }
-});
-adminBtn.addEventListener("click", () => {
-  if (narrow.matches && adminOpen()) {
-    logs.toggle(false);
-    shutTime();
-  }
-});
-// (on a narrow screen the lesser buttons, the logs, the admin panel and the management page, sit in a menu over the
-// "more" button: it opens and shuts by the button, and shuts when one of them is chosen or the map is touched)
-const moreBtn = document.getElementById("more-btn"),
-  moreMenu = document.getElementById("more-menu");
-const shutMore = () => {
-  moreMenu.classList.remove("open");
-  moreBtn.setAttribute("aria-expanded", "false");
-};
-moreBtn.addEventListener("click", () => {
-  const open = !moreMenu.classList.contains("open");
-  moreMenu.classList.toggle("open", open);
-  moreBtn.setAttribute("aria-expanded", String(open));
-});
-moreMenu.addEventListener("click", e => {
-  if (/** @type {Element} */ (e.target).closest("button, a")) shutMore();
-});
-cv.addEventListener("pointerdown", shutMore);
-addEventListener("keydown", e => {
-  if (e.key !== "Escape" || e.defaultPrevented) return;
-  if (moreMenu.classList.contains("open")) shutMore();
-  else if (!timeBox.hidden) shutTime();
-  else if (!logs.el.hidden) logs.toggle(false);
-});
-
-// The teachers' names, from the schedule: a teacher belongs to the floor where most of their lessons still to come are
-// (one whose name a room bears, as Vardan Grigoryan's studio, to that room's floor: the room is theirs); each floor's
-// teachers take its busiest ones' names for good.
-function nameTeachers() {
-  const clean = t => (t ? String(t).split(/\s+/).filter(Boolean).join(" ") : "");
-  const today = dayOf(new Date()),
-    floorOf = new Map(),
-    count = new Map(),
-    home = new Map();
-  for (const w of worlds.values())
-    for (const r of w.L.rooms) if (r.name && !floorOf.has(r.name)) floorOf.set(r.name, w.n);
-  for (const it of schedule || []) {
-    const t = clean(it.teacher),
-      n = floorOf.get(it.roomName),
-      end = new Date(it.endDate);
-    if (!t || !n || t === "Students" || isNaN(+end) || dayOf(end) < today) continue;
-    const c = count.get(t) || new Map();
-    c.set(n, (c.get(n) || 0) + 1);
-    count.set(t, c);
-  }
-  for (const [room, n] of floorOf)
-    if (count.has(room) || [...(schedule || [])].some(it => clean(it.teacher) === room)) home.set(room, n);
-  const byFloor = new Map([...worlds.keys()].map(n => [n, []]));
-  for (const [t, c] of count) {
-    const n = home.has(t) ? home.get(t) : [...c].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
-    byFloor.get(n)?.push([t, [...c.values()].reduce((a, b) => a + b, 0)]);
-  }
-  for (const [t, n] of home) if (!byFloor.get(n).some(([x]) => x === t)) byFloor.get(n).push([t, 0]);
-  for (const w of worlds.values()) {
-    const list = byFloor
-      .get(w.n)
-      .sort((a, b) => +home.has(b[0]) - +home.has(a[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([t]) => t);
-    w.crowd.setTeachers(list, new Map([...home].filter(([, n]) => n === w.n).map(([room]) => [room, room])));
-  }
-}
-
-async function watchSchedule() {
-  const reload = async () => {
-    try {
-      const first = !schedule;
-      schedule = (await loadSchedule()).items;
-      nameTeachers();
-      syncLessons(first);
-    } catch (e) {
-      /* no schedule: the office goes on as it was */
-    }
-  };
-  await reload();
-  setInterval(() => syncLessons(), 4_000);
-  setInterval(reload, 5 * 60_000);
-}
-
+// the day and time chooser, the panels and the menu of the buttons: timebox.js
+setupTimeBox();
+// the teachers' names and the schedule kept fresh: teachers.js
 resize();
 for (const n of [1, 2]) worldOf(n);
 let start = 1;
