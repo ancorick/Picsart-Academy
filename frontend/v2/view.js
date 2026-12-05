@@ -120,7 +120,9 @@ function buildView(a) {
     ground.push({ path: app.pathOf(c.map(p => px(p[0], p[1], -0.25 * app.M))), fill: "rgba(40,55,85,.10)" });
   }
   // (a soft neon line along the building's outer edge, so the eye finds the building against the night; FEATURES.floorRim)
-  if (FEATURES.floorRim) ground.push(...rimOf(L.rooms));
+  // (on the first floor's part seen from the second, apart: drawn before that part is cut to its column, building.js)
+  const rim = FEATURES.floorRim ? rimOf(L.rooms) : null;
+  if (rim && !app.lowerMode) ground.push(...rim);
   for (const r of [...L.rooms].sort((p, s) => (p.nested ? 1 : 0) - (s.nested ? 1 : 0))) {
     if (r.hole) continue;
     const pts = [
@@ -277,7 +279,7 @@ function buildView(a) {
     });
   for (const m of app.world.marks)
     names.push({ at: px(m.x * app.M, m.y * app.M, m.z * app.M), name: m.name, plan: "", hue: "#fbbf24", plain: true });
-  return { a, q, shapes, ground, rugs, names, bb, exact, grid, after };
+  return { a, q, shapes, ground, rugs, names, bb, exact, grid, after, rim: app.lowerMode ? rim : null };
 }
 // the shapes for the camera's turn: kept per quarter while the camera stands, made afresh each frame while it turns
 export function currentView() {
@@ -376,7 +378,8 @@ function rimOf(rooms) {
     past = (i, j) => inside(own, i, j);
     keep = (i, j) => seen.some(q => i > q[0] - 0.05 && i < q[2] + 0.05 && j > q[1] - 0.05 && j < q[3] + 0.05);
   } else {
-    const under = app.world.n === 2 ? partHere : [];
+    // (a little wider: the second floor's edge over the void stands on the part's edge, give or take its walls)
+    const under = app.world.n === 2 ? partHere.map(([a, b, c, d]) => [a - 0.6, b - 0.6, c + 0.6, d + 0.6]) : [];
     past = (i, j) => inside(own, i, j) || inside(under, i, j);
     keep = () => true;
   }
