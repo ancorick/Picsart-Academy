@@ -188,10 +188,9 @@ async function browserChecks() {
       await p.eval(`__office.setFloor(1); __office.camera.fitView(true); 1`);
       await sleep(1500);
       const r = {};
-      let a = await cam();
       await p.eval(`__office.cam.z = __office.cam.z * 2.5; 1`);
       await sleep(500);
-      a = await cam();
+      let a = await cam();
       await p.mouse("mousePressed", 800, 450, { buttons: 1, clickCount: 1 });
       for (let k = 1; k <= 8; k++) await p.mouse("mouseMoved", 800 - k * 20, 450 - k * 10, { buttons: 1 });
       await p.mouse("mouseReleased", 640, 370, { clickCount: 1 });
