@@ -60,6 +60,9 @@ export function startIntro(force = false, as = {}) {
 }
 
 /** Once a frame, before it is drawn: is the intro going? */
+/** The first moments' clock this frame (ms), or -1 when they are not going: the loading card follows it (boot.js). */
+export const introClock = () => (began ? clock : -1);
+
 export function introTick() {
   if (!began) return false;
   clock = how.from + (performance.now() - began) * how.rate;

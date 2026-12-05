@@ -3,7 +3,7 @@ import { imgAsked, imgDone } from "./pictures.js";
 import { app } from "./state.js";
 import { px } from "./projection.js";
 import { FEATURES } from "./features.js";
-import { SHOWN } from "./intro.js";
+import { SHOWN, introClock } from "./intro.js";
 
 // ---------- the first moments ----------
 // A card over the map (index.html, #boot) while the pictures the first frames ask for are on their way: its bar fills
@@ -28,7 +28,7 @@ export function bootStep(now) {
     boot = null;
     const turned = FEATURES.bootToFloor && turnToFloor(el);
     el.classList.add(turned ? "morph" : "done");
-    setTimeout(() => el.remove(), turned ? 1000 : 700);
+    setTimeout(() => el.remove(), turned ? 2500 : 700);
   }
 }
 
@@ -38,7 +38,15 @@ export function bootStep(now) {
 function turnToFloor(el) {
   const card = el.querySelector(".boot-card"),
     w = app.world;
-  if (!card || !w || !SHOWN || !card.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  if (
+    !card ||
+    !w ||
+    !SHOWN ||
+    !FEATURES.intro ||
+    !card.animate ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return false;
   const rooms = w.L.rooms;
   if (!rooms.length) return false;
   const x0 = Math.min(...rooms.map(r => r.i0)),
@@ -78,6 +86,31 @@ function turnToFloor(el) {
     ],
     { duration: 900, easing: "cubic-bezier(0.5, 0, 0.2, 1)", fill: "forwards" },
   );
+  // (not on its own clock: on the floor's, frame by frame, below)
+  turning = card.getAnimations();
+  for (const a of turning) a.pause();
   for (const c of card.children) c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" });
   return true;
+}
+/** @type {Animation[] | null} */
+let turning = null;
+// when on the floor's clock the card gets to the floor's footprint: as the floor has grown to its size (intro.js: it
+// begins at 320 ms and is as wide as it will be at about 490, as high a moment later), not before it
+const THERE = 560;
+
+/**
+ * Once a frame, after it is drawn: the card turning into the floor kept on the floor's own clock, so the two go
+ * together even when a frame is long (the first frames of the first moments are heavy).
+ */
+export function followFloor() {
+  if (!turning) return;
+  const t = introClock();
+  if (t < 0) {
+    for (const a of turning) a.currentTime = 900;
+    turning = null;
+    return;
+  }
+  const at = Math.max(0, Math.min(900, t + (630 - THERE)));
+  for (const a of turning) a.currentTime = at;
+  if (at >= 900) turning = null;
 }
