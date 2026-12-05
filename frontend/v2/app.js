@@ -15,7 +15,7 @@ import { celestialPieces } from "./celestial.js";
 import { drawVase, vaseBox } from "./vase.js";
 import { makeSofa, sofaShape } from "./sofa.js";
 import { makeBooths, coatRack } from "./booths.js";
-import { makeStairs, makeStairsDown, meshShape } from "./stairs.js";
+import { makeStairs, meshShape } from "./stairs.js";
 import * as Reception from "./reception.js";
 import { makePod, makeBin, makeScreen } from "./pod.js";
 import { createEditor } from "../house-editor.js";
@@ -4495,7 +4495,7 @@ const camera = createCamera(
   },
   { HUD, Z_MAX, px, unproject, setTurn },
 );
-const { clampZ, fitZ, homeZ, clampCam, fitView, zoomAt, turn, keys } = camera;
+const { clampZ, homeZ, clampCam, fitView, zoomAt, turn, keys } = camera;
 
 // A laptop is open in front of a person sitting at it (at their own seat, or a visitor sitting at a desk), and gone
 // from the empty places: it comes when someone sits down and goes when they get up.
