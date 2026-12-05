@@ -8,6 +8,7 @@ import { orderShapes } from "./order.js";
 import { img, fresh, load, quarterOf, quarter } from "./pictures.js";
 
 // ---------- the shapes for one turn of the camera ----------
+const CLOSED = /staff only/i; // a closed room, by its caption or name (floor.js)
 export let exactTurn = true;
 function buildView(a) {
   app.setTurn(a);
@@ -85,7 +86,10 @@ function buildView(a) {
     if (sh) sh.src = s;
     shapes.push(sh);
   }
-  const shadows = shapes.flatMap(s => s.ground || []);
+  // (pop: in the map's first moments a shadow comes with what casts it, not with the floor it lies on: intro.js)
+  const shadows = shapes.flatMap(s =>
+    (s.ground || []).map(g => ({ ...g, pop: ["thing", (s.fp[0] + s.fp[1]) / 2, (s.fp[2] + s.fp[3]) / 2] })),
+  );
   // at a quarter turn (the camera standing) the true back-to-front order, else (while turning) by the middles
   // the true back-to-front order, at a standing camera and in every frame of a turn alike
   const exact = exactTurn;
@@ -128,40 +132,49 @@ function buildView(a) {
     if (r.tint) ground.push({ path: floor, fill: r.tint });
     // and v1's shade along the walls at the back, fading out 0.9 tiles into the room
     if (r.walls === false) continue;
+    // Only where a wall stands and the shade reads as its own. None in a closed room (under its roof); none in a
+    // small piece of an open space (a nook of the hall under 2.2 m across: the shade filled most of it, a dark patch
+    // by the doors); and none across an open way (a side's open doorways are left out: it lay as a dark band over
+    // the bare floor of a passage, where no wall is).
+    const doors = (r.doors || []).filter(d => d.open);
+    if (CLOSED.test(`${r.caption || r.plan || ""} ${r.name || ""}`)) continue;
+    if (doors.length && Math.min(r.w, r.d) < 2.2 * app.M) continue;
     for (const [side, n] of Object.entries(app.NORMAL)) {
       const nu = n[0] * VC - n[1] * VS,
         nv = n[0] * VS + n[1] * VC;
       if (nu + nv > -1e-6) continue;
-      const i1 = r.i0 + r.w,
-        j1 = r.j0 + r.d;
-      const [A, B] = {
-        j0: [
-          [r.i0, r.j0],
-          [i1, r.j0],
-        ],
-        j1: [
-          [r.i0, j1],
-          [i1, j1],
-        ],
-        i0: [
-          [r.i0, r.j0],
-          [r.i0, j1],
-        ],
-        i1: [
-          [i1, r.j0],
-          [i1, j1],
-        ],
-      }[side];
-      const A2 = [A[0] - n[0] * 0.9, A[1] - n[1] * 0.9],
-        B2 = [B[0] - n[0] * 0.9, B[1] - n[1] * 0.9];
-      const [ax, ay] = px((A[0] + B[0]) / 2, (A[1] + B[1]) / 2),
-        [bx, by] = px((A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2);
-      const g = app.ctx.createLinearGradient(ax, ay, bx, by);
-      // (darker right at the wall's foot, where it meets the floor)
-      g.addColorStop(0, "rgba(45,30,18,.36)");
-      g.addColorStop(0.2, "rgba(60,40,20,.16)");
-      g.addColorStop(1, "rgba(60,40,20,0)");
-      ground.push({ path: app.pathOf([A, B, B2, A2].map(p => px(p[0], p[1]))), fill: g });
+      // the side's stretches with a wall: all of it but its open doorways (from..to along the side, tiles)
+      const along = side[0] === "j",
+        len = along ? r.w : r.d;
+      let runs = [[0, len]];
+      for (const d of doors) {
+        if (d.side !== side) continue;
+        const a = d.at - (d.w || 1),
+          b = d.at + (d.w || 1);
+        runs = runs.flatMap(([p, q]) =>
+          b <= p || a >= q ? [[p, q]] : [...(a > p ? [[p, a]] : []), ...(b < q ? [[b, q]] : [])],
+        );
+      }
+      for (const [p, q] of runs) {
+        if (q - p < 0.3) continue;
+        const at = side === "j1" ? r.j0 + r.d : side === "i1" ? r.i0 + r.w : along ? r.j0 : r.i0;
+        const A = along ? [r.i0 + p, at] : [at, r.j0 + p],
+          B = along ? [r.i0 + q, at] : [at, r.j0 + q];
+        const A2 = [A[0] - n[0] * 0.9, A[1] - n[1] * 0.9],
+          B2 = [B[0] - n[0] * 0.9, B[1] - n[1] * 0.9];
+        const [ax, ay] = px((A[0] + B[0]) / 2, (A[1] + B[1]) / 2),
+          [bx, by] = px((A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2);
+        const g = app.ctx.createLinearGradient(ax, ay, bx, by);
+        // (darker right at the wall's foot, where it meets the floor)
+        g.addColorStop(0, "rgba(45,30,18,.36)");
+        g.addColorStop(0.2, "rgba(60,40,20,.16)");
+        g.addColorStop(1, "rgba(60,40,20,0)");
+        ground.push({
+          path: app.pathOf([A, B, B2, A2].map(p2 => px(p2[0], p2[1]))),
+          fill: g,
+          pop: ["wall", (A[0] + B[0]) / 2, (A[1] + B[1]) / 2],
+        });
+      }
     }
   }
   // the light of the north wall's windows on the floor: a pale patch per pane, slanting a little, fading into the
@@ -196,8 +209,9 @@ function buildView(a) {
       grey.addColorStop(0.5, "rgba(128,128,128,.6)");
       grey.addColorStop(1, "rgba(128,128,128,0)");
       ground.push({
-        draw(c) {
-          const sun = app.lightNow().sun;
+        pop: ["wall", (x0 + x1) / 2, y0], // (the window's wall)
+        draw(c, fade = 1) {
+          const sun = app.lightNow().sun * fade;
           if (sun < 0.02) return;
           c.globalAlpha = sun;
           c.globalCompositeOperation = "saturation";

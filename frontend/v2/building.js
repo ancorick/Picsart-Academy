@@ -2,7 +2,7 @@
 // them), the light of the hour, the ground round the house. app.js's state: state.js.
 import { app } from "./state.js";
 import { drawDoorLights, drawCounts } from "./arrivals.js";
-import { introTick, popFloor, popShape, popPerson } from "./intro.js";
+import { introTick, popFloor, popGround, popShape, popPerson } from "./intro.js";
 import { minutesOf } from "../schedule-data.js";
 import { ZPX, ROBOT_H, CX, CY, setCentre, setStretch, px, depth } from "./projection.js";
 import { order } from "./order.js";
@@ -243,7 +243,8 @@ function drawBody(t, part = false) {
   };
   if (coming) {
     // (painted directly, under the canvas scaled: the picture kept of the floor is of it standing)
-    popFloor(() => paint(app.view.ground));
+    // (what a wall or a thing casts on the floor comes with it, not with the floor)
+    popFloor(() => popGround(app.view.ground, paint));
     popFloor(rugs, true);
   } else {
     drawGround(part, k, e, f);

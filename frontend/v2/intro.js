@@ -117,6 +117,30 @@ export function popFloor(draw, even = false) {
   under(sx, 0, sy, x * (1 - sx), y * (1 - sy), draw);
 }
 
+/**
+ * What lies on the floor (view.js's ground), painted by `paint`: the floor itself as it is, and what is cast on it by
+ * a wall or a thing (pop: [kind, i, j]: the shade along a wall, a window's light, a thing's shadow) coming in as that
+ * wall or thing begins to come, not with the bare floor.
+ * @param {any[]} parts @param {(parts: any[]) => void} paint
+ */
+export function popGround(parts, paint) {
+  const list = [];
+  for (const p of parts) {
+    if (!p.pop) {
+      list.push(p);
+      continue;
+    }
+    const [kind, i, j] = p.pop,
+      P = PLAN[kind],
+      a = (clock - P.at - P.spread * far(i, j) - beat(i, j)) / (P.time * 0.6);
+    if (a <= 0) continue;
+    if (a >= 1) list.push(p);
+    else if (p.draw) list.push({ draw: c => p.draw(c, a) });
+    else list.push({ ...p, alpha: (p.alpha ?? 1) * a });
+  }
+  paint(list);
+}
+
 // a shape's place and beat: a wall (a strip of wall, glass) rises from the line of its foot on the screen, y = m x + c;
 // anything else grows from the point under its middle
 function placeOf(s) {
