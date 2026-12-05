@@ -1,6 +1,7 @@
 // The shapes for one turn of the camera: the floor's solids, pictures and people put in drawing order for the angle
 // the camera looks from, made again when it turns, and made ahead for the next turns. app.js's state: state.js.
 import { app } from "./state.js";
+import { FEATURES } from "./features.js";
 import * as Reception from "./reception.js";
 import { WINDOWS1, WINDOWS2 } from "./windows.js";
 import { PX, VC, VS, stretch, setStretch, px } from "./projection.js";
@@ -116,6 +117,28 @@ function buildView(a) {
       [r.i0, r.j0 + r.d],
     ];
     ground.push({ path: app.pathOf(c.map(p => px(p[0], p[1], -0.25 * app.M))), fill: "rgba(40,55,85,.10)" });
+  }
+  // (a thin pale rim round the floor's outer edge, so the building's outline reads against the night: each room's
+  // outline drawn wide here, under the floors, which cover all of it but the outer half of the outermost edges;
+  // FEATURES.floorRim)
+  if (FEATURES.floorRim) {
+    // (out past the outer walls, which stand on the floor's edge: their foot is the building's edge on the screen)
+    const rim = new Path2D(),
+      OUT = 0.24;
+    for (const r of L.rooms) {
+      if (r.hole) continue;
+      rim.addPath(
+        app.pathOf(
+          [
+            [r.i0 - OUT, r.j0 - OUT],
+            [r.i0 + r.w + OUT, r.j0 - OUT],
+            [r.i0 + r.w + OUT, r.j0 + r.d + OUT],
+            [r.i0 - OUT, r.j0 + r.d + OUT],
+          ].map(p => px(p[0], p[1], 0)),
+        ),
+      );
+    }
+    ground.push({ path: rim, stroke: "rgba(214, 226, 248, .75)", lw: 5 });
   }
   for (const r of [...L.rooms].sort((p, s) => (p.nested ? 1 : 0) - (s.nested ? 1 : 0))) {
     if (r.hole) continue;

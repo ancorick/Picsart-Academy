@@ -17,6 +17,8 @@ export const FEATURES = {
   hudIn: true,
   // in the first moments the stairs are built from the bottom up, a few steps after a few steps (intro.js)
   stairSteps: true,
+  // a thin pale rim round the floor's outer edge: the building's outline reads clearer (view.js)
+  floorRim: true,
   // a closed (Staff Only) room under a seamed roof, not a plain grey block (roof.js)
   roofs: true,
   // the first moments: the floor, the walls, the furniture, the people and the plates come one after another, each
