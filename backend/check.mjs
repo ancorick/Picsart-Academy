@@ -9,7 +9,7 @@ const base = `http://localhost:${port}`, sleep = ms => new Promise(r => setTimeo
 let fails = 0;
 const ok = (name, cond, extra = "") => { console.log(`${cond ? "ok  " : "FAIL"} ${name} ${extra}`); if (!cond) fails++; };
 try {
-  for (let k = 0; k < 60; k++) { try { const h = await (await fetch(`${base}/api/health`)).json(); if (h.ok) break; } catch {} await sleep(500); }
+  for (let k = 0; k < 60; k++) { try { const h = await (await fetch(`${base}/api/health`)).json(); if (h.ok) break; } catch { /* not up yet */ } await sleep(500); }
   const get = async path => { const r = await fetch(base + path); return { status: r.status, body: await r.json(), headers: r.headers }; };
   const all = await get("/api/schedules"); ok("schedules", all.status === 200 && all.body.length > 300, `${all.body.length} entries`);
   const day = await get("/api/day?date=2026-11-26"); ok("day", day.status === 200 && day.body.lessons.length > 0, `${day.body.lessons.length} lessons`);

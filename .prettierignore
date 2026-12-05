@@ -1,0 +1,10 @@
+node_modules/
+backend/data/
+tools/check-out/
+docs/
+screenshots/
+frontend/piecesV2/
+package-lock.json
+# the pages and the texts are kept as written
+*.html
+*.md

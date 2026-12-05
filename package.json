@@ -4,11 +4,22 @@
   "private": true,
   "description": "Picsart Academy AI office: the 2.5D map of the office (frontend/, static files) and its schedule service (backend/)",
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "npx serve frontend",
     "backend": "npm --prefix backend start",
     "build": "node tools/stamp.mjs frontend",
-    "check": "node tools/check.mjs"
+    "check": "node tools/check.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2"
   }
 }
