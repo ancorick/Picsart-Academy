@@ -8,4 +8,6 @@ export const FEATURES = {
   life: true,
   // a lesson's doorway lit while its students come in, "5/10" over its plate (arrivals.js)
   arrivals: true,
+  // a closed (Staff Only) room under a seamed roof, not a plain grey block (roof.js)
+  roofs: true,
 };

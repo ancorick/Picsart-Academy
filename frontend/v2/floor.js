@@ -9,6 +9,7 @@ import { makeAFrameChair, makeCantileverChair, makeChair, makeNestChair, makeShe
 import { makeCooler, makeBin as makeCupBin, makeCupHolder } from "./cooler.js";
 import { makeFence } from "./fence.js";
 import { pane } from "./glass.js";
+import { ROOFS, LID } from "./roof.js";
 
 export function createFloorBuilder({
   M,
@@ -535,7 +536,8 @@ export function createFloorBuilder({
         L.spots.push(...(WE.spots || []).map(p => ({ kind: "desk", room: "staff", ...p })));
       }
     // the Staff Only rooms: closed. Nothing inside (no furniture, no places to sit or stand), nobody walks in (the whole
-    // room blocks the way), and they are drawn as a grey block as high as the walls with a padlock on it; their names stay
+    // room blocks the way), and they are drawn as a block as high as the walls with a padlock on it (its top a seamed
+    // roof: roof.js; plain grey without FEATURES.roofs); their names stay
     const locked = L.rooms.filter(
       r => /staff only/i.test(r.caption || r.plan || "") || /staff only/i.test(r.name || ""),
     );
@@ -1450,7 +1452,7 @@ export function createFloorBuilder({
     for (const r of locked) {
       const t = WALL_T / 2,
         b = [r.i0 + t, r.j0 + t, r.i0 + r.w - t, r.j0 + r.d - t];
-      solids.push({ kind: "box", b: [...b, 0, WALL_H], c: "#8b8e93", cut: 0 });
+      solids.push({ kind: "box", b: [...b, 0, WALL_H], c: LID, cut: 0, roof: ROOFS, block: true });
       solids.push(padlock((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, WALL_H, Math.min(r.w, r.d)));
     }
     const xs = L.rooms.flatMap(r => [r.i0, r.i0 + r.w]),

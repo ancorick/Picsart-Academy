@@ -10,6 +10,7 @@ import { meshShape } from "./stairs.js";
 import { sofaShape } from "./sofa.js";
 import { vaseBox } from "./vase.js";
 import { shade } from "./colour.js";
+import { roofParts } from "./roof.js";
 
 export function createShapes({ M, WALL_H, BACK_H, GRAIN, cam, ctx, img, tableShape, lowerMode, exactTurn }) {
   // A shape is a list of parts {path, fill, stroke, alpha} with its box on screen (bb) and its depth (d).
@@ -320,6 +321,7 @@ export function createShapes({ M, WALL_H, BACK_H, GRAIN, cam, ctx, img, tableSha
       grain: s.grain,
     });
     if (outline) parts.push({ path: outline, fill: null, stroke, alpha });
+    if (s.roof) parts.push(...roofParts(px, [x0, y0, x1, y1], z1, M, PX)); // a closed room's lid: roof.js
     // a thin box (a wall, glass, a leg) stands on its middle line: furniture pushed a few cm into a wall stays in front of
     // or behind the wall, not "overlapping" it
     const thin = (lo, hi) => (hi - lo < 0.3 ? [(lo + hi) / 2 - 0.01, (lo + hi) / 2 + 0.01] : [lo, hi]);
