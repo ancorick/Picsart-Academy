@@ -8,9 +8,7 @@
     { "source": "/v1", "destination": "/", "permanent": true },
     { "source": "/v1/(.*)", "destination": "/", "permanent": true }
   ],
-  "rewrites": [
-    { "source": "/api/schedules", "destination": "https://classrooms.picsartacademy.am/api/schedules" }
-  ],
+  "rewrites": [{ "source": "/api/schedules", "destination": "https://classrooms.picsartacademy.am/api/schedules" }],
   "headers": [
     { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
     { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },

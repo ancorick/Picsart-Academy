@@ -3,13 +3,21 @@
 const SIZE = 500;
 
 export async function fetchAll(source, { fetchImpl = fetch, timeoutMs = 20_000 } = {}) {
-  const out = [], seen = new Set();
+  const out = [],
+    seen = new Set();
   for (let page = 1; page <= 40; page++) {
-    const res = await fetchImpl(`${source}?page=${page}&limit=${SIZE}`, { signal: AbortSignal.timeout(timeoutMs), headers: { accept: "application/json" } });
+    const res = await fetchImpl(`${source}?page=${page}&limit=${SIZE}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { accept: "application/json" },
+    });
     if (!res.ok) throw new Error(`classrooms service answered ${res.status}`);
     const list = await res.json();
     if (!Array.isArray(list)) throw new Error("classrooms service sent something that is not a list");
-    for (const s of list) if (s && s._id && !seen.has(s._id)) { seen.add(s._id); out.push(s); }
+    for (const s of list)
+      if (s && s._id && !seen.has(s._id)) {
+        seen.add(s._id);
+        out.push(s);
+      }
     if (list.length < SIZE) break;
   }
   if (!out.length) throw new Error("classrooms service sent an empty schedule");
@@ -23,7 +31,12 @@ export function createSync({ source, store, dayOf, intervalMs, log = console, on
     state,
     async start() {
       const saved = await store.load();
-      if (saved && Array.isArray(saved.items)) { state.items = saved.items; state.fetchedAt = saved.fetchedAt; log.log(`schedule: ${saved.items.length} entries from disk (${saved.fetchedAt})`); onItems(state.items); }
+      if (saved && Array.isArray(saved.items)) {
+        state.items = saved.items;
+        state.fetchedAt = saved.fetchedAt;
+        log.log(`schedule: ${saved.items.length} entries from disk (${saved.fetchedAt})`);
+        onItems(state.items);
+      }
       this.refresh().catch(() => {});
       this.timer = setInterval(() => this.refresh().catch(() => {}), intervalMs);
       this.timer.unref?.();
@@ -36,17 +49,27 @@ export function createSync({ source, store, dayOf, intervalMs, log = console, on
           const items = await fetchAll(source);
           const fetchedAt = new Date().toISOString();
           Object.assign(state, { items, fetchedAt, lastError: null });
-          try { onItems(items); } catch (e) { log.error(`schedule: ${e.message}`); }
+          try {
+            onItems(items);
+          } catch (e) {
+            log.error(`schedule: ${e.message}`);
+          }
           await store.save({ fetchedAt, source, items }, dayOf(new Date()));
           log.log(`schedule: ${items.length} entries refreshed`);
         } catch (e) {
-          state.lastError = String(e && e.message || e);
-          log.error(`schedule: refresh failed (${state.lastError}); keeping the copy from ${state.fetchedAt || "nowhere"}`);
+          state.lastError = String((e && e.message) || e);
+          log.error(
+            `schedule: refresh failed (${state.lastError}); keeping the copy from ${state.fetchedAt || "nowhere"}`,
+          );
           throw e;
-        } finally { state.running = null; }
+        } finally {
+          state.running = null;
+        }
       })();
       return state.running;
     },
-    stop() { clearInterval(this.timer); },
+    stop() {
+      clearInterval(this.timer);
+    },
   };
 }

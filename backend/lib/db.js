@@ -79,6 +79,16 @@ export function openDb(dir) {
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
   db.exec(SCHEMA);
   // a run of statements as one: all or nothing
-  db.tx = f => { db.exec("BEGIN"); try { const r = f(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } };
+  db.tx = f => {
+    db.exec("BEGIN");
+    try {
+      const r = f();
+      db.exec("COMMIT");
+      return r;
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  };
   return db;
 }

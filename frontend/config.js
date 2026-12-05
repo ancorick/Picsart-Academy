@@ -7,9 +7,12 @@ const LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 let chosen = null;
 try {
   const q = new URLSearchParams(location.search).get("backend");
-  if (q === "default") localStorage.removeItem("office-backend"); else if (q) localStorage.setItem("office-backend", q);
+  if (q === "default") localStorage.removeItem("office-backend");
+  else if (q) localStorage.setItem("office-backend", q);
   chosen = localStorage.getItem("office-backend");
-} catch { /* storage blocked */ }
+} catch {
+  /* storage blocked */
+}
 export const BACKEND = (chosen || (LOCAL ? "http://localhost:3001" : PUBLISHED)).replace(/\/+$/, "");
 // the classrooms service itself: the second choice (it answers browsers on localhost only; elsewhere through the
 // site's own /api/schedules, which netlify.toml and vercel.json pass on)

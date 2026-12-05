@@ -11,34 +11,58 @@ import { boxMesh } from "./stairs.js";
 import { plantOnStand } from "./plants.js";
 
 const DESK = { x0: 19.37, x1: 20.77, y0: 0.81, y1: 1.51, h: 0.74 };
-const WHITE = [240, 240, 236], STEEL = [28, 28, 31], PANEL = [176, 178, 180], MAT = [58, 40, 34], SILVER = [196, 199, 204];
+const WHITE = [240, 240, 236],
+  STEEL = [28, 28, 31],
+  PANEL = [176, 178, 180],
+  MAT = [58, 40, 34],
+  SILVER = [196, 199, 204];
 
 export function makeCeoDesk(M) {
   const T = v => v * M;
   let boxes = [];
-  const B = (x0, x1, y0, y1, z0, z1, rgb, extra = {}) => boxes.push({ b: [T(Math.min(x0, x1)), T(Math.min(y0, y1)), T(Math.max(x0, x1)), T(Math.max(y0, y1)), T(Math.min(z0, z1)), T(Math.max(z0, z1))], rgb, ...extra });
-  const whole = () => { const p = boxMesh(boxes); boxes = []; return p; };
-  const solids = [], blockers = [];
-  const block = (x0, x1, y0, y1) => blockers.push({ ci: T((x0 + x1) / 2), cj: T((y0 + y1) / 2), L: T(x1 - x0), D: T(y1 - y0) });
+  const B = (x0, x1, y0, y1, z0, z1, rgb, extra = {}) =>
+    boxes.push({
+      b: [
+        T(Math.min(x0, x1)),
+        T(Math.min(y0, y1)),
+        T(Math.max(x0, x1)),
+        T(Math.max(y0, y1)),
+        T(Math.min(z0, z1)),
+        T(Math.max(z0, z1)),
+      ],
+      rgb,
+      ...extra,
+    });
+  const whole = () => {
+    const p = boxMesh(boxes);
+    boxes = [];
+    return p;
+  };
+  const solids = [],
+    blockers = [];
+  const block = (x0, x1, y0, y1) =>
+    blockers.push({ ci: T((x0 + x1) / 2), cj: T((y0 + y1) / 2), L: T(x1 - x0), D: T(y1 - y0) });
 
   // the desk: the top, the T legs (a column at each end on a foot across), the beam under the top, the panel in front,
   // the mat, the monitor on its arm
   {
-    const { x0, x1, y0, y1, h } = DESK, ym = (y0 + y1) / 2, th = 0.025;
+    const { x0, x1, y0, y1, h } = DESK,
+      ym = (y0 + y1) / 2,
+      th = 0.025;
     B(x0, x1, y0, y1, h - th, h, WHITE, { edge: "rgba(170,170,166,.9)" });
     for (const lx of [x0 + 0.12, x1 - 0.18]) {
-      B(lx, lx + 0.06, y0 + 0.04, y1 - 0.04, 0, 0.035, STEEL);                    // the foot
-      B(lx + 0.005, lx + 0.055, ym - 0.03, ym + 0.03, 0.035, h - th - 0.04, STEEL);  // the column
-      B(lx, lx + 0.06, y0 + 0.06, y1 - 0.06, h - th - 0.04, h - th, STEEL);       // the bracket under the top
+      B(lx, lx + 0.06, y0 + 0.04, y1 - 0.04, 0, 0.035, STEEL); // the foot
+      B(lx + 0.005, lx + 0.055, ym - 0.03, ym + 0.03, 0.035, h - th - 0.04, STEEL); // the column
+      B(lx, lx + 0.06, y0 + 0.06, y1 - 0.06, h - th - 0.04, h - th, STEEL); // the bracket under the top
     }
-    B(x0 + 0.18, x1 - 0.18, ym - 0.02, ym + 0.02, h - th - 0.04, h - th, STEEL);   // the beam
-    B(x0 + 0.2, x1 - 0.2, y1 - 0.06, y1 - 0.045, 0.28, h - th - 0.04, PANEL);       // the modesty panel (the room's side)
-    B(x0 + 0.3, x1 - 0.35, y0 + 0.08, y0 + 0.42, h, h + 0.003, MAT);                 // the mat
+    B(x0 + 0.18, x1 - 0.18, ym - 0.02, ym + 0.02, h - th - 0.04, h - th, STEEL); // the beam
+    B(x0 + 0.2, x1 - 0.2, y1 - 0.06, y1 - 0.045, 0.28, h - th - 0.04, PANEL); // the modesty panel (the room's side)
+    B(x0 + 0.3, x1 - 0.35, y0 + 0.08, y0 + 0.42, h, h + 0.003, MAT); // the mat
     // the monitor: its foot clamp and pole at the back edge, the screen turned to the chair (north), silver behind
     const mx = (x0 + x1) / 2;
-    B(mx + 0.32, mx + 0.36, y1 - 0.12, y1 - 0.08, h, h + 0.42, STEEL);               // the pole
-    B(mx - 0.05, mx + 0.32, y1 - 0.12, y1 - 0.09, h + 0.36, h + 0.39, STEEL);        // the arm
-    B(mx - 0.3, mx + 0.3, y1 - 0.2, y1 - 0.15, h + 0.2, h + 0.56, SILVER);          // the screen's back
+    B(mx + 0.32, mx + 0.36, y1 - 0.12, y1 - 0.08, h, h + 0.42, STEEL); // the pole
+    B(mx - 0.05, mx + 0.32, y1 - 0.12, y1 - 0.09, h + 0.36, h + 0.39, STEEL); // the arm
+    B(mx - 0.3, mx + 0.3, y1 - 0.2, y1 - 0.15, h + 0.2, h + 0.56, SILVER); // the screen's back
     B(mx - 0.29, mx + 0.29, y1 - 0.205, y1 - 0.2, h + 0.21, h + 0.55, [20, 22, 26]); // its glass, to the chair
     solids.push(whole());
     block(x0, x1, y0, y1);
@@ -54,23 +78,55 @@ export function makeCeoDesk(M) {
     { x: 21.0, y: 1.07, h: 1.1, kind: "pothos", seed: 11 },
     { x: 21.0, y: 1.42, h: 0.85, kind: "pothos", seed: 13, size: 0.8 },
   ];
-  for (const s of stands) { solids.push(...plantOnStand({ ...s, w: 0.3 }, M)); block(s.x - 0.16, s.x + 0.16, s.y - 0.16, s.y + 0.16); }
+  for (const s of stands) {
+    solids.push(...plantOnStand({ ...s, w: 0.3 }, M));
+    block(s.x - 0.16, s.x + 0.16, s.y - 0.16, s.y + 0.16);
+  }
   // (the pot on the desk: on the desk's top, its own small stand of none)
-  solids.push(...plantOnStand({ x: DESK.x0 + 0.2, y: DESK.y1 - 0.18, h: DESK.h, w: 0, p: 0.13, ph: 0.12, kind: "syngonium", seed: 17, size: 0.55 }, M).slice(1));
+  solids.push(
+    ...plantOnStand(
+      {
+        x: DESK.x0 + 0.2,
+        y: DESK.y1 - 0.18,
+        h: DESK.h,
+        w: 0,
+        p: 0.13,
+        ph: 0.12,
+        kind: "syngonium",
+        seed: 17,
+        size: 0.55,
+      },
+      M,
+    ).slice(1),
+  );
   {
     // the pot itself, as a whole of its own on the desk
-    const x = DESK.x0 + 0.2, y = DESK.y1 - 0.18, q = 0.065, z = DESK.h;
+    const x = DESK.x0 + 0.2,
+      y = DESK.y1 - 0.18,
+      q = 0.065,
+      z = DESK.h;
     B(x - q, x + q, y - q, y + q, z + 0.003, z + 0.12, [36, 38, 42]);
     solids.push(whole());
   }
   // the pedestal: white, three drawers, their handles; against the wall (its face at y 0.11 m) behind the desk, short,
   // the chair free beside it (someone comes and sits there); a little pot with a spider plant on the floor between them
   {
-    const x0 = 20.47, x1 = 20.8, y0 = 0.11, y1 = 0.5, h = 0.6;
+    const x0 = 20.47,
+      x1 = 20.8,
+      y0 = 0.11,
+      y1 = 0.5,
+      h = 0.6;
     B(x0, x1, y0, y1, 0.02, h, WHITE, { edge: "rgba(170,170,166,.9)" });
     for (const z of [0.2, 0.4]) B(x0 + 0.01, x1 - 0.01, y1, y1 + 0.003, z - 0.004, z + 0.004, [200, 200, 196]);
-    for (const z of [0.12, 0.31, 0.5]) B((x0 + x1) / 2 - 0.08, (x0 + x1) / 2 + 0.08, y1 + 0.003, y1 + 0.02, z - 0.008, z + 0.008, [150, 152, 156]);
-    for (const [cx, cy] of [[x0 + 0.04, y0 + 0.04], [x1 - 0.06, y0 + 0.04], [x0 + 0.04, y1 - 0.06], [x1 - 0.06, y1 - 0.06]]) B(cx, cx + 0.02, cy, cy + 0.02, 0, 0.02, [60, 60, 64]);
+    for (const z of [0.12, 0.31, 0.5])
+      B((x0 + x1) / 2 - 0.08, (x0 + x1) / 2 + 0.08, y1 + 0.003, y1 + 0.02, z - 0.008, z + 0.008, [150, 152, 156]);
+    for (const [cx, cy] of [
+      [x0 + 0.04, y0 + 0.04],
+      [x1 - 0.06, y0 + 0.04],
+      [x0 + 0.04, y1 - 0.06],
+      [x1 - 0.06, y1 - 0.06],
+    ])
+      B(cx, cx + 0.02, cy, cy + 0.02, 0, 0.02, [60, 60, 64]);
     solids.push(whole());
     block(x0, x1, y0, y1);
   }

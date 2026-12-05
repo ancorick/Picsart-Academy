@@ -13,54 +13,108 @@
 // (or --backend): without one the checks that need the schedule are skipped, not failed.
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
-import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import {
+  readFileSync,
+  readdirSync,
+  existsSync,
+  mkdirSync,
+  writeFileSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join, extname, dirname, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const SITE = join(ROOT, "frontend"), OUT = join(ROOT, "tools", "check-out");
+const SITE = join(ROOT, "frontend"),
+  OUT = join(ROOT, "tools", "check-out");
 const args = process.argv.slice(2);
 const backend = args.includes("--backend") ? args[args.indexOf("--backend") + 1] : null;
 const results = [];
-const report = (name, ok, note = "") => { results.push({ name, ok, note }); console.log(`${ok === null ? "–  skip" : ok ? "✓  ok  " : "✗  FAIL"}  ${name}${note ? `  (${note})` : ""}`); };
+const report = (name, ok, note = "") => {
+  results.push({ name, ok, note });
+  console.log(`${ok === null ? "–  skip" : ok ? "✓  ok  " : "✗  FAIL"}  ${name}${note ? `  (${note})` : ""}`);
+};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- 1. the scripts parse
 {
   const files = [];
-  const walk = dir => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) { if (f !== "node_modules" && f !== "piecesV2") walk(p); } else if (/\.(m?js)$/.test(f)) files.push(p); } };
-  walk(SITE); walk(join(ROOT, "backend", "lib")); files.push(join(ROOT, "backend", "server.js"));
+  const walk = dir => {
+    for (const f of readdirSync(dir)) {
+      const p = join(dir, f);
+      if (statSync(p).isDirectory()) {
+        if (f !== "node_modules" && f !== "piecesV2") walk(p);
+      } else if (/\.(m?js)$/.test(f)) files.push(p);
+    }
+  };
+  walk(SITE);
+  walk(join(ROOT, "backend", "lib"));
+  files.push(join(ROOT, "backend", "server.js"));
   const bad = files.filter(f => spawnSync(process.execPath, ["--check", f], { encoding: "utf8" }).status !== 0);
   report(`scripts parse (${files.length})`, !bad.length, bad.map(f => f.slice(ROOT.length + 1)).join(", "));
 }
 
 // ---- 2. the schedule service's checks
 if (existsSync(join(ROOT, "backend", "node_modules"))) {
-  const r = spawnSync(process.execPath, ["check.mjs"], { cwd: join(ROOT, "backend"), encoding: "utf8", timeout: 120000 });
-  report("backend checks", r.status === 0, r.status === 0 ? "" : (r.stdout + r.stderr).trim().split("\n").slice(-3).join(" | "));
+  const r = spawnSync(process.execPath, ["check.mjs"], {
+    cwd: join(ROOT, "backend"),
+    encoding: "utf8",
+    timeout: 120000,
+  });
+  report(
+    "backend checks",
+    r.status === 0,
+    r.status === 0 ? "" : (r.stdout + r.stderr).trim().split("\n").slice(-3).join(" | "),
+  );
 } else report("backend checks", null, "no backend/node_modules: run npm install in backend/");
 
 // ---- 3. the map in Chrome
-const chrome = process.env.CHROME || [
-  "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser",
-].find(p => existsSync(p));
+const chrome =
+  process.env.CHROME ||
+  [
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ].find(p => existsSync(p));
 
 function finish() {
-  const failed = results.filter(r => r.ok === false).length, skipped = results.filter(r => r.ok === null).length;
-  console.log(`\n${failed ? `${failed} failed` : "all good"}${skipped ? `, ${skipped} skipped` : ""}. Pictures: tools/check-out/`);
+  const failed = results.filter(r => r.ok === false).length,
+    skipped = results.filter(r => r.ok === null).length;
+  console.log(
+    `\n${failed ? `${failed} failed` : "all good"}${skipped ? `, ${skipped} skipped` : ""}. Pictures: tools/check-out/`,
+  );
   process.exit(failed ? 1 : 0);
 }
 
 async function browserChecks() {
   // the site's files over http (as on the published site)
-  const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".woff2": "font/woff2" };
+  const TYPES = {
+    ".html": "text/html",
+    ".js": "text/javascript",
+    ".mjs": "text/javascript",
+    ".css": "text/css",
+    ".json": "application/json",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+    ".jpg": "image/jpeg",
+    ".woff2": "font/woff2",
+  };
   const server = createServer((req, res) => {
     let path = decodeURIComponent(new URL(req.url, "http://x").pathname);
     if (path.endsWith("/")) path += "index.html";
     const file = join(SITE, path);
-    if (!file.startsWith(SITE) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+    if (!file.startsWith(SITE) || !existsSync(file) || statSync(file).isDirectory()) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
     res.writeHead(200, { "Content-Type": TYPES[extname(file)] || "application/octet-stream" });
     res.end(readFileSync(file));
   });
@@ -72,18 +126,42 @@ async function browserChecks() {
     await page(base, "1600,900", async p => {
       await p.ready();
       const errs = await p.eval(SWEEP);
-      report("no errors on the map (floors, a long walk, time, admin, turns, zoom)", !p.errors.length && errs === "[]", p.errors.concat(errs === "[]" ? [] : [errs]).slice(0, 3).join(" | "));
+      report(
+        "no errors on the map (floors, a long walk, time, admin, turns, zoom)",
+        !p.errors.length && errs === "[]",
+        p.errors
+          .concat(errs === "[]" ? [] : [errs])
+          .slice(0, 3)
+          .join(" | "),
+      );
       const t = JSON.parse(await p.eval(STAIRS));
       const a = t.absent;
-      report("stairs: an absent student goes down and out, and back up", a.back && a.ghosts === 0 && a.jump < 0.3, JSON.stringify(a));
+      report(
+        "stairs: an absent student goes down and out, and back up",
+        a.back && a.ghosts === 0 && a.jump < 0.3,
+        JSON.stringify(a),
+      );
       const tt = t.teacher;
-      report("stairs: a teacher walks to their lesson on the other floor and home", tt.taught && tt.home && tt.names === 1, JSON.stringify(tt));
-      for (const n of [1, 2]) { await p.eval(`__office.setFloor(${n}); __office.camera.fitView(true); 1`); await sleep(1500); await p.shot(join(OUT, `floor${n}.png`)); }
+      report(
+        "stairs: a teacher walks to their lesson on the other floor and home",
+        tt.taught && tt.home && tt.names === 1,
+        JSON.stringify(tt),
+      );
+      for (const n of [1, 2]) {
+        await p.eval(`__office.setFloor(${n}); __office.camera.fitView(true); 1`);
+        await sleep(1500);
+        await p.shot(join(OUT, `floor${n}.png`));
+      }
     });
     // a link to a room; the lessons' panel
     await page(base + "&room=Ada%20Lovelace", "1600,900", async p => {
-      await p.ready(); await sleep(2500);
-      const r = JSON.parse(await p.eval(`JSON.stringify({ floor: __office.world.n, z: __office.cam.z, fit: __office.camera.fitZ(), panel: !!document.querySelector(".now") })`));
+      await p.ready();
+      await sleep(2500);
+      const r = JSON.parse(
+        await p.eval(
+          `JSON.stringify({ floor: __office.world.n, z: __office.cam.z, fit: __office.camera.fitZ(), panel: !!document.querySelector(".now") })`,
+        ),
+      );
       report("a link to a room opens on it", r.floor === 1 && r.z > r.fit * 1.3, JSON.stringify(r));
       report("the lessons' panel is there", r.panel);
       await p.shot(join(OUT, "link-room.png"));
@@ -93,42 +171,91 @@ async function browserChecks() {
     // the snow: the floor's own, all over it whatever the camera has just looked at
     await page(base + "&snow=1", "1600,900", async p => {
       await p.ready();
-      await p.eval(`__office.setFloor(1); __office.camera.fitView(true); 1`); await sleep(1500);
+      await p.eval(`__office.setFloor(1); __office.camera.fitView(true); 1`);
+      await sleep(1500);
       // (how wide the flakes lie on the screen, the outer tenth left out)
       const WIDE = `(() => { const x = __snow().map(q => q[0]).sort((a, b) => a - b); return x.length < 50 ? 0 : x[Math.floor(x.length * 0.95)] - x[Math.floor(x.length * 0.05)]; })()`;
       const before = await p.eval(WIDE);
       const z = await p.eval(`__office.camera.stop(); __office.cam.z`);
-      await p.eval(`__office.cam.z = ${z} * 5; 1`); await sleep(1500);
-      await p.eval(`__office.cam.z = ${z}; 1`); await sleep(300);
+      await p.eval(`__office.cam.z = ${z} * 5; 1`);
+      await sleep(1500);
+      await p.eval(`__office.cam.z = ${z}; 1`);
+      await sleep(300);
       const after = await p.eval(WIDE);
-      report("snow: all over the floor after zooming in and out", before > 300 && after > before * 0.8, JSON.stringify({ before: Math.round(before), after: Math.round(after) }));
+      report(
+        "snow: all over the floor after zooming in and out",
+        before > 300 && after > before * 0.8,
+        JSON.stringify({ before: Math.round(before), after: Math.round(after) }),
+      );
     });
     // a phone
-    await page(base, "440,950", async p => { await p.ready(); await sleep(1500); await p.shot(join(OUT, "phone.png")); report("phone opens without errors", !p.errors.length, p.errors.slice(0, 3).join(" | ")); });
-  } finally { server.close(); }
+    await page(base, "440,950", async p => {
+      await p.ready();
+      await sleep(1500);
+      await p.shot(join(OUT, "phone.png"));
+      report("phone opens without errors", !p.errors.length, p.errors.slice(0, 3).join(" | "));
+    });
+  } finally {
+    server.close();
+  }
 }
 
 // One page in a fresh headless Chrome: p.eval(code) (awaits promises), p.shot(file), p.errors (exceptions, console errors).
 async function page(url, size, body) {
-  const dir = mkdtempSync(join(tmpdir(), "office-check-")), port = 9400 + Math.floor(Math.random() * 400);
-  const proc = spawn(chrome, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--window-size=${size}`, "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+  const dir = mkdtempSync(join(tmpdir(), "office-check-")),
+    port = 9400 + Math.floor(Math.random() * 400);
+  const proc = spawn(
+    chrome,
+    [
+      "--headless=new",
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${dir}`,
+      `--window-size=${size}`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
   let ws;
   try {
     let list = [];
-    for (let k = 0; k < 75 && !list.length; k++) { try { list = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(t => t.type === "page"); } catch { /* not up yet */ } if (!list.length) await sleep(200); }
+    for (let k = 0; k < 75 && !list.length; k++) {
+      try {
+        list = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(t => t.type === "page");
+      } catch {
+        /* not up yet */
+      }
+      if (!list.length) await sleep(200);
+    }
     if (!list.length) throw new Error("Chrome did not start");
     ws = new WebSocket(list[0].webSocketDebuggerUrl);
-    await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+    await new Promise((r, j) => {
+      ws.onopen = r;
+      ws.onerror = j;
+    });
     let id = 0;
-    const wait = new Map(), errors = [];
+    const wait = new Map(),
+      errors = [];
     ws.onmessage = m => {
       const d = JSON.parse(m.data);
-      if (d.id && wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); }
-      if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description?.split("\n")[0] || d.params.exceptionDetails.text);
-      if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errors.push(d.params.args.map(a => a.value ?? a.description).join(" "));
+      if (d.id && wait.has(d.id)) {
+        wait.get(d.id)(d);
+        wait.delete(d.id);
+      }
+      if (d.method === "Runtime.exceptionThrown")
+        errors.push(d.params.exceptionDetails.exception?.description?.split("\n")[0] || d.params.exceptionDetails.text);
+      if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error")
+        errors.push(d.params.args.map(a => a.value ?? a.description).join(" "));
     };
-    const send = (method, params = {}) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-    await send("Runtime.enable"); await send("Page.enable");
+    const send = (method, params = {}) =>
+      new Promise(r => {
+        const i = ++id;
+        wait.set(i, r);
+        ws.send(JSON.stringify({ id: i, method, params }));
+      });
+    await send("Runtime.enable");
+    await send("Page.enable");
     const [w, h] = size.split(",").map(Number);
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url });
@@ -136,18 +263,41 @@ async function page(url, size, body) {
       errors,
       async eval(code) {
         const r = await send("Runtime.evaluate", { expression: code, awaitPromise: true, returnByValue: true });
-        if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text);
+        if (r.result.exceptionDetails)
+          throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text);
         return r.result.result.value;
       },
-      async ready() { for (let k = 0; k < 150; k++) { if (await p.eval(`!!(globalThis.__office && __office.view && !document.getElementById("boot"))`).catch(() => false)) return; await sleep(200); } throw new Error("the map did not open in 30 s"); },
-      async shot(file) { const s = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(file, Buffer.from(s.result.data, "base64")); },
+      async ready() {
+        for (let k = 0; k < 150; k++) {
+          if (
+            await p
+              .eval(`!!(globalThis.__office && __office.view && !document.getElementById("boot"))`)
+              .catch(() => false)
+          )
+            return;
+          await sleep(200);
+        }
+        throw new Error("the map did not open in 30 s");
+      },
+      async shot(file) {
+        const s = await send("Page.captureScreenshot", { format: "png" });
+        writeFileSync(file, Buffer.from(s.result.data, "base64"));
+      },
     };
     await body(p);
   } finally {
-    try { ws && ws.close(); } catch { /* gone */ }
+    try {
+      ws && ws.close();
+    } catch {
+      /* gone */
+    }
     proc.kill();
     await sleep(300);
-    try { rmSync(dir, { recursive: true, force: true }); } catch { /* Chrome still holds it: the system's temp folder */ }
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* Chrome still holds it: the system's temp folder */
+    }
   }
 }
 
@@ -210,5 +360,10 @@ const STAIRS = `(() => {
   return JSON.stringify({ absent, teacher: { taught, home, names } });
 })()`;
 
-if (!chrome) { report("map in Chrome", null, "no Chrome found: set CHROME=<path>"); finish(); }
-else await browserChecks().catch(e => report("map in Chrome", false, String(e && e.stack || e))).finally(finish);
+if (!chrome) {
+  report("map in Chrome", null, "no Chrome found: set CHROME=<path>");
+  finish();
+} else
+  await browserChecks()
+    .catch(e => report("map in Chrome", false, String((e && e.stack) || e)))
+    .finally(finish);

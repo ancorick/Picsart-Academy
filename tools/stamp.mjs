@@ -13,13 +13,28 @@ const root = process.argv[2] || ".";
 // the commit: Netlify's COMMIT_REF, Vercel's VERCEL_GIT_COMMIT_SHA (else the time of the build)
 const version = (process.env.COMMIT_REF || process.env.VERCEL_GIT_COMMIT_SHA || Date.now().toString(36)).slice(0, 10);
 const pages = ["index.html", "schedules/index.html", "admin/index.html"];
-const scripts = [".", "v2", "schedules", "admin"].flatMap(dir => readdirSync(join(root, dir)).filter(f => extname(f) === ".js").map(f => join(dir, f)));
+const scripts = [".", "v2", "schedules", "admin"].flatMap(dir =>
+  readdirSync(join(root, dir))
+    .filter(f => extname(f) === ".js")
+    .map(f => join(dir, f)),
+);
 
 let changed = 0;
 const stamp = (file, re, fix) => {
-  const path = join(root, file), before = readFileSync(path, "utf8"), after = before.replace(re, fix);
-  if (after !== before) { writeFileSync(path, after); changed++; }
+  const path = join(root, file),
+    before = readFileSync(path, "utf8"),
+    after = before.replace(re, fix);
+  if (after !== before) {
+    writeFileSync(path, after);
+    changed++;
+  }
 };
-for (const f of pages) stamp(f, /\b(src|href)="((?!https?:|data:|\/\/)[^"?#]+\.(?:js|css))"/g, (_, a, u) => `${a}="${u}?v=${version}"`);
-for (const f of scripts) stamp(f, /\b(from|import)(\s*)(["'])(\.{1,2}\/[^"'?#]+\.js)\3/g, (_, k, sp, q, u) => `${k}${sp}${q}${u}?v=${version}${q}`);
+for (const f of pages)
+  stamp(f, /\b(src|href)="((?!https?:|data:|\/\/)[^"?#]+\.(?:js|css))"/g, (_, a, u) => `${a}="${u}?v=${version}"`);
+for (const f of scripts)
+  stamp(
+    f,
+    /\b(from|import)(\s*)(["'])(\.{1,2}\/[^"'?#]+\.js)\3/g,
+    (_, k, sp, q, u) => `${k}${sp}${q}${u}?v=${version}${q}`,
+  );
 console.log(`stamped ${changed} files with v=${version}`);

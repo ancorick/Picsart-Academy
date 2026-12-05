@@ -5,7 +5,14 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default defineConfig([
-  globalIgnores(["**/node_modules/", "backend/data/", "tools/check-out/", "docs/", "screenshots/", "frontend/piecesV2/"]),
+  globalIgnores([
+    "**/node_modules/",
+    "backend/data/",
+    "tools/check-out/",
+    "docs/",
+    "screenshots/",
+    "frontend/piecesV2/",
+  ]),
   js.configs.recommended,
   { languageOptions: { ecmaVersion: "latest", sourceType: "module" } },
   // (a `catch (e)` that needs no `e` is fine; what is left over unused is pointed at, not an error)

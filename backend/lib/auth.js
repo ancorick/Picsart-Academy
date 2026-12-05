@@ -3,11 +3,15 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHash, randomUUID } from "node:crypto";
 
 const DAYS = 30;
-export const hashPassword = pw => { const salt = randomBytes(16); return `scrypt:${salt.toString("hex")}:${scryptSync(pw, salt, 32).toString("hex")}`; };
+export const hashPassword = pw => {
+  const salt = randomBytes(16);
+  return `scrypt:${salt.toString("hex")}:${scryptSync(pw, salt, 32).toString("hex")}`;
+};
 export const checkPassword = (pw, stored) => {
   const [, salt, hash] = String(stored).split(":");
   if (!salt || !hash) return false;
-  const a = scryptSync(pw, Buffer.from(salt, "hex"), 32), b = Buffer.from(hash, "hex");
+  const a = scryptSync(pw, Buffer.from(salt, "hex"), 32),
+    b = Buffer.from(hash, "hex");
   return a.length === b.length && timingSafeEqual(a, b);
 };
 const digest = t => createHash("sha256").update(t).digest("hex");
@@ -17,23 +21,29 @@ export function createAuth(db, now = () => new Date()) {
     byLogin: db.prepare("SELECT * FROM accounts WHERE login = ?"),
     byId: db.prepare("SELECT * FROM accounts WHERE id = ?"),
     firstAdmin: db.prepare("SELECT * FROM accounts WHERE role = 'admin' AND active = 1 ORDER BY created_at LIMIT 1"),
-    session: db.prepare("SELECT a.* FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token = ? AND s.expires > ? AND a.active = 1"),
+    session: db.prepare(
+      "SELECT a.* FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token = ? AND s.expires > ? AND a.active = 1",
+    ),
     addSession: db.prepare("INSERT INTO sessions (token, account_id, expires) VALUES (?, ?, ?)"),
     dropSession: db.prepare("DELETE FROM sessions WHERE token = ?"),
     dropOld: db.prepare("DELETE FROM sessions WHERE expires <= ?"),
     count: db.prepare("SELECT COUNT(*) n FROM accounts WHERE role = 'admin'"),
-    add: db.prepare("INSERT INTO accounts (id, login, name, role, person_id, pass, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)"),
+    add: db.prepare(
+      "INSERT INTO accounts (id, login, name, role, person_id, pass, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+    ),
   };
   // (a few wrong passwords from one address: a pause before it may try again)
   const tries = new Map();
   // a new session for an account: its token, given once
   const open = a => {
-    const token = randomBytes(32).toString("base64url"), expires = new Date(+now() + DAYS * 86_400_000).toISOString();
+    const token = randomBytes(32).toString("base64url"),
+      expires = new Date(+now() + DAYS * 86_400_000).toISOString();
     q.dropOld.run(now().toISOString());
     q.addSession.run(digest(token), a.id, expires);
     return { token, expires, account: public_(a) };
   };
-  const public_ = a => a && { id: a.id, login: a.login, name: a.name, role: a.role, personId: a.person_id, active: !!a.active };
+  const public_ = a =>
+    a && { id: a.id, login: a.login, name: a.name, role: a.role, personId: a.person_id, active: !!a.active };
 
   return {
     public: public_,
@@ -49,7 +59,12 @@ export function createAuth(db, now = () => new Date()) {
       if (t.until > Date.now()) return { error: "Слишком много попыток, подождите несколько минут", status: 429 };
       const a = q.byLogin.get(String(login || "").trim());
       if (!a || !a.active || !checkPassword(String(password || ""), a.pass)) {
-        t.n++; if (t.n >= 8) { t.n = 0; t.until = Date.now() + 5 * 60_000; } tries.set(ip, t);
+        t.n++;
+        if (t.n >= 8) {
+          t.n = 0;
+          t.until = Date.now() + 5 * 60_000;
+        }
+        tries.set(ip, t);
         // (the list of addresses does not grow for good: the ones whose pause is over are forgotten)
         if (tries.size > 5000) for (const [k, v] of tries) if (v.until <= Date.now() && k !== ip) tries.delete(k);
         return { error: "Неверный логин или пароль", status: 401 };
@@ -62,9 +77,14 @@ export function createAuth(db, now = () => new Date()) {
       const a = q.firstAdmin.get();
       return a ? open(a) : { error: "Нет ни одного администратора", status: 404 };
     },
-    logout(token) { if (token) q.dropSession.run(digest(token)); },
+    logout(token) {
+      if (token) q.dropSession.run(digest(token));
+    },
     // a request's session as the database keeps it (the token's digest), "" without one
-    tokenOf(req) { const m = /^Bearer\s+(.+)$/i.exec(req.get("authorization") || ""); return m ? digest(m[1]) : ""; },
+    tokenOf(req) {
+      const m = /^Bearer\s+(.+)$/i.exec(req.get("authorization") || "");
+      return m ? digest(m[1]) : "";
+    },
     // the account behind a request's token, or null
     who(req) {
       const m = /^Bearer\s+(.+)$/i.exec(req.get("authorization") || "");

@@ -10,7 +10,9 @@
     "dev": "node --watch server.js",
     "check": "node check.mjs"
   },
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.2"
