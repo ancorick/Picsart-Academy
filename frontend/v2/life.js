@@ -1,7 +1,7 @@
 // @ts-check
 // Small life on the map (FEATURES.life): steam rising now and then over the kitchen's kettle and coffee press, the
 // plants swaying a little, the screens of the open laptops lit for the person at them (seen past their back).
-import { FEATURES } from "./features.js";
+import { FEATURES, LQ } from "./features.js";
 import { px, depth } from "./projection.js";
 
 export const LIFE = FEATURES.life;
@@ -11,7 +11,7 @@ export const LIFE = FEATURES.life;
  * @param {number} seed @param {number} t seconds
  */
 export function swayOf(seed, t) {
-  if (!LIFE) return 0;
+  if (!LIFE || LQ) return 0; // (the light version: all still)
   const p = seed * 1.7;
   return 0.028 * Math.sin(t * 1.25 + p) + 0.01 * Math.sin(t * 2.9 + p * 2.3);
 }
@@ -36,6 +36,7 @@ export function steamOver({ x, y, z }, M, seed = 1) {
         rise = b[1] - top[1],
         w = rise * 0.22;
       const draw = (/** @type {CanvasRenderingContext2D} */ g) => {
+        if (LQ) return;
         const t = performance.now() / 1000,
           on = Math.min(1, Math.max(0, Math.sin(t * 0.13 + seed * 2.4) * 2 + 1.3));
         if (on <= 0) return;
@@ -77,7 +78,7 @@ const SCREEN = "#3e5c84"; // laptop.js's screen
  * @param {CanvasRenderingContext2D} g @param {any} l a laptop (tables.js) @param {number} t seconds
  */
 export function screenGlow(g, l, t) {
-  if (!LIFE) return;
+  if (!LIFE || LQ) return;
   // (the laptops of a table: their pieces; those of a whole desk drawn otherwise have none, and stay as they are)
   if (l.screen === undefined) l.screen = (l.parts || []).find(q => q.role === "front" && q.c === SCREEN) || null;
   const p = l.screen;

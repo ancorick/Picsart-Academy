@@ -11,7 +11,7 @@
 // The camera eases: wheel and buttons zoom smoothly round the pointer, a drag follows the hand and glides on.
 import { floorLayout, floorLayout2, defaultItems, defaultItems2, S } from "../house-floor.js";
 import { createLogs } from "./logs.js";
-import { LQ } from "./features.js";
+import { LQ, lightByItself, goLight } from "./features.js";
 import { ZPX, CX, CY, setTurn as turnTo, setCentre, setStretch, px, unproject } from "./projection.js";
 import { createFlights } from "./flights.js";
 import { setOfficeMap } from "./officeMap.js";
@@ -274,6 +274,7 @@ let last = performance.now(),
 function frame(now) {
   requestAnimationFrame(frame);
   if (LQ && now - last < 30) return; // (the light version: about 30 frames a second)
+  watchPace(now, now - last);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   camera.move(dt);
@@ -299,6 +300,27 @@ function frame(now) {
     hoverClock = now;
     hover(hoverAt[0], hoverAt[1]);
   }
+}
+// A slow device (features.js): once the map stands, the frames' lengths are looked at in runs of 60; two runs one
+// after another with the middle one over 30 ms (under about 33 frames a second), and the map goes over to the light
+// version as it stands. Not while the page is hidden, the camera turns or the admin panel is open.
+let pace = [],
+  slowRuns = 0,
+  paceFrom = 0;
+function watchPace(now, gap) {
+  if (LQ || !lightByItself || boot) return;
+  if (!paceFrom) paceFrom = now + 3500; // (after the first moments)
+  if (document.hidden || gap > 250) pace = [];
+  if (now < paceFrom || document.hidden || gap > 250 || adminOpen() || cam.a !== cam.aTo) return;
+  pace.push(gap);
+  if (pace.length < 60) return;
+  const mid = pace.sort((a, b) => a - b)[30];
+  pace = [];
+  slowRuns = mid > 30 ? slowRuns + 1 : 0;
+  if (slowRuns < 2) return;
+  goLight();
+  lightHud();
+  resize();
 }
 function resize() {
   const fitted = view && Math.abs(cam.z / homeZ() - 1) < 0.02;
@@ -357,7 +379,12 @@ function setFloor(n) {
 setupInput(); // the buttons, the keys, the pointer (drag, pinch, wheel) and the hover tip: input.js
 setupAdmin(); // the admin panel: admin.js
 setupMinimap(); // the small map in the corner: minimap.js
-if (LQ) /** @type {HTMLElement} */ (document.querySelector("[data-act=left]").closest(".group")).style.display = "none";
+// (the light version is not turned: no buttons for it)
+function lightHud() {
+  const group = /** @type {HTMLElement} */ (document.querySelector("[data-act=left]").closest(".group"));
+  group.style.display = "none";
+}
+if (LQ) lightHud();
 
 // ---------- the logs: rooms now, the day's lessons, what people do ----------
 // where people leave a floor and come in again (metres): the main door, the stairs
