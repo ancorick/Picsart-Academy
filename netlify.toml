@@ -34,6 +34,12 @@
   to = "/"
   status = 301
   force = true
+# the light version: a coarser canvas, no extras
+[[redirects]]
+  from = "/lq"
+  to = "/?lq"
+  status = 302
+  force = true
 [[redirects]]
   from = "/api/schedules"
   to = "https://classrooms.picsartacademy.am/api/schedules"

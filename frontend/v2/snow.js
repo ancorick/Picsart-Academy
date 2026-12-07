@@ -8,6 +8,7 @@
 // the layer takes no pointer), none at all for those who ask for less motion, and nothing is drawn while the page is
 // hidden. Turned off in config.js (NEW_YEAR).
 import { NEW_YEAR } from "../config.js";
+import { LQ } from "./features.js";
 import { officeMap } from "./officeMap.js";
 import { popSnow } from "./intro.js";
 
@@ -25,7 +26,7 @@ function wanted() {
   } catch {
     /* no address */
   }
-  if (q === "0") return false;
+  if (q === "0" || LQ) return false;
   if (q === "1") return true;
   return NEW_YEAR && inSeason() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 }

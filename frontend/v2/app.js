@@ -11,6 +11,7 @@
 // The camera eases: wheel and buttons zoom smoothly round the pointer, a drag follows the hand and glides on.
 import { floorLayout, floorLayout2, defaultItems, defaultItems2, S } from "../house-floor.js";
 import { createLogs } from "./logs.js";
+import { LQ } from "./features.js";
 import { ZPX, CX, CY, setTurn as turnTo, setCentre, setStretch, px, unproject } from "./projection.js";
 import { createFlights } from "./flights.js";
 import { setOfficeMap } from "./officeMap.js";
@@ -296,7 +297,7 @@ function frame(now) {
 }
 function resize() {
   const fitted = view && Math.abs(cam.z / homeZ() - 1) < 0.02;
-  dpr = Math.min(2, devicePixelRatio || 1);
+  dpr = LQ ? Math.min(1, devicePixelRatio || 1) * 0.6 : Math.min(2, devicePixelRatio || 1);
   W = innerWidth;
   H = innerHeight;
   cv.width = Math.round(W * dpr);

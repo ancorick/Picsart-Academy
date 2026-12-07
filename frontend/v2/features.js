@@ -25,3 +25,13 @@ export const FEATURES = {
   // growing a little past its size and springing back (intro.js)
   intro: true,
 };
+
+// the light version (/lq, ?lq): a coarser canvas and none of the extras above but the minimap and roofs
+export const LQ = (() => {
+  try {
+    return new URLSearchParams(location.search).has("lq");
+  } catch {
+    return false;
+  }
+})();
+if (LQ) for (const k of Object.keys(FEATURES)) if (k !== "minimap" && k !== "roofs") FEATURES[k] = false;

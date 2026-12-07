@@ -6,7 +6,8 @@
   "outputDirectory": "frontend",
   "redirects": [
     { "source": "/v1", "destination": "/", "permanent": true },
-    { "source": "/v1/(.*)", "destination": "/", "permanent": true }
+    { "source": "/v1/(.*)", "destination": "/", "permanent": true },
+    { "source": "/lq", "destination": "/?lq", "permanent": false }
   ],
   "rewrites": [{ "source": "/api/schedules", "destination": "https://classrooms.picsartacademy.am/api/schedules" }],
   "headers": [
