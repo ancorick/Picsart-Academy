@@ -7,6 +7,7 @@ import { screenGlow } from "./life.js";
 import { bakeK } from "./intro.js";
 import { PX, ZPX, ROBOT_H, VC, VS, px, depth } from "./projection.js";
 import { img, avatarOf, picture, sized } from "./pictures.js";
+import { LQ } from "./features.js";
 
 // ---------- drawing ----------
 const blot = (() => {
@@ -354,7 +355,7 @@ export function drawRobot(rb, t, q) {
   const halo = av && meta.halo && PIECES[`${av}-halo`];
   if (halo) {
     const sc = h / meta.h,
-      bob = Math.sin(t * 2.2 + (rb.no || 0)) * 2.4;
+      bob = LQ ? 0 : Math.sin(t * 2.2 + (rb.no || 0)) * 2.4;
     blit(
       img[`${av}-halo`],
       halo,

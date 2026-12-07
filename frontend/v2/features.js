@@ -26,7 +26,9 @@ export const FEATURES = {
   intro: true,
 };
 
-// the light version (/lq, ?lq): a coarser canvas and none of the extras above but the minimap and roofs
+// The light version (/lq, ?lq), for slow devices: the floor is one picture, made once and only moved and scaled with
+// the camera (not turned); the people walk over it, only the places round those moving drawn anew (building.js). None
+// of the moving extras; about 30 frames a second.
 export const LQ = (() => {
   try {
     return new URLSearchParams(location.search).has("lq");
@@ -34,4 +36,4 @@ export const LQ = (() => {
     return false;
   }
 })();
-if (LQ) for (const k of Object.keys(FEATURES)) if (k !== "minimap" && k !== "roofs") FEATURES[k] = false;
+if (LQ) for (const k of Object.keys(FEATURES)) if (!["minimap", "roofs", "floorRim"].includes(k)) FEATURES[k] = false;

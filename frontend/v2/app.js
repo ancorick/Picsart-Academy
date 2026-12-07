@@ -52,9 +52,9 @@ share({
   cardBox: () => cardBox,
   clampCam: () => clampCam,
   clampZ: () => clampZ,
-  ctx: () => ctx,
-  cv: () => cv,
-  dpr: () => dpr,
+  ctx: () => (target ? target.ctx : ctx),
+  cv: () => (target ? target.cv : cv),
+  dpr: () => (target ? 1 : dpr),
   editing: [() => editing, v => (editing = v)],
   ellipsePath: () => ellipsePath,
   EXITS: () => EXITS,
@@ -66,7 +66,8 @@ share({
   flyers: () => flyers,
   frameNo: [() => frameNo, v => (frameNo = v)],
   grow: () => grow,
-  H: () => H,
+  H: () => (target ? target.H : H),
+  homeZ: () => homeZ,
   hoverAt: [() => hoverAt, v => (hoverAt = v)],
   HUD: () => HUD,
   keys: () => keys,
@@ -97,10 +98,11 @@ share({
   stairsOf: () => stairsOf,
   STRETCH: () => STRETCH,
   syncLessons: () => syncLessons,
+  target: [() => target, v => (target = v)],
   tip: () => tip,
-  turn: () => turn,
+  turn: () => (LQ ? () => {} : turn), // (the light version is one picture of the floor: not turned)
   view: [() => view, v => (view = v)],
-  W: () => W,
+  W: () => (target ? target.W : W),
   WALL_H: () => WALL_H,
   world: [() => world, v => (world = v)],
   worlds: () => worlds,
@@ -129,6 +131,8 @@ const cv = /** @type {HTMLCanvasElement} */ (document.getElementById("map")),
 let W = 0,
   H = 0,
   dpr = 1;
+// (building.js, the light version) the picture of the floor drawn into in place of the screen: { cv, ctx, W, H }
+let target = null;
 const sky = "#16233b"; // v1's navy
 // cam.x / cam.y: the screen centre in camera space (pixels at zoom 1); a: the turn, aTo: where it is turning to
 const cam = { x: 0, y: 0, z: 1, a: 0, aTo: 0 };
@@ -269,6 +273,7 @@ let last = performance.now(),
   hoverClock = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (LQ && now - last < 30) return; // (the light version: about 30 frames a second)
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   camera.move(dt);
@@ -297,7 +302,7 @@ function frame(now) {
 }
 function resize() {
   const fitted = view && Math.abs(cam.z / homeZ() - 1) < 0.02;
-  dpr = LQ ? Math.min(1, devicePixelRatio || 1) * 0.6 : Math.min(2, devicePixelRatio || 1);
+  dpr = Math.min(LQ ? 1.5 : 2, devicePixelRatio || 1);
   W = innerWidth;
   H = innerHeight;
   cv.width = Math.round(W * dpr);
@@ -352,6 +357,7 @@ function setFloor(n) {
 setupInput(); // the buttons, the keys, the pointer (drag, pinch, wheel) and the hover tip: input.js
 setupAdmin(); // the admin panel: admin.js
 setupMinimap(); // the small map in the corner: minimap.js
+if (LQ) /** @type {HTMLElement} */ (document.querySelector("[data-act=left]").closest(".group")).style.display = "none";
 
 // ---------- the logs: rooms now, the day's lessons, what people do ----------
 // where people leave a floor and come in again (metres): the main door, the stairs

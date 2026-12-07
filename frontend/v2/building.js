@@ -26,6 +26,7 @@ import {
 } from "./paint.js";
 import { currentView } from "./view.js";
 import { UNDER, FLIGHT } from "./pictures.js";
+import { LQ } from "./features.js";
 
 export let STOREY;
 // the part fitted east-west under the second floor, piece by piece between points of the first floor's plan and where
@@ -89,7 +90,9 @@ function drawStorey(w, t, dy, part = false) {
   app.lowerMode = part;
   setStretch(part ? STRETCH : null);
   app.view = w === keep.world && !part ? keep.view : currentView();
+  off = [sx, sy + dy];
   drawBody(t, part);
+  off = [0, 0];
   app.lowerMode = false;
   setStretch(null);
   app.world = keep.world;
@@ -106,6 +109,7 @@ export function draw(t) {
   going = introTick();
   waving = waveTick();
   app.setTurn(app.cam.a);
+  if (LQ && !going) return drawLight(t);
   const camNow = `${app.cam.x}|${app.cam.y}|${app.cam.z}|${app.cam.a}|${app.world.n}|${app.cv.width}`;
   app.bakeMore = camNow === app.camWas && app.cam.a === app.cam.aTo;
   app.camWas = camNow;
@@ -213,7 +217,7 @@ function drawBody(t, part = false) {
       app.dpr * (app.H / 2 - app.cam.y * z),
     );
     // (the glow along the building's edge there, before the clip: it lies outside the part, view.js)
-    if (app.view.rim) paint(app.view.rim);
+    if (app.view.rim && !probing) paint(app.view.rim);
     app.ctx.clip(column);
   }
   const mine = s => !part || inLowerPart((s.fp[0] + s.fp[1]) / 2, (s.fp[2] + s.fp[3]) / 2);
@@ -240,7 +244,12 @@ function drawBody(t, part = false) {
     vx1 = Math.min(vx1, only[2]);
     vy1 = Math.min(vy1, only[3]);
   }
-  const seen = b => b[2] >= vx0 && b[0] <= vx1 && b[3] >= vy0 && b[1] <= vy1;
+  // (the light version: only what is at the places drawn anew, with some room for what a thing casts round itself)
+  const [ox, oy] = off,
+    touched = (b, m = 16) =>
+      !dirty ||
+      dirty.some(r => b[0] + ox - m < r[2] && b[2] + ox + m > r[0] && b[1] + oy - m < r[3] && b[3] + oy + m > r[1]);
+  const seen = b => b[2] >= vx0 && b[0] <= vx1 && b[3] >= vy0 && b[1] <= vy1 && touched(b);
   layTextures();
   const rugs = () => {
     for (const s of app.view.rugs) if (seen(s.bb)) drawSpriteShape(s);
@@ -252,7 +261,7 @@ function drawBody(t, part = false) {
     // (what a wall or a thing casts on the floor comes with it, not with the floor)
     popFloor(() => popGround(app.view.ground, paint));
     popFloor(rugs, true);
-  } else {
+  } else if (!probing) {
     drawGround(part, k, e, f);
     rugs();
   }
@@ -293,13 +302,36 @@ function drawBody(t, part = false) {
     people.push(rb);
   }
   people.sort((a, b) => a.d - b.d);
+  // (the light version) where each person is in the picture, and what they look like there
+  if (probing || dirty)
+    for (const rb of people) {
+      const [x, y] = rb.at,
+        r = [x - 46, y - ROBOT_H - 26, x + 46, y + 16];
+      if (rb.lap) {
+        const [u, v] = px(rb.lap.at[0], rb.lap.at[1], rb.z || 0);
+        app.grow(r, [
+          [u - 24, v - 44],
+          [u + 24, v + 14],
+        ]);
+      }
+      rb.lq = r;
+      if (probing)
+        probing.set(rb, {
+          r: [r[0] + ox, r[1] + oy, r[2] + ox, r[3] + oy],
+          sig: rb.moving ? "" : [x.toFixed(1), y.toFixed(1), !!rb.sitAt, !!rb.scoot, !!rb.lap, rb.flip, rb.back].join(),
+        });
+    }
+  if (probing) {
+    if (part) app.ctx.restore();
+    return;
+  }
   const shapes = app.view.shapes;
-  app.world.vaseHit = null;
+  if (!dirty) app.world.vaseHit = null;
   app.bakeLeft = app.bakeMore ? 12 : 4;
   let i = 0;
   const plain = s => {
     if (s.sprite) drawSpriteShape(s);
-    else if (s.live) drawLive(s, t);
+    else if (s.live) drawLive(s, LQ ? 0 : t);
     else if (s.bake) drawBaked(s);
     else paint(s.parts);
   };
@@ -317,6 +349,7 @@ function drawBody(t, part = false) {
     else plain(s);
   };
   const robot = rb => {
+    if (dirty && !touched(rb.lq, 0)) return;
     if (coming) return popPerson(rb, () => drawRobot(rb, t, q));
     const up = (waving && !part ? waveLift(rb.i, rb.j) : 0) + hopLift(rb);
     if (up) drawUnder(1, 0, 1, 0, -up, () => drawRobot(rb, t, q));
@@ -338,6 +371,132 @@ function drawBody(t, part = false) {
     upTo(Infinity);
   }
   if (part) app.ctx.restore();
+}
+
+// ---------- the light version (features.js, LQ) ----------
+// The floor with all on it is one picture (the whole floor, made once at a scale a little finer than the screen shows
+// it at first); a frame copies it to the screen as the camera stands, moved and scaled, and draws the names. The
+// people walk in the picture: each frame only the places round those who moved or changed are drawn anew (cut out,
+// everything there painted again in order), and one piece of the picture in turn, so that nothing late (a picture
+// just loaded) stays wrong for long.
+const LQ_AREA = 3e6, // the picture, pixels at most
+  LQ_FINE = 1.5, // the picture against the screen showing the whole floor
+  LQ_GRID = [8, 6]; // the pieces drawn anew in turn
+const scene = { c: null, g: null, view: null, key: "", x0: 0, y0: 0, k: 1, bg: "", drawn: new Map(), piece: 0 };
+let dirty = null, // the places to draw anew, in the shown floor's camera space (null: everything)
+  probing = null, // the people looked for, not drawn: person -> where and how
+  off = [0, 0]; // the storey drawn against the shown floor, in camera space
+function drawLight(t) {
+  const one = app.worlds.get(1),
+    low = app.world.n === 2 && one,
+    ms = t * 1000,
+    cam = app.cam,
+    tint = lightNow().tint || "";
+  if (low) laptopsInUse(one, ms);
+  laptopsInUse(app.world, ms);
+  let tex = 0;
+  for (const name in texNow) if (texNow[name]) tex++;
+  const key = [app.world.n, cam.a, app.W, app.H, app.dpr, tex, tint, lightNow().sun.toFixed(2)].join("|"),
+    full = scene.view !== app.view || scene.key !== key;
+  if (full) {
+    // (the floor's place with room for the tall walls, the storey under it and the glow of its edge)
+    const [x0, y0, x1, y1] = app.view.bb,
+      bw = x1 - x0 + 200,
+      bh = y1 - y0 + 320,
+      k = Math.min(app.dpr * app.homeZ() * LQ_FINE, Math.sqrt(LQ_AREA / (bw * bh)));
+    if (!scene.c) {
+      scene.c = document.createElement("canvas");
+      scene.g = scene.c.getContext("2d", { alpha: false });
+    }
+    const w = Math.ceil(bw * k),
+      h = Math.ceil(bh * k);
+    if (scene.c.width !== w || scene.c.height !== h) {
+      scene.c.width = w;
+      scene.c.height = h;
+    }
+    Object.assign(scene, { view: app.view, key, x0: x0 - 100, y0: y0 - 160, k });
+  }
+  const { c, g, k } = scene,
+    keep = { x: cam.x, y: cam.y, z: cam.z },
+    bodies = () => {
+      if (low) drawStorey(one, t, STOREY * ZPX, true);
+      drawBody(t);
+    };
+  app.target = { cv: c, ctx: g, W: c.width, H: c.height };
+  cam.x = scene.x0 + c.width / 2 / k;
+  cam.y = scene.y0 + c.height / 2 / k;
+  cam.z = k;
+  app.bakeMore = !full;
+  g.save();
+  try {
+    // who is where now, against the picture
+    const now = new Map();
+    probing = now;
+    bodies();
+    probing = null;
+    if (full) dirty = null;
+    else {
+      dirty = [];
+      for (const [rb, v] of now) {
+        const was = scene.drawn.get(rb);
+        if (!was) dirty.push(v.r);
+        else if (!v.sig || was.sig !== v.sig) dirty.push(was.r, v.r);
+      }
+      for (const [rb, was] of scene.drawn) if (!now.has(rb)) dirty.push(was.r);
+      const [nx, ny] = LQ_GRID,
+        pw = c.width / k / nx,
+        ph = c.height / k / ny,
+        p = scene.piece++ % (nx * ny),
+        px0 = scene.x0 + (p % nx) * pw,
+        py0 = scene.y0 + Math.floor(p / nx) * ph;
+      dirty.push([px0, py0, px0 + pw, py0 + ph]);
+      // (cut along whole pixels: no seams)
+      const cut = new Path2D();
+      for (const r of dirty) {
+        const a = Math.floor((r[0] - scene.x0) * k),
+          b = Math.floor((r[1] - scene.y0) * k);
+        cut.rect(a, b, Math.ceil((r[2] - scene.x0) * k) - a, Math.ceil((r[3] - scene.y0) * k) - b);
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clip(cut);
+    }
+    scene.drawn = now;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = app.sky;
+    g.fillRect(0, 0, c.width, c.height);
+    bodies();
+    // (the hour's light is in the picture)
+    if (tint) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = "multiply";
+      g.fillStyle = tint;
+      g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = "source-over";
+    }
+  } finally {
+    probing = null;
+    dirty = null;
+    g.restore();
+    app.target = null;
+    Object.assign(cam, keep);
+    app.setTurn(cam.a);
+  }
+  if (full) {
+    // (the sky in the hour's light, for round the picture)
+    const d = g.getImageData(0, 0, 1, 1).data;
+    scene.bg = `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
+  }
+  // the screen: the picture as the camera stands, the names over it
+  const z = cam.z,
+    d = app.dpr,
+    s = (d * z) / k;
+  app.base = [d * z, d * (app.W / 2 - cam.x * z), d * (app.H / 2 - cam.y * z)];
+  app.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  app.ctx.fillStyle = scene.bg;
+  app.ctx.fillRect(0, 0, app.cv.width, app.cv.height);
+  app.ctx.drawImage(c, app.base[1] + scene.x0 * d * z, app.base[2] + scene.y0 * d * z, c.width * s, c.height * s);
+  drawNames();
+  if (bakedPx > BAKE_MAX) trimBaked();
 }
 
 /** is a point of the first floor (tiles) of its part seen from the second? */
@@ -388,3 +547,7 @@ function laptopsInUse(world, now) {
       }
   }
 }
+/** (the site's checks) the light version's picture made anew at the next frame */
+export const lightRedo = () => {
+  scene.view = null;
+};
