@@ -11,7 +11,7 @@
 // The camera eases: wheel and buttons zoom smoothly round the pointer, a drag follows the hand and glides on.
 import { floorLayout, floorLayout2, defaultItems, defaultItems2, S } from "../house-floor.js";
 import { createLogs } from "./logs.js";
-import { LQ, lightByItself, goLight, whenLight } from "./features.js";
+import { LQ, lightByItself, goLight } from "./features.js";
 import { ZPX, CX, CY, setTurn as turnTo, setCentre, setStretch, px, unproject } from "./projection.js";
 import { createFlights } from "./flights.js";
 import { setOfficeMap } from "./officeMap.js";
@@ -54,7 +54,7 @@ share({
   clampZ: () => clampZ,
   ctx: () => (target ? target.ctx : ctx),
   cv: () => (target ? target.cv : cv),
-  dpr: () => (target ? 1 : dpr),
+  dpr: () => (target ? target.dpr : dpr),
   editing: [() => editing, v => (editing = v)],
   ellipsePath: () => ellipsePath,
   EXITS: () => EXITS,
@@ -126,12 +126,13 @@ const HUD = 76; // the buttons at the bottom of the screen
 const Z_MAX = 5;
 
 const cv = /** @type {HTMLCanvasElement} */ (document.getElementById("map")),
-  ctx = cv.getContext("2d", { alpha: false }),
+  // (the light version: the floor is a picture of its own under this canvas, which then holds only the names)
+  ctx = cv.getContext("2d", { alpha: LQ }),
   tip = /** @type {HTMLElement} */ (document.querySelector(".tip"));
 let W = 0,
   H = 0,
   dpr = 1;
-// (building.js, the light version) the picture of the floor drawn into in place of the screen: { cv, ctx, W, H }
+// (building.js, the light version) a canvas drawn into in place of the screen's: { cv, ctx, W, H, dpr }
 let target = null;
 const sky = "#16233b"; // v1's navy
 // cam.x / cam.y: the screen centre in camera space (pixels at zoom 1); a: the turn, aTo: where it is turning to
@@ -273,7 +274,6 @@ let last = performance.now(),
   hoverClock = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (LQ && now - last < 30) return; // (the light version: about 30 frames a second)
   watchPace(now, now - last);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -302,8 +302,8 @@ function frame(now) {
   }
 }
 // A slow device (features.js): once the map stands, the frames' lengths are looked at in runs of 60; two runs one
-// after another with the middle one over 30 ms (under about 33 frames a second), and the map goes over to the light
-// version as it stands. Not while the page is hidden, the camera turns or the admin panel is open.
+// after another with the middle one over 30 ms (under about 33 frames a second), and the page is loaded anew as the
+// light version. Not while the page is hidden, the camera turns or the admin panel is open.
 let pace = [],
   slowRuns = 0,
   paceFrom = 0;
@@ -382,10 +382,6 @@ function lightHud() {
   group.style.display = "none";
 }
 if (LQ) lightHud();
-whenLight(() => {
-  lightHud();
-  resize();
-});
 
 // ---------- the logs: rooms now, the day's lessons, what people do ----------
 // where people leave a floor and come in again (metres): the main door, the stairs

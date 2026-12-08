@@ -168,8 +168,6 @@ if (wanted()) {
     flakes.sort((p, q) => p.k - q.k); // (the far ones first: the near ones over them)
   }
   function frame(t) {
-    // (the map gone over to the light version: no snow)
-    if (LQ) return cv.remove();
     requestAnimationFrame(frame);
     if (document.hidden) {
       last = 0;

@@ -1474,3 +1474,26 @@ body {
     left: 56px;
   }
 }
+
+/* the light version's sheets under the map's canvas (building.js): the picture of the floor, put by the camera; those
+   walking; the light of the hour over both */
+.floor-picture,
+.floor-walkers,
+.floor-light {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.floor-picture {
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.floor-walkers,
+.floor-light {
+  width: 100%;
+  height: 100%;
+}
+.floor-light {
+  mix-blend-mode: multiply;
+}

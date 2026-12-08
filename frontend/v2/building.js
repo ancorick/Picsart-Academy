@@ -217,7 +217,7 @@ function drawBody(t, part = false) {
       app.dpr * (app.H / 2 - app.cam.y * z),
     );
     // (the glow along the building's edge there, before the clip: it lies outside the part, view.js)
-    if (app.view.rim && !probing) paint(app.view.rim);
+    if (app.view.rim && !probing && layer !== 2) paint(app.view.rim);
     app.ctx.clip(column);
   }
   const mine = s => !part || inLowerPart((s.fp[0] + s.fp[1]) / 2, (s.fp[2] + s.fp[3]) / 2);
@@ -261,13 +261,14 @@ function drawBody(t, part = false) {
     // (what a wall or a thing casts on the floor comes with it, not with the floor)
     popFloor(() => popGround(app.view.ground, paint));
     popFloor(rugs, true);
-  } else if (!probing) {
+  } else if (!probing && layer !== 2) {
     drawGround(part, k, e, f);
     rugs();
   }
   app.ctx.setTransform(k, 0, 0, k, e, f);
   // everything standing, back to front: the still shapes are sorted already, the people slip in between
   people.length = 0;
+  flying.clear();
   for (const rb of app.world.robots) {
     if (rb.out || (part && !inLowerPart(rb.i, rb.j, 0))) {
       rb.hit = null;
@@ -278,7 +279,7 @@ function drawBody(t, part = false) {
     rb.d = depth(rb.i, rb.j) + 0.25;
     rb.scoot = rb.moving ? scootOn(app.world.L, rb.i, rb.j) : null;
     if (rb.at[0] < vx0 || rb.at[0] > vx1 || rb.at[1] < vy0 || rb.at[1] - ROBOT_H > vy1) {
-      rb.hit = null;
+      if (layer !== 2) rb.hit = null;
       rb.was = null;
       continue;
     }
@@ -295,6 +296,7 @@ function drawBody(t, part = false) {
     rb.d = depth(rb.i, rb.j) + 0.25;
     rb.scoot = null;
     rb.hit = null;
+    flying.add(rb);
     if (rb.at[0] < vx0 || rb.at[0] > vx1 || rb.at[1] < vy0 || rb.at[1] - ROBOT_H > vy1) {
       rb.was = null;
       continue;
@@ -302,9 +304,11 @@ function drawBody(t, part = false) {
     people.push(rb);
   }
   people.sort((a, b) => a.d - b.d);
-  // (the light version) where each person is in the picture, and what they look like there
+  // (the light version) those standing or sitting are in the picture of the floor: where each is in it, and what they
+  // look like there
   if (probing || dirty)
     for (const rb of people) {
+      if (walker(rb)) continue;
       const [x, y] = rb.at,
         r = [x - 46, y - ROBOT_H - 26, x + 46, y + 16];
       if (rb.lap) {
@@ -318,7 +322,7 @@ function drawBody(t, part = false) {
       if (probing)
         probing.set(rb, {
           r: [r[0] + ox, r[1] + oy, r[2] + ox, r[3] + oy],
-          sig: rb.moving ? "" : [x.toFixed(1), y.toFixed(1), !!rb.sitAt, !!rb.scoot, !!rb.lap, rb.flip, rb.back].join(),
+          sig: [x.toFixed(1), y.toFixed(1), !!rb.sitAt, !!rb.lap, rb.flip, rb.back].join(),
         });
     }
   if (probing) {
@@ -332,7 +336,7 @@ function drawBody(t, part = false) {
   const plain = s => {
     if (s.sprite) drawSpriteShape(s);
     else if (s.live) drawLive(s, LQ ? 0 : t);
-    else if (s.bake) drawBaked(s);
+    else if (s.bake && (!LQ || layer === 2)) drawBaked(s);
     else paint(s.parts);
   };
   // (in the first moments each comes growing into its place: intro.js)
@@ -349,12 +353,71 @@ function drawBody(t, part = false) {
     else plain(s);
   };
   const robot = rb => {
-    if (dirty && !touched(rb.lq, 0)) return;
+    if (layer === 1 && (walker(rb) || (dirty && !touched(rb.lq, 0)))) return;
     if (coming) return popPerson(rb, () => drawRobot(rb, t, q));
     const up = (waving && !part ? waveLift(rb.i, rb.j) : 0) + hopLift(rb);
     if (up) drawUnder(1, 0, 1, 0, -up, () => drawRobot(rb, t, q));
     else drawRobot(rb, t, q);
   };
+  // (the light version's layer of those walking, over the picture of the floor: each walker painted, then what stands
+  // in front of them painted where they are, so it covers them as it does in the picture below)
+  if (layer === 2) {
+    const g = app.ctx,
+      met = [],
+      over = (a, r) => a[0] < r[2] && a[2] > r[0] && a[1] < r[3] && a[3] > r[1],
+      bodyOf = rb => [rb.at[0] - 30, rb.at[1] - ROBOT_H - 12, rb.at[0] + 30, rb.at[1] + 4],
+      meet = (kind, it) => {
+        if (kind && walker(it)) {
+          const [x, y] = it.at;
+          return met.push({ rb: it, r: [x - 38, y - ROBOT_H - 26, x + 38, y + 10], front: [] });
+        }
+        if (!met.length) return;
+        if (!kind && (!seen(it.bb) || !mine(it))) return;
+        const bb = kind ? bodyOf(it) : it.bb;
+        for (const m of met) if (over(bb, m.r)) m.front.push(it);
+      },
+      cover = it => (it.bb ? plain(it) : drawRobot(it, t, q)),
+      cut = r => {
+        g.save();
+        g.beginPath();
+        g.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+        g.clip();
+      };
+    if (app.view.grid) for (const [kind, it] of order(people, app.view)) meet(kind, kind ? it : shapes[it]);
+    else {
+      let n = 0;
+      for (const rb of people) {
+        for (; n < shapes.length && shapes[n].d <= rb.d; n++) meet(0, shapes[n]);
+        meet(1, rb);
+      }
+      for (; n < shapes.length; n++) meet(0, shapes[n]);
+    }
+    // (the walkers of the first floor's part, painted before a storey down: the second floor is over them, its floor
+    // and all that stands on it)
+    if (!part && under.length) {
+      const floors = app.view.floors || (app.view.floors = floorsOf(app.world.L.rooms));
+      for (const r of under) {
+        cut(r);
+        g.globalCompositeOperation = "destination-out";
+        g.fill(floors);
+        g.globalCompositeOperation = "source-atop";
+        for (const s of shapes) if (seen(s.bb) && over(s.bb, r)) plain(s);
+        for (const rb of people) if (!walker(rb) && over(bodyOf(rb), r)) drawRobot(rb, t, q);
+        g.restore();
+      }
+    }
+    under = [];
+    for (const m of met) {
+      cut(m.r);
+      drawRobot(m.rb, t, q);
+      g.globalCompositeOperation = "source-atop";
+      for (const it of m.front) cover(it);
+      g.restore();
+      if (part) under.push([m.r[0] + ox, m.r[1] + oy, m.r[2] + ox, m.r[3] + oy]);
+    }
+    if (part) g.restore();
+    return;
+  }
   const upTo = d => {
     for (; i < shapes.length && shapes[i].d <= d; i++) shape(shapes[i]);
   };
@@ -374,47 +437,106 @@ function drawBody(t, part = false) {
 }
 
 // ---------- the light version (features.js, LQ) ----------
-// The floor with all on it is one picture (the whole floor, made once at a scale a little finer than the screen shows
-// it at first); a frame copies it to the screen as the camera stands, moved and scaled, and draws the names. The
-// people walk in the picture: each frame only the places round those who moved or changed are drawn anew (cut out,
-// everything there painted again in order), and one piece of the picture in turn, so that nothing late (a picture
-// just loaded) stays wrong for long.
+// Three sheets under the map's own canvas, which holds only the names in this version:
+// - the picture of the floor with all that stands on it and the people standing or sitting (the whole floor, made once
+//   at a scale a little finer than the screen shows it at first): a frame only puts it where the camera stands (the
+//   browser moves and scales it, nothing is painted or copied). A place in it is painted anew only when a person there
+//   sat down, got up, came or went (cut out, everything there painted again in order), and one piece of it in turn
+//   (one a frame in the first seconds, then one now and then), so that nothing late (a picture just loaded) stays
+//   wrong for long;
+// - those walking, on a clear canvas the size of the screen: each frame each walker is painted and, over them, what
+//   stands in front of them (drawBody); the walkers of the first floor's part seen from the second also cut by the
+//   second floor;
+// - the light of the hour, a sheet of its colour multiplied over both.
 const LQ_AREA = 3e6, // the picture, pixels at most
   LQ_FINE = 1.5, // the picture against the screen showing the whole floor
-  LQ_GRID = [8, 6]; // the pieces drawn anew in turn
-const scene = { c: null, g: null, view: null, key: "", x0: 0, y0: 0, k: 1, bg: "", drawn: new Map(), piece: 0 };
-let dirty = null, // the places to draw anew, in the shown floor's camera space (null: everything)
+  LQ_GRID = [8, 6], // the pieces drawn anew in turn
+  LQ_SOON = 6000, // ms after the picture is made: a piece every frame
+  LQ_LATER = 12; // then: a piece every so many frames
+const scene = {
+  c: null,
+  g: null,
+  view: null,
+  key: "",
+  x0: 0,
+  y0: 0,
+  k: 1,
+  drawn: new Map(),
+  piece: 0,
+  made: 0,
+  tick: 0,
+  place: "",
+  walk: null, // the walkers' canvas and its context
+  wg: null,
+  light: null, // the sheet of the hour's light, and its colour
+  tint: "",
+};
+let layer = 0, // what drawBody paints: 0 all (the full version), 1 the picture of the floor, 2 the walkers
+  dirty = null, // the places to draw anew, in the shown floor's camera space (null: everything)
   probing = null, // the people looked for, not drawn: person -> where and how
-  off = [0, 0]; // the storey drawn against the shown floor, in camera space
+  off = [0, 0], // the storey drawn against the shown floor, in camera space
+  under = []; // the walkers of the first floor's part just painted: their places, in the shown floor's camera space
+const flying = new Set(); // those on the flight between the floors, of the storey being drawn
+const walker = rb => !!rb.moving || flying.has(rb);
+// the floor's own boards, as one shape (what of the first floor's part the second floor covers)
+function floorsOf(rooms) {
+  const path = new Path2D();
+  for (const r of rooms) {
+    if (r.hole || !(r.w > 0 && r.d > 0)) continue;
+    const c = [
+      [r.i0, r.j0],
+      [r.i0 + r.w, r.j0],
+      [r.i0 + r.w, r.j0 + r.d],
+      [r.i0, r.j0 + r.d],
+    ].map(([i, j]) => px(i, j, 0));
+    path.moveTo(c[0][0], c[0][1]);
+    for (const q of c.slice(1)) path.lineTo(q[0], q[1]);
+    path.closePath();
+  }
+  return path;
+}
 function drawLight(t) {
   const one = app.worlds.get(1),
     low = app.world.n === 2 && one,
     ms = t * 1000,
     cam = app.cam,
+    screen = { cv: app.cv, W: app.W, H: app.H, dpr: app.dpr },
     tint = lightNow().tint || "";
   if (low) laptopsInUse(one, ms);
   laptopsInUse(app.world, ms);
   let tex = 0;
   for (const name in texNow) if (texNow[name]) tex++;
-  const key = [app.world.n, cam.a, app.W, app.H, app.dpr, tex, tint, lightNow().sun.toFixed(2)].join("|"),
+  const key = [app.world.n, cam.a, app.W, app.H, app.dpr, tex, lightNow().sun.toFixed(2)].join("|"),
     full = scene.view !== app.view || scene.key !== key;
+  if (!scene.c) {
+    const sheet = (tag, name) => {
+      const el = document.createElement(tag);
+      el.className = name;
+      el.setAttribute("aria-hidden", "true");
+      screen.cv.before(el);
+      return el;
+    };
+    scene.c = sheet("canvas", "floor-picture");
+    scene.g = scene.c.getContext("2d", { alpha: false });
+    scene.walk = sheet("canvas", "floor-walkers");
+    scene.wg = scene.walk.getContext("2d");
+    scene.light = sheet("div", "floor-light");
+  }
   if (full) {
     // (the floor's place with room for the tall walls, the storey under it and the glow of its edge)
     const [x0, y0, x1, y1] = app.view.bb,
       bw = x1 - x0 + 200,
       bh = y1 - y0 + 320,
-      k = Math.min(app.dpr * app.homeZ() * LQ_FINE, Math.sqrt(LQ_AREA / (bw * bh)));
-    if (!scene.c) {
-      scene.c = document.createElement("canvas");
-      scene.g = scene.c.getContext("2d", { alpha: false });
-    }
-    const w = Math.ceil(bw * k),
+      k = Math.min(app.dpr * app.homeZ() * LQ_FINE, Math.sqrt(LQ_AREA / (bw * bh))),
+      w = Math.ceil(bw * k),
       h = Math.ceil(bh * k);
     if (scene.c.width !== w || scene.c.height !== h) {
       scene.c.width = w;
       scene.c.height = h;
+      scene.c.style.width = `${w}px`;
+      scene.c.style.height = `${h}px`;
     }
-    Object.assign(scene, { view: app.view, key, x0: x0 - 100, y0: y0 - 160, k });
+    Object.assign(scene, { view: app.view, key, x0: x0 - 100, y0: y0 - 160, k, made: ms });
   }
   const { c, g, k } = scene,
     keep = { x: cam.x, y: cam.y, z: cam.z },
@@ -422,14 +544,15 @@ function drawLight(t) {
       if (low) drawStorey(one, t, STOREY * ZPX, true);
       drawBody(t);
     };
-  app.target = { cv: c, ctx: g, W: c.width, H: c.height };
+  // the picture of the floor: those standing and sitting looked for, the places that changed painted anew
+  app.target = { cv: c, ctx: g, W: c.width, H: c.height, dpr: 1 };
   cam.x = scene.x0 + c.width / 2 / k;
   cam.y = scene.y0 + c.height / 2 / k;
   cam.z = k;
-  app.bakeMore = !full;
+  app.bakeMore = true;
+  layer = 1;
   g.save();
   try {
-    // who is where now, against the picture
     const now = new Map();
     probing = now;
     bodies();
@@ -440,16 +563,18 @@ function drawLight(t) {
       for (const [rb, v] of now) {
         const was = scene.drawn.get(rb);
         if (!was) dirty.push(v.r);
-        else if (!v.sig || was.sig !== v.sig) dirty.push(was.r, v.r);
+        else if (was.sig !== v.sig) dirty.push(was.r, v.r);
       }
       for (const [rb, was] of scene.drawn) if (!now.has(rb)) dirty.push(was.r);
-      const [nx, ny] = LQ_GRID,
-        pw = c.width / k / nx,
-        ph = c.height / k / ny,
-        p = scene.piece++ % (nx * ny),
-        px0 = scene.x0 + (p % nx) * pw,
-        py0 = scene.y0 + Math.floor(p / nx) * ph;
-      dirty.push([px0, py0, px0 + pw, py0 + ph]);
+      if (ms - scene.made < LQ_SOON || scene.tick++ % LQ_LATER === 0) {
+        const [nx, ny] = LQ_GRID,
+          pw = c.width / k / nx,
+          ph = c.height / k / ny,
+          p = scene.piece++ % (nx * ny),
+          px0 = scene.x0 + (p % nx) * pw,
+          py0 = scene.y0 + Math.floor(p / nx) * ph;
+        dirty.push([px0, py0, px0 + pw, py0 + ph]);
+      }
       // (cut along whole pixels: no seams)
       const cut = new Path2D();
       for (const r of dirty) {
@@ -461,40 +586,53 @@ function drawLight(t) {
       g.clip(cut);
     }
     scene.drawn = now;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = app.sky;
-    g.fillRect(0, 0, c.width, c.height);
-    bodies();
-    // (the hour's light is in the picture)
-    if (tint) {
+    // (nobody changed and no piece is due: the picture stands as it is)
+    if (!dirty || dirty.length) {
       g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalCompositeOperation = "multiply";
-      g.fillStyle = tint;
+      g.fillStyle = app.sky;
       g.fillRect(0, 0, c.width, c.height);
-      g.globalCompositeOperation = "source-over";
+      bodies();
     }
   } finally {
     probing = null;
     dirty = null;
     g.restore();
+    Object.assign(cam, keep);
+  }
+  // those walking, as the camera stands
+  const walk = scene.walk,
+    wg = scene.wg;
+  if (walk.width !== screen.cv.width || walk.height !== screen.cv.height) {
+    walk.width = screen.cv.width;
+    walk.height = screen.cv.height;
+  }
+  wg.setTransform(1, 0, 0, 1, 0, 0);
+  wg.clearRect(0, 0, walk.width, walk.height);
+  app.target = { cv: walk, ctx: wg, W: screen.W, H: screen.H, dpr: screen.dpr };
+  layer = 2;
+  under = [];
+  try {
+    bodies();
+  } finally {
+    layer = 0;
+    under = [];
     app.target = null;
     Object.assign(cam, keep);
     app.setTurn(cam.a);
   }
-  if (full) {
-    // (the sky in the hour's light, for round the picture)
-    const d = g.getImageData(0, 0, 1, 1).data;
-    scene.bg = `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
-  }
-  // the screen: the picture as the camera stands, the names over it
+  // the picture put as the camera stands, the hour's light, the names on the map's own canvas
   const z = cam.z,
     d = app.dpr,
-    s = (d * z) / k;
+    place = `translate(${(app.W / 2 + (scene.x0 - cam.x) * z).toFixed(2)}px, ${(app.H / 2 + (scene.y0 - cam.y) * z).toFixed(2)}px) scale(${(z / k).toFixed(5)})`;
+  if (place !== scene.place) c.style.transform = scene.place = place;
+  if (tint !== scene.tint) {
+    scene.tint = tint;
+    scene.light.style.background = tint || "none";
+    scene.light.style.display = tint ? "" : "none";
+  }
   app.base = [d * z, d * (app.W / 2 - cam.x * z), d * (app.H / 2 - cam.y * z)];
   app.ctx.setTransform(1, 0, 0, 1, 0, 0);
-  app.ctx.fillStyle = scene.bg;
-  app.ctx.fillRect(0, 0, app.cv.width, app.cv.height);
-  app.ctx.drawImage(c, app.base[1] + scene.x0 * d * z, app.base[2] + scene.y0 * d * z, c.width * s, c.height * s);
+  app.ctx.clearRect(0, 0, app.cv.width, app.cv.height);
   drawNames();
   if (bakedPx > BAKE_MAX) trimBaked();
 }

@@ -28,11 +28,12 @@ export const FEATURES = {
 
 // The light version, for slow devices: the floor is one picture, made once and only moved and scaled with the camera
 // (not turned); the people walk over it, only the places round those moving drawn anew (building.js). None of the
-// moving extras; about 30 frames a second. At the same address as the full one. Which of the two:
+// moving extras. At the same address as the full one. A page shows one of the two from its start to its end, and
+// makes and draws nothing of the other: a change of version loads the page anew. Which of the two:
 // - as chosen in the settings (settings.js: high or low, kept), on any device;
-// - else by itself: the light one at once on a device that says it is small (2 GB of memory or two cores at most) or
-//   one found slow before (kept for a week, then looked at again), and while the map runs (app.js) when the full
-//   version's frames come slower than about 30 a second for a while: the map goes over to it as it stands.
+// - else by itself: the light one on a device that says it is small (2 GB of memory or two cores at most) or one found
+//   slow before (kept for a week, then looked at again); the full version looks at its frames while it runs (app.js)
+//   and, when they come slower than about 30 a second for a while, the page is loaded anew as the light one.
 // ?lq (and /lq) asks for the light version, ?lq=0 for the full one, this once, whatever is chosen or found.
 const KEPT = "office-v2-light",
   CHOSEN = "office-v2-quality",
@@ -64,56 +65,36 @@ const asked = (() => {
   }
 })();
 /** @type {"auto" | "high" | "low"} what the settings say */
-export let quality = kept(CHOSEN) === "high" ? "high" : kept(CHOSEN) === "low" ? "low" : "auto";
-export let LQ = false;
-/** may the map go over to the light version by itself? (not when the address or the settings say which) */
-export let lightByItself = asked === null && quality === "auto";
-const light = () => {
-  LQ = true;
-  for (const k of Object.keys(FEATURES)) if (!["minimap", "roofs", "floorRim"].includes(k)) FEATURES[k] = false;
+export const quality = kept(CHOSEN) === "high" ? "high" : kept(CHOSEN) === "low" ? "low" : "auto";
+/** may the full version find the device slow and give way to the light one? (not when the address or the settings say which) */
+export const lightByItself = asked === null && quality === "auto";
+// the page anew, the address no longer saying which version
+const again = () => {
+  const url = new URL(location.href);
+  url.searchParams.delete("lq");
+  location.replace(url.href);
 };
-const onLight = [];
-/** what to do when the map goes over to the light version as it stands (app.js: its canvas, its buttons) */
-export const whenLight = fn => onLight.push(fn);
-/** the light version from now on; found: the device found slow, so also at the next visits */
-export function goLight(found = true) {
-  if (LQ) return;
-  light();
-  if (found) keep(KEPT, String(Date.now()));
-  for (const fn of onLight) fn();
+/** the device found slow (app.js): the light version, now and at the next visits */
+export function goLight() {
+  keep(KEPT, String(Date.now()));
+  again();
 }
 /**
- * The settings' choice, kept. To the light version the map goes as it stands; back to the full one the page is loaded
- * anew (its extras are made as the page starts).
+ * The settings' choice, kept; the page is loaded anew with it.
  * @param {"auto" | "high" | "low"} v
  */
 export function setQuality(v) {
-  quality = v;
+  if (v === quality && asked === null) return;
   keep(CHOSEN, v === "auto" ? null : v);
-  // (the address no longer says which)
-  const url = new URL(location.href);
-  url.searchParams.delete("lq");
-  const again = () => location.replace(url.href);
-  if (v === "low") {
-    lightByItself = false;
-    history.replaceState(null, "", url.href);
-    return goLight(false);
-  }
-  if (v === "high") keep(KEPT, null);
-  if (LQ) return again();
-  history.replaceState(null, "", url.href);
-  lightByItself = v === "auto";
+  if (v === "high") keep(KEPT, null); // (found slow before: looked at again once the choice is "by itself")
+  again();
 }
-(() => {
-  if (asked !== null) {
-    if (asked) light();
-    return;
-  }
-  if (quality !== "auto") {
-    if (quality === "low") light();
-    return;
-  }
+/** the light version? */
+export const LQ = (() => {
+  if (asked !== null) return asked;
+  if (quality !== "auto") return quality === "low";
   const found = Date.now() - Number(kept(KEPT) || 0) < WEEK,
     nav = /** @type {any} */ (globalThis.navigator || {});
-  if (found || nav.deviceMemory <= 2 || nav.hardwareConcurrency <= 2) light();
+  return found || nav.deviceMemory <= 2 || nav.hardwareConcurrency <= 2;
 })();
+if (LQ) for (const k of Object.keys(FEATURES)) if (!["minimap", "roofs", "floorRim"].includes(k)) FEATURES[k] = false;
