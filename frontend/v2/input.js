@@ -91,11 +91,14 @@ export function hover(sx, sy) {
   app.tip.replaceChildren(
     Object.assign(document.createElement("b"), {
       textContent:
-        (rb.lessonTeacher || (rb.teacher && rb.realName)) && app.SHOW_TEACHER_NAMES
+        // (a worker: their trade, "Клинер")
+        rb.worker
           ? rb.person
-          : rb.teacher
-            ? "Учитель"
-            : "Студент",
+          : (rb.lessonTeacher || (rb.teacher && rb.realName)) && app.SHOW_TEACHER_NAMES
+            ? rb.person
+            : rb.teacher
+              ? "Учитель"
+              : "Студент",
     }),
     Object.assign(document.createElement("span"), {
       textContent: `${room.name || ""}${rb.lesson ? " · на уроке" : ""}${rb.moving ? " · идёт" : ""}`,

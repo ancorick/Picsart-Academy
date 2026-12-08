@@ -34,6 +34,7 @@ const plural = (n, one, few, many) => {
 // who a person is, as the logs name them
 export function whoOf(rb) {
   if (rb.staff) return { kind: "staff", name: rb.staff.name, role: rb.staff.role };
+  if (rb.worker) return { kind: "staff", name: rb.person, role: rb.person };
   if (rb.teacher || rb.lessonTeacher)
     return { kind: "teacher", name: rb.person && (rb.lessonTeacher || rb.realName) ? rb.person : `Учитель ${rb.no}` };
   return { kind: "student", name: `Студент ${rb.no}` };

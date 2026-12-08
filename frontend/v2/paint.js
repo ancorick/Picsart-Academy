@@ -309,7 +309,7 @@ const SEATED_BACK_FILTER = { "lead-dev": "brightness(0.3)" };
 // shows the camera, standing from the front.
 /** @type {[string, string][]} */
 export const WORKERS = [
-  ["friday-cleanup", "Уборщик"],
+  ["friday-cleanup", "Клинер"],
   ["incident-check", "Техник"],
   ["master", "Робот"],
 ];
