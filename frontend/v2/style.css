@@ -1497,3 +1497,24 @@ body {
 .floor-light {
   mix-blend-mode: multiply;
 }
+
+/* the frames' counter (perf.js, ?perf): a small dark plate at the top, in the middle */
+.perf {
+  position: fixed;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(8, 14, 28, 0.82);
+  color: #e8edf7;
+  font:
+    12px/1.45 ui-monospace,
+    "Cascadia Mono",
+    Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  pointer-events: none;
+}
