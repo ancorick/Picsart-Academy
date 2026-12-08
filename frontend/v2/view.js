@@ -1,13 +1,16 @@
 // The shapes for one turn of the camera: the floor's solids, pictures and people put in drawing order for the angle
 // the camera looks from, made again when it turns, and made ahead for the next turns. app.js's state: state.js.
 import { app } from "./state.js";
-import { FEATURES } from "./features.js";
+import { FEATURES, LQ } from "./features.js";
 import * as Reception from "./reception.js";
 import { WINDOWS1, WINDOWS2 } from "./windows.js";
 import { PX, ZPX, VC, VS, stretch, setStretch, px } from "./projection.js";
 import { orderShapes } from "./order.js";
 import { img, fresh, load, quarterOf, quarter, UNDER } from "./pictures.js";
 import { fitX } from "./building.js";
+import { alikeShape } from "./alike.js";
+import { bakeAhead, bakeStale, bakedPx, BAKE_MAX } from "./paint.js";
+import { bakeK } from "./intro.js";
 
 // ---------- the shapes for one turn of the camera ----------
 const CLOSED = /staff only/i; // a closed room, by its caption or name (floor.js)
@@ -75,7 +78,7 @@ function buildView(a) {
       const key = app.lowerMode ? `low${q}` : q;
       sh = kept.get(key);
       if (!sh) kept.set(key, (sh = app.solidShape(s, q)));
-    } else sh = app.solidShape(s, q);
+    } else sh = exactTurn ? app.solidShape(s, q) : alikeShape(s, q); // (turning: things alike painted once, alike.js)
     if (!sh && s.kind === "sprite") {
       // the picture is not here yet: plain shapes stand in for it
       const o = s.o;
@@ -348,6 +351,37 @@ export function prewarm() {
     if (jobs.length) idle(step, { timeout: 400 });
   };
   idle(step, { timeout: 400 });
+}
+// The pictures of the things in the views the camera may turn to (the other quarters of the floor shown, and of the
+// first floor's part under the second), painted ahead at the zoom now, a couple of milliseconds in each frame while
+// the camera stands (the map is never idle: its people walk in every frame): the first turn to a quarter ended with
+// frames of painting them (60–90 ms each). Only once the zoom has stood for a moment, and within part of the budget of
+// pictures (paint.js), so none is given back to be painted again in turn.
+let zoomWas = 0,
+  zoomSince = 0,
+  bakedFor = "";
+/** @param {number} ms the time to spend at most (one picture may take longer) */
+export function bakeSome(ms) {
+  const k = app.base[0],
+    now = performance.now();
+  if (k !== zoomWas) {
+    zoomWas = k;
+    zoomSince = now;
+    return;
+  }
+  if (LQ || bakeK() || now - zoomSince < 1000 || bakedPx > BAKE_MAX * 0.6) return;
+  const views = [...app.world.views.values()];
+  if (app.world.n === 2 && app.worlds.get(1)) views.push(...app.worlds.get(1).views.values());
+  // (all done for this zoom and these views: nothing to look through)
+  const at = `${k}|${views.map(v => v.made).join()}`;
+  if (at === bakedFor) return;
+  for (const v of views)
+    for (const s of v.shapes) {
+      if (!s.bake || !bakeStale(s, k)) continue;
+      if (performance.now() - now > ms) return; // (the rest in the next frames)
+      bakeAhead(s, k);
+    }
+  bakedFor = at;
 }
 
 // The building's outer edge, glowing softly like a white neon tube: a wide faint haze, a narrower brighter one, a

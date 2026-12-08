@@ -795,7 +795,6 @@ function boxesShape(piece, V) {
   const lod = V.lod || 0,
     all = piece.boxes,
     list = [],
-    sb = [],
     corners = [],
     bb = [Infinity, Infinity, -Infinity, -Infinity];
   // While the camera turns, the view of the whole piece is one straight (affine) map of x, y, z: each face of a box is
@@ -842,40 +841,137 @@ function boxesShape(piece, V) {
   const P = J ? J.at : px;
   const hid = hiddenFaces(piece),
     idx = [];
-  for (let bi = 0; bi < all.length; bi++) {
-    const box = all[bi];
-    const [x0, y0, x1, y1, z0, z1] = box.b;
-    const cs = [
-      P(x0, y0, z0),
-      P(x1, y0, z0),
-      P(x1, y1, z0),
-      P(x0, y1, z0),
-      P(x0, y0, z1),
-      P(x1, y0, z1),
-      P(x1, y1, z1),
-      P(x0, y1, z1),
-    ];
-    let r0 = Infinity,
-      r1 = Infinity,
-      r2 = -Infinity,
-      r3 = -Infinity;
-    for (let k = 0; k < 8; k++) {
-      const p = cs[k];
-      if (p[0] < r0) r0 = p[0];
-      if (p[1] < r1) r1 = p[1];
-      if (p[0] > r2) r2 = p[0];
-      if (p[1] > r3) r3 = p[1];
+  // A box shows on screen as a six-sided outline with its sides along the screen directions of x, y and z (the same
+  // for every box): two outlines overlap only if their spans across those three directions all overlap. Only such pairs
+  // are put in order (two boxes merely near each other, compared along an axis that does not part them on screen, gave
+  // orders that went round in rings: a shelf board came over the laptops on one half of a tier only).
+  const ex = [(VC - VS) * PX, ((VC + VS) * PX) / 2],
+    ey = [(-VS - VC) * PX, ((VC - VS) * PX) / 2];
+  const NS = [
+    [-ex[1], ex[0]],
+    [-ey[1], ey[0]],
+    [1, 0],
+  ].map(([u, v]) => {
+    const l = Math.hypot(u, v) || 1;
+    return [u / l, v / l];
+  });
+  // each box's reach on screen (SB: x0, y0, x1, y1) and its spans across those directions (SP: lo, hi of each)
+  const SB = new Float64Array(all.length * 4),
+    SP = new Float64Array(all.length * 6);
+  if (J) {
+    // While the camera turns the map is straight (affine): a box's reach along any direction on screen is the sum of
+    // its reaches along x, y and z, read off its sides with no corners made; the corners only for a grained box, whose
+    // faces are drawn as outlines
+    const { x: jx, y: jy, z: jz, o, cx, cy } = J,
+      // the screen's x, y and the three directions, each as base + a·x + b·y + c·z
+      L = [[1, 0], [0, 1], ...NS].map(([u, v]) => [
+        u * o[0] + v * o[1],
+        u * jx[0] + v * jx[1],
+        u * jy[0] + v * jy[1],
+        u * jz[0] + v * jz[1],
+      ]);
+    const reach = new Float64Array(10);
+    for (let bi = 0; bi < all.length; bi++) {
+      const box = all[bi],
+        b = box.b,
+        X0 = b[0] - cx,
+        X1 = b[2] - cx,
+        Y0 = b[1] - cy,
+        Y1 = b[3] - cy,
+        Z0 = b[4],
+        Z1 = b[5];
+      for (let k = 0; k < 5; k++) {
+        const [base, a, c, d] = L[k],
+          ax0 = a * X0,
+          ax1 = a * X1,
+          cy0 = c * Y0,
+          cy1 = c * Y1,
+          dz0 = d * Z0,
+          dz1 = d * Z1;
+        reach[2 * k] = base + (ax0 < ax1 ? ax0 : ax1) + (cy0 < cy1 ? cy0 : cy1) + (dz0 < dz1 ? dz0 : dz1);
+        reach[2 * k + 1] = base + (ax0 > ax1 ? ax0 : ax1) + (cy0 > cy1 ? cy0 : cy1) + (dz0 > dz1 ? dz0 : dz1);
+      }
+      const r0 = reach[0],
+        r2 = reach[1],
+        r1 = reach[2],
+        r3 = reach[3];
+      if (lod && r2 - r0 < lod && r3 - r1 < lod) continue;
+      const n = list.length;
+      SB[n * 4] = r0;
+      SB[n * 4 + 1] = r1;
+      SB[n * 4 + 2] = r2;
+      SB[n * 4 + 3] = r3;
+      for (let k = 0; k < 6; k++) SP[n * 6 + k] = reach[4 + k];
+      list.push(box);
+      if (box.grain && V.grain) {
+        const [x0, y0, x1, y1, z0, z1] = b;
+        corners.push([
+          P(x0, y0, z0),
+          P(x1, y0, z0),
+          P(x1, y1, z0),
+          P(x0, y1, z0),
+          P(x0, y0, z1),
+          P(x1, y0, z1),
+          P(x1, y1, z1),
+          P(x0, y1, z1),
+        ]);
+      } else corners.push(null);
+      idx.push(bi * 5);
+      if (r0 < bb[0]) bb[0] = r0;
+      if (r1 < bb[1]) bb[1] = r1;
+      if (r2 > bb[2]) bb[2] = r2;
+      if (r3 > bb[3]) bb[3] = r3;
     }
-    if (lod && r2 - r0 < lod && r3 - r1 < lod) continue;
-    list.push(box);
-    corners.push(cs);
-    sb.push([r0, r1, r2, r3]);
-    idx.push(bi * 5);
-    if (r0 < bb[0]) bb[0] = r0;
-    if (r1 < bb[1]) bb[1] = r1;
-    if (r2 > bb[2]) bb[2] = r2;
-    if (r3 > bb[3]) bb[3] = r3;
-  }
+  } else
+    for (let bi = 0; bi < all.length; bi++) {
+      const box = all[bi];
+      const [x0, y0, x1, y1, z0, z1] = box.b;
+      const cs = [
+        P(x0, y0, z0),
+        P(x1, y0, z0),
+        P(x1, y1, z0),
+        P(x0, y1, z0),
+        P(x0, y0, z1),
+        P(x1, y0, z1),
+        P(x1, y1, z1),
+        P(x0, y1, z1),
+      ];
+      let r0 = Infinity,
+        r1 = Infinity,
+        r2 = -Infinity,
+        r3 = -Infinity;
+      for (let k = 0; k < 8; k++) {
+        const p = cs[k];
+        if (p[0] < r0) r0 = p[0];
+        if (p[1] < r1) r1 = p[1];
+        if (p[0] > r2) r2 = p[0];
+        if (p[1] > r3) r3 = p[1];
+      }
+      if (lod && r2 - r0 < lod && r3 - r1 < lod) continue;
+      const m = list.length;
+      SB[m * 4] = r0;
+      SB[m * 4 + 1] = r1;
+      SB[m * 4 + 2] = r2;
+      SB[m * 4 + 3] = r3;
+      for (let k = 0; k < 3; k++) {
+        let lo = Infinity,
+          hi = -Infinity;
+        for (const [sx, sy] of cs) {
+          const dd = sx * NS[k][0] + sy * NS[k][1];
+          if (dd < lo) lo = dd;
+          if (dd > hi) hi = dd;
+        }
+        SP[m * 6 + 2 * k] = lo;
+        SP[m * 6 + 2 * k + 1] = hi;
+      }
+      list.push(box);
+      corners.push(cs);
+      idx.push(bi * 5);
+      if (r0 < bb[0]) bb[0] = r0;
+      if (r1 < bb[1]) bb[1] = r1;
+      if (r2 > bb[2]) bb[2] = r2;
+      if (r3 > bb[3]) bb[3] = r3;
+    }
   const n = list.length,
     topK = topLight * 0.98;
   const items = list.map(({ b, rgb: c, edge, add = 0, grain, lap, rider }, k) => {
@@ -944,49 +1040,28 @@ function boxesShape(piece, V) {
     if (B[5] <= A[4] + e) return 1;
     return 0;
   };
-  // A box shows on screen as a six-sided outline with its sides along the screen directions of x, y and z (the same
-  // for every box): two outlines overlap only if their spans across those three directions all overlap. Only such pairs
-  // are put in order (two boxes merely near each other, compared along an axis that does not part them on screen, gave
-  // orders that went round in rings: a shelf board came over the laptops on one half of a tier only).
-  const ex = [(VC - VS) * PX, ((VC + VS) * PX) / 2],
-    ey = [(-VS - VC) * PX, ((VC - VS) * PX) / 2];
-  const NS = [
-    [-ex[1], ex[0]],
-    [-ey[1], ey[0]],
-    [1, 0],
-  ].map(([u, v]) => {
-    const l = Math.hypot(u, v) || 1;
-    return [u / l, v / l];
-  });
-  const span = corners.map(cs => {
-    const r = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
-    for (const [sx, sy] of cs) {
-      for (let k = 0; k < 3; k++) {
-        const dd = sx * NS[k][0] + sy * NS[k][1];
-        if (dd < r[2 * k]) r[2 * k] = dd;
-        if (dd > r[2 * k + 1]) r[2 * k + 1] = dd;
-      }
-    }
-    return r;
-  });
   const touch = (i, j) => {
-    const a = span[i],
-      b = span[j];
-    for (let k = 0; k < 6; k += 2) if (a[k + 1] <= b[k] + 0.01 || b[k + 1] <= a[k] + 0.01) return false;
+    const a = i * 6,
+      b = j * 6;
+    for (let k = 0; k < 6; k += 2)
+      if (SP[a + k + 1] <= SP[b + k] + 0.01 || SP[b + k + 1] <= SP[a + k] + 0.01) return false;
     return true;
   };
   const succ = Array.from({ length: n }, () => []),
     indeg = new Int32Array(n);
   // the pairs that overlap on screen: boxes sorted by their left edge, each compared with those starting before its right
-  const byX = [...Array(n).keys()].sort((a, b) => sb[a][0] - sb[b][0]);
+  const byX = [...Array(n).keys()].sort((a, b) => SB[a * 4] - SB[b * 4]);
   for (let p = 0; p < n; p++) {
     const i = byX[p],
-      ri = sb[i];
+      i4 = i * 4,
+      ri1 = SB[i4 + 1],
+      ri2 = SB[i4 + 2],
+      ri3 = SB[i4 + 3];
     for (let q = p + 1; q < n; q++) {
       const j = byX[q],
-        rj = sb[j];
-      if (rj[0] >= ri[2] - 0.01) break;
-      if (rj[1] >= ri[3] - 0.01 || ri[1] >= rj[3] - 0.01 || !touch(i, j)) continue;
+        j4 = j * 4;
+      if (SB[j4] >= ri2 - 0.01) break;
+      if (SB[j4 + 1] >= ri3 - 0.01 || ri1 >= SB[j4 + 3] - 0.01 || !touch(i, j)) continue;
       let o = first(items[i].b, items[j].b);
       if (!o) o = items[i].d <= items[j].d ? -1 : 1;
       if (o < 0) {

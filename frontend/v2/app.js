@@ -31,7 +31,7 @@ import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js"
 import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding, inPart } from "./building.js";
 import { plates, cardBox, goRoom, nameOfPerson, goPerson, lessonsNow, setupNames } from "./names.js";
 import { GRAIN, SEATED_BACKS, setupPaint } from "./paint.js";
-import { exactTurn, currentView, prewarm } from "./view.js";
+import { exactTurn, currentView, prewarm, bakeSome } from "./view.js";
 import { img, load, COLUMN2, UNDER, FLIGHT, LANDING, flightOf, flightUp, extrasOf, setupPictures } from "./pictures.js";
 import { hover, setupInput } from "./input.js";
 import { office, syncLessons } from "./lessons.js";
@@ -284,6 +284,7 @@ function frame(now) {
   view = currentView();
   camera.settle(dt);
   draw(now / 1000);
+  if (!boot && cam.a === cam.aTo && !pendingCustom) bakeSome(2); // (the next quarters' pictures, ahead: view.js)
   drawEditing();
   fadeOver(cv, ctx, sky, now); // a floor changing: floorfade.js
   drawLeft(ctx, cam, W, H, dpr); // (or built: the frame of the floor left going, floorbuild.js)

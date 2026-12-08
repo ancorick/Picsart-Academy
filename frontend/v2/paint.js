@@ -181,13 +181,44 @@ function lapsOpen(s) {
   for (let k = 0; k < L.length; k++) key = (key * 2 + (L[k].on ? 1 : 0)) % 4503599627370449;
   return key;
 }
+// the zoom step of a thing's picture at the scale k (no bigger than 2048 pixels a side)
+function levelOf(s, k) {
+  const [x0, y0, x1, y1] = s.bb,
+    lvl = Math.pow(2, Math.ceil(Math.log2(k) * 4 - 1e-9) / 4);
+  return Math.min(lvl, 2048 / Math.max(1, x1 - x0 + 4), 2048 / Math.max(1, y1 - y0 + 4));
+}
+// a thing's picture painted (anew) at the zoom step lvl, with its laptops as they are now (sig)
+function bake(s, lvl, sig) {
+  const c = s.cache,
+    [x0, y0, x1, y1] = s.bb,
+    pad = 2,
+    w = Math.ceil((x1 - x0) * lvl) + pad * 2,
+    h = Math.ceil((y1 - y0) * lvl) + pad * 2;
+  const cv2 = (c && c.c) || document.createElement("canvas");
+  cv2.width = w;
+  cv2.height = h;
+  const g = cv2.getContext("2d");
+  g.setTransform(lvl, 0, 0, lvl, pad - x0 * lvl, pad - y0 * lvl);
+  g.lineWidth = 1 / lvl;
+  paint(s.parts, g);
+  bakedPx += w * h - (c ? c.px : 0);
+  s.cache = {
+    c: cv2,
+    lvl,
+    sig,
+    x: x0 - pad / lvl,
+    y: y0 - pad / lvl,
+    w: w / lvl,
+    h: h / lvl,
+    px: w * h,
+    used: app.frameNo,
+  };
+  bakedPics.add(s);
+}
 export function drawBaked(s) {
   // (a thing growing into its place in the first moments: its picture is of the camera's own scale, intro.js)
-  const k = bakeK() || app.base[0],
-    [x0, y0, x1, y1] = s.bb;
-  let lvl = Math.pow(2, Math.ceil(Math.log2(k) * 4 - 1e-9) / 4);
-  lvl = Math.min(lvl, 2048 / Math.max(1, x1 - x0 + 4), 2048 / Math.max(1, y1 - y0 + 4));
-  const c = s.cache,
+  const lvl = levelOf(s, bakeK() || app.base[0]),
+    c = s.cache,
     sig = lapsOpen(s),
     stale = !c || c.lvl !== lvl || c.sig !== sig;
   // (pictures are painted a few milliseconds' worth a frame: after a turn hundreds of things want theirs at once, and
@@ -199,34 +230,28 @@ export function drawBaked(s) {
     }
   } else if (stale) {
     const t0 = performance.now();
-    const pad = 2,
-      w = Math.ceil((x1 - x0) * lvl) + pad * 2,
-      h = Math.ceil((y1 - y0) * lvl) + pad * 2;
-    const cv2 = (c && c.c) || document.createElement("canvas");
-    cv2.width = w;
-    cv2.height = h;
-    const g = cv2.getContext("2d");
-    g.setTransform(lvl, 0, 0, lvl, pad - x0 * lvl, pad - y0 * lvl);
-    g.lineWidth = 1 / lvl;
-    paint(s.parts, g);
-    bakedPx += w * h - (c ? c.px : 0);
-    s.cache = {
-      c: cv2,
-      lvl,
-      sig,
-      x: x0 - pad / lvl,
-      y: y0 - pad / lvl,
-      w: w / lvl,
-      h: h / lvl,
-      px: w * h,
-      used: app.frameNo,
-    };
-    bakedPics.add(s);
+    bake(s, lvl, sig);
     app.bakeLeft -= performance.now() - t0;
   }
   const b = s.cache;
   b.used = app.frameNo;
   app.ctx.drawImage(b.c, b.x, b.y, b.w, b.h);
+}
+/**
+ * Has a thing no picture of the zoom step of the scale k (with its laptops as they are now)? (view.js: painted ahead)
+ * @param {any} s  @param {number} k
+ */
+export function bakeStale(s, k) {
+  const c = s.cache;
+  return !c || c.lvl !== levelOf(s, k) || c.sig !== lapsOpen(s);
+}
+/**
+ * A thing's picture painted ahead, for the scale k (view.js: the views the camera may turn to next, while the page
+ * is idle).
+ * @param {any} s  @param {number} k
+ */
+export function bakeAhead(s, k) {
+  bake(s, levelOf(s, k), lapsOpen(s));
 }
 // a picture at (x, y) in camera space, scaled by sc, maybe mirrored
 function blit(pic, meta, x, y, sc, flip) {

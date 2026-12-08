@@ -26,6 +26,7 @@ import {
 } from "./paint.js";
 import { currentView } from "./view.js";
 import { UNDER, FLIGHT } from "./pictures.js";
+import { paintAlike } from "./alike.js";
 import { LQ } from "./features.js";
 
 export let STOREY;
@@ -117,6 +118,11 @@ export function draw(t) {
   app.ctx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
   app.ctx.fillStyle = app.sky;
   app.ctx.fillRect(0, 0, app.W, app.H);
+  // (a frame of a turn: the pictures of things alike, before anything is drawn: alike.js)
+  if (app.cam.a !== app.cam.aTo) {
+    const z = app.cam.z;
+    paintAlike([app.dpr * z, app.dpr * (app.W / 2 - app.cam.x * z), app.dpr * (app.H / 2 - app.cam.y * z)], 1 / z);
+  }
   // the second floor shown: the first floor's part a storey down under it first
   const one = app.worlds.get(1),
     ms = t * 1000;
