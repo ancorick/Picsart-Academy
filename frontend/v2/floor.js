@@ -2,7 +2,7 @@
 // to draw, the marks, the laptops, the people (crowd.js). app.js gives what it has of its own to make them with
 // (createFloorBuilder) and draws what comes back.
 import { PIECES } from "../house-pieces.js";
-import { customObject } from "../house-floor.js";
+import { customObject, STUDENT_FRONT, STUDENT_BACK } from "../house-floor.js";
 import * as Reception from "./reception.js";
 import { createCrowd } from "./crowd.js";
 import { makeAFrameChair, makeCantileverChair, makeChair, makeNestChair, makeShellChair } from "./chair.js";
@@ -1148,19 +1148,35 @@ export function createFloorBuilder({
       }
       solids.push(...shapesOf(o, x0, y0, x1, y1));
     }
-    // people: v1's seats and walking
+    // people: v1's seats and walking. Half the students, every other seated one in the plan's order (the chairs of the
+    // others stay, free for anyone); their pictures dealt anew in turn, so every kind is still among them
+    let st = 0,
+      fs = 0,
+      bs = 0;
     const robots = !SHOW_PEOPLE
       ? []
-      : L.seats.map(s => ({
-          ...s,
-          seat: s,
-          desk: s.desk,
-          look: "idle",
-          room: s.room,
-          i: s.i,
-          j: s.j,
-          rest: 2 + Math.random() * 20,
-        }));
+      : L.seats
+          .filter(s => s.teacher || s.standing || s.patrol || st++ % 2 === 0)
+          .map(s => {
+            const sprite =
+              s.teacher || s.standing || s.patrol
+                ? s.sprite
+                : s.back
+                  ? STUDENT_BACK[bs++ % STUDENT_BACK.length]
+                  : STUDENT_FRONT[fs++ % STUDENT_FRONT.length];
+            return {
+              ...s,
+              seat: s,
+              desk: sprite === s.sprite ? s.desk : { ...s.desk, gear: sprite },
+              sprite,
+              backSprite: s.backSprite ? sprite : null,
+              look: "idle",
+              room: s.room,
+              i: s.i,
+              j: s.j,
+              rest: 2 + Math.random() * 20,
+            };
+          });
     // the floor's workers: nobody's chair theirs, never at a lesson, about the floor from room to room (crowd.js)
     if (robots.length)
       WORKERS.forEach(([sprite, label], k) => {

@@ -107,7 +107,7 @@ const OPEN = [
   ["general-e", "reception", "h", 410.4, 775.4, 867.3],
 ];
 
-const STUDENT_FRONT = [
+export const STUDENT_FRONT = [
   "commenter",
   "scout",
   "poster",
@@ -128,7 +128,7 @@ const STUDENT_FRONT = [
   "images-reviewer",
   "analyst-plain",
 ];
-const STUDENT_BACK = ["scout", "commenter", "poster", "checker", "joiner", "reels"];
+export const STUDENT_BACK = ["scout", "commenter", "poster", "checker", "joiner", "reels"];
 const TEACHER = ["ceo", "lead-dev", "learner", "friday-review", "rule-reviewer"];
 const TEACHER_COLOR = "#FACC15";
 
