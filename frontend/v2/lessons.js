@@ -60,6 +60,15 @@ async function fetchOffice(day, had, today) {
 const RESIDENTS = [
   { id: "resident:rafayel-zakharyan", name: "Rafayel Zakharyan", roleLabel: "", floor: 1, stay: "sofa" },
 ];
+// The staff the map always has at least (the office's list and the residents counted), and those who make them up when
+// the list is short: no one's name, their work instead
+const STAFF_MIN = 5;
+const OFFICE_STAFF = [
+  { id: "office:admin", name: "Администратор", roleLabel: "Персонал", floor: 1 },
+  { id: "office:coordinator", name: "Координатор", roleLabel: "Персонал", floor: 2 },
+  { id: "office:manager", name: "Менеджер по обучению", roleLabel: "Персонал", floor: 1 },
+  { id: "office:methodist", name: "Методист", roleLabel: "Персонал", floor: 2 },
+];
 // a resident's place on the floor w: { i, j, flip, back, stand } (which way they look: v1's flip and back)
 function stayOn(w, p) {
   const s = p.stay === "sofa" && w.L.bySofa;
@@ -75,6 +84,8 @@ function placeStaff(list) {
   for (const w of app.worlds.values())
     for (const rb of w.robots) if (rb.realName && !rb.ghost) has.add(nameKey(rb.realName));
   const all = [...list, ...RESIDENTS.filter(p => !has.has(nameKey(p.name)))];
+  // (fewer than STAFF_MIN in all: the office's own, named by their work, make up the rest)
+  all.push(...OFFICE_STAFF.slice(0, Math.max(0, STAFF_MIN - all.length)));
   const fl = p => p.floor || ([...String(p.id)].reduce((a, c) => a + c.charCodeAt(0), 0) % 2) + 1;
   for (const w of app.worlds.values())
     w.crowd.setStaff(all.filter(p => fl(p) === w.n).map(p => (p.stay ? { ...p, stay: stayOn(w, p) } : p)));

@@ -1179,7 +1179,8 @@ export function createFloorBuilder({
           });
     // the floor's workers: nobody's chair theirs, never at a lesson, about the floor from room to room (crowd.js)
     if (robots.length)
-      WORKERS.forEach(([sprite, label], k) => {
+      // (seven in the building: on the first floor, the larger, a second cleaner)
+      (n === 1 ? [...WORKERS, WORKERS[0]] : WORKERS).forEach(([sprite, label], k) => {
         const s = L.seats[0],
           id = `worker-${k + 1}`;
         robots.push({
