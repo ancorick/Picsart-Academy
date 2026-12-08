@@ -16,6 +16,8 @@ import { walkGridAll, findPath, roomAtPoint, SPEED, CELL } from "../house-walk.j
 // floor's people are on their way somewhere, not a quarter of them crossing the hall)
 const SIT = [45, 150],
   STAND = [10, 30],
+  WORK = [4, 12], // a worker's stop (the cleaner, the repairman, the robot about the floor: floor.js WORKERS)
+  CUP = 0.3, // of the people standing somewhere, about so many with a cup of coffee (all of them in a kitchen)
   STUDENTS = 10,
   STARTS_PER_STEP = 3;
 // a lesson's people hurry to it; the teacher paces slowly in front of the class, stopping a few seconds now and then
@@ -61,7 +63,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
       back: s.back,
       teacher: !!s.teacher && !s.standing,
     })),
-    ...L.spots.map(s => ({ ...s, kind: s.kind === "desk" ? "desk" : "stand" })),
+    ...L.spots.map(s => ({ ...s, kind: s.kind === "desk" ? "desk" : "stand", coffee: s.kind === "coffee" })),
   ];
   const held = new Map(); // place -> the person sitting there or walking to it
   const sizeOf = new Map(); // room name -> how many places it has
@@ -261,7 +263,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
   }
   // who may go to the other floor: a student or a teacher free of lessons (a teacher with a room of their own goes only
   // when called to a lesson there, send), not one of the office's staff, not somebody leaving or away
-  const mayTravel = rb => !rb.staff && !rb.absent && !rb.lesson && !rb.gone && !rb.ghost && !rb.coming;
+  const mayTravel = rb => !rb.staff && !rb.worker && !rb.absent && !rb.lesson && !rb.gone && !rb.ghost && !rb.coming;
   // a person leaves this floor for good (the stairs took them) / comes to it at a point of the floor, and goes on
   // from there as anybody (hurry: called to a lesson, they set off at once)
   function take(rb) {
@@ -358,6 +360,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
   // a free place for a person to wander to: anywhere but a room with a lesson on, a near one about half the time
   // (a teacher's desk is only for the teacher at a lesson; a teacher keeps out of the classrooms between lessons)
   function wanderPlace(rb) {
+    if (rb.worker) return workerPlace(rb);
     // (a teacher with a room of their own stays in it, from place to place there)
     const home = homeOf(rb);
     if (home) {
@@ -405,6 +408,32 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
     }
     return best;
   }
+  // A worker's next stop (the cleaner, the repairman, the robot about the floor): a spot of open floor in any room
+  // without a lesson on, the rooms by how much floor they have, a near one rather than a far one, nobody's place
+  function workerPlace(rb) {
+    const rooms = [...new Set(L.rooms.filter(r => r.name && !r.hole).map(r => r.name))].filter(n => !lessons.has(n));
+    let best = null,
+      bs = Infinity;
+    for (let k = 0; k < 6 && rooms.length; k++) {
+      const cells = roomFloor(rooms[Math.floor(rng() * rooms.length)]);
+      if (!cells.length) continue;
+      const c = cells[Math.floor(rng() * cells.length)];
+      if (held.has(c) || c === rb.place) continue;
+      const s = Math.hypot(c.i - rb.i, c.j - rb.j) / 160 + rng() * 0.3;
+      if (s < bs) {
+        bs = s;
+        best = c;
+      }
+    }
+    return best;
+  }
+  // (standing somewhere, not at a lesson: a cup of coffee in hand now and then, always at a coffee point or in a kitchen)
+  const cupAt = (rb, p) =>
+    !!p &&
+    !rb.worker &&
+    !rb.lesson &&
+    p.kind !== "desk" &&
+    (p.coffee || /kitchen/i.test(nameOf(p.room) || "") || rng() < CUP);
   // the place a lesson's person goes to in its room (the teacher: the teacher's desk if the room has one)
   function lessonPlace(rb, room) {
     const free = places.filter(p => nameOf(p.room) === room && (!held.has(p) || held.get(p) === rb));
@@ -445,7 +474,8 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
     rb.turnBack = false;
     rb.sitAt = p.kind === "desk" ? p : null;
     rb.pose = rb.sitAt ? "desk" : null;
-    rb.wait = rb.lesson ? (rb.lessonTeacher ? between(PAUSE) : 2) : between(rb.sitAt ? SIT : STAND);
+    rb.wait = rb.lesson ? (rb.lessonTeacher ? between(PAUSE) : 2) : between(rb.worker ? WORK : rb.sitAt ? SIT : STAND);
+    rb.cup = cupAt(rb, p);
   }
   function settle() {
     const roomHere = rb => {
@@ -483,7 +513,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
   function setLessons(live, now = false) {
     const next = new Map(),
       busy = new Set();
-    const students = robots.filter(rb => !rb.teacher && !rb.staff && !rb.ghost),
+    const students = robots.filter(rb => !rb.teacher && !rb.staff && !rb.worker && !rb.ghost),
       teachers = robots.filter(rb => rb.teacher && !rb.ghost);
     const pick = (list, key, n) =>
       list
@@ -593,6 +623,12 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
       if (rb.turnBack) {
         rb.turnBack = false;
         rb.wait = 0;
+      }
+      // (a worker, nobody's chair theirs: from the first moment at a spot of open floor somewhere)
+      if (rb.worker && !rb.place && !rb.ghost) {
+        const p = workerPlace(rb);
+        if (p) put(rb, p);
+        continue;
       }
       // one who is always in one place (a resident, setStaff: sitting or standing there; post: that place, not the
       // plan's own `stay` of a seat): there for good; given that
@@ -728,7 +764,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
     }
     const r = roomAtPoint(L, rb.i, rb.j);
     if (r) {
-      if (log && r.id !== rb.room && r.name !== nameOf(rb.room))
+      if (log && !rb.worker && r.id !== rb.room && r.name !== nameOf(rb.room))
         log({ type: "move", rb, from: nameOf(rb.room), to: r.name, why: rb.why || "walk" });
       rb.room = r.id;
       rb.out = false;
@@ -760,7 +796,8 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
     }
     rb.sitAt = p && p.kind === "desk" ? p : null;
     rb.pose = rb.sitAt ? "desk" : null;
-    rb.wait = between(rb.sitAt ? SIT : STAND);
+    rb.wait = between(rb.worker ? WORK : rb.sitAt ? SIT : STAND);
+    rb.cup = cupAt(rb, p);
     if (rb.lessonTeacher && rb.lesson && p && nameOf(p.room) === rb.lesson)
       rb.wait = between(rb.sitAt ? AT_DESK : PAUSE);
     if (!rb.lesson && p && lessonRoomOf(p)) rb.wait = rng() * 2; // came in just as a lesson began there: goes out
@@ -847,7 +884,8 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
         rb.post = null;
       }
     const taken = new Set(robots.filter(rb => rb.staff).map(rb => rb.staff.id));
-    const free = () => robots.filter(rb => !rb.teacher && !rb.staff && !rb.lesson && !rb.absent && !rb.ghost);
+    const free = () =>
+      robots.filter(rb => !rb.teacher && !rb.staff && !rb.worker && !rb.lesson && !rb.absent && !rb.ghost);
     for (const [id, p] of want) {
       const own = robots.find(rb => rb.staff && rb.staff.id === id);
       const stay = stayPlace(id, p.stay);

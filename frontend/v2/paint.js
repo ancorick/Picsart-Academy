@@ -304,6 +304,25 @@ const SEATED_BACK = {
   researcher: "scout",
 };
 const SEATED_BACK_FILTER = { "lead-dev": "brightness(0.3)" };
+// The floor's workers (floor.js, crowd.js): a cleaner with a broom, a repairman in a hard hat, and a plain white robot
+// about the floor, the only one with pictures of itself from six sides (MASTER): walking it is seen from the side it
+// shows the camera, standing from the front.
+/** @type {[string, string][]} */
+export const WORKERS = [
+  ["friday-cleanup", "Уборщик"],
+  ["incident-check", "Техник"],
+  ["master", "Робот"],
+];
+export const WORKER_COLOR = "#94a3b8";
+export const MASTER = ["front", "front-left", "left", "right", "back", "back-right"];
+// the white robot walking: its picture by the way it goes on screen (sx, sy), and whether it is mirrored
+function masterSide(sx, sy) {
+  const ax = Math.abs(sx),
+    ay = Math.abs(sy);
+  if (ax > 2 * ay) return [sx > 0 ? "master-right" : "master-left", false];
+  if (sy > 0) return ax * 2 < ay ? ["master-front", false] : ["master-front-left", sx > 0];
+  return ax * 2 < ay ? ["master-back", false] : ["master-back-right", sx < 0];
+}
 export function drawRobot(rb, t, q) {
   // a person sitting at a chair faces its table (the chair's own way); one moving along a bench sits on it, facing
   // its table (scootOn); anyone else stands
@@ -326,12 +345,16 @@ export function drawRobot(rb, t, q) {
       if (sx * sx + sy * sy > 1e-6) {
         rb.away = sy < 0;
         rb.right = sx > 0;
+        if (sp === "master") rb.side = masterSide(sx, sy);
       }
     }
     rb.was = { x, y, a: app.cam.a };
     const k = Math.floor(t * 4) % 2;
-    name = rb.away ? (av ? `${av}-away${k ? 1 : 2}` : "master-back-right") : `${sp}-${k ? "walk1" : "walk2"}`;
-    flip = rb.away ? !rb.right : rb.right;
+    if (sp === "master") [name, flip] = rb.side || ["master-front", false];
+    else {
+      name = rb.away ? (av ? `${av}-away${k ? 1 : 2}` : "master-back-right") : `${sp}-${k ? "walk1" : "walk2"}`;
+      flip = rb.away ? !rb.right : rb.right;
+    }
     lift = Math.abs(Math.sin(t * 8)) * 1.5;
   } else {
     rb.was = null;
@@ -347,7 +370,8 @@ export function drawRobot(rb, t, q) {
     if (seated) {
       // facing the camera: typing; turned away: sitting seen from behind, their own picture of it or the one of the
       // person most like them (a front picture there put the laptop they look at behind them, under them)
-      if (du + dv > 0) name = `${sp}-typing`;
+      // (on the hall's sofa, facing the camera: sitting at ease, no laptop)
+      if (du + dv > 0) name = desk.sofa && PIECES[`${sp}-sofa`] ? `${sp}-sofa` : `${sp}-typing`;
       else if (PIECES[`${sp}-back`]) name = `${sp}-back`;
       else {
         name = `${SEATED_BACK[rb.sprite] || "joiner"}-back`;
@@ -355,14 +379,15 @@ export function drawRobot(rb, t, q) {
       }
       h = ROBOT_H * 0.84;
       lift = 9;
-    } else name = `${sp}-idle`;
+    } else if (sp === "master") name = "master-front";
+    else name = rb.cup && PIECES[`${sp}-coffee`] ? `${sp}-coffee` : `${sp}-idle`;
   }
   // only v1's robots: a pose without its picture (or not loaded yet) shows the person standing, as v1 does, and a
   // person with no picture at all is not drawn
   let meta = PIECES[name],
     pic = meta && picture(name, filter, rb.color);
   if (!pic) {
-    name = `${sp}-idle`;
+    name = sp === "master" ? "master-front" : `${sp}-idle`;
     meta = PIECES[name];
     pic = meta && picture(name, null, rb.color);
     h = ROBOT_H;

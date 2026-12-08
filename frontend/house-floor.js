@@ -123,6 +123,10 @@ const STUDENT_FRONT = [
   "developer",
   "finance",
   "critic",
+  "text-reviewer",
+  "layout-reviewer",
+  "images-reviewer",
+  "analyst-plain",
 ];
 const STUDENT_BACK = ["scout", "commenter", "poster", "checker", "joiner", "reels"];
 const TEACHER = ["ceo", "lead-dev", "learner", "friday-review", "rule-reviewer"];

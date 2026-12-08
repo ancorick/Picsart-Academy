@@ -10,6 +10,7 @@ import { makeCooler, makeBin as makeCupBin, makeCupHolder } from "./cooler.js";
 import { makeFence } from "./fence.js";
 import { pane } from "./glass.js";
 import { ROOFS, LID } from "./roof.js";
+import { WORKERS, WORKER_COLOR, MASTER } from "./paint.js";
 
 export function createFloorBuilder({
   M,
@@ -1160,9 +1161,37 @@ export function createFloorBuilder({
           j: s.j,
           rest: 2 + Math.random() * 20,
         }));
-    for (const rb of robots) for (const k of ["idle", "typing", "walk1", "walk2"]) load(`${rb.sprite}-${k}`);
+    // the floor's workers: nobody's chair theirs, never at a lesson, about the floor from room to room (crowd.js)
+    if (robots.length)
+      WORKERS.forEach(([sprite, label], k) => {
+        const s = L.seats[0],
+          id = `worker-${k + 1}`;
+        robots.push({
+          desk: { id, role: "worker", label, short: label, state: "idle", gear: sprite },
+          id,
+          room: s.room,
+          i: s.i,
+          j: s.j,
+          flip: false,
+          back: false,
+          sprite,
+          backSprite: null,
+          color: WORKER_COLOR,
+          tag: "",
+          platform: "floor",
+          person: label,
+          teacher: false,
+          worker: true,
+          seat: null,
+          look: "idle",
+          rest: 0,
+        });
+      });
+    for (const rb of robots)
+      for (const k of ["idle", "typing", "walk1", "walk2", "coffee", "sofa", "back"])
+        if (PIECES[`${rb.sprite}-${k}`]) load(`${rb.sprite}-${k}`);
     for (const k of SEATED_BACKS) load(`${k}-back`);
-    load("master-back-right");
+    for (const k of MASTER) load(`master-${k}`);
     // floor 1: a vase of flowers drawn in code (vase.js) at the end of the lounge by the green armchairs; people walk
     // round it like round any furniture
     if (REC) {
@@ -1370,6 +1399,24 @@ export function createFloorBuilder({
       const under = (i, j) =>
         sofa.blockers.some(b => Math.abs(i - b.ci) < b.L / 2 + 0.3 && Math.abs(j - b.cj) < b.D / 2 + 0.3);
       L.spots = L.spots.filter(sp => !under(sp.i, sp.j));
+      // places to sit on it, along both sides, a body's width apart (sitting there, the sofa's own pose: paint.js),
+      // facing out from the back; none just behind the resident standing by its middle
+      for (const side of [-1, 1])
+        for (let f = 0.08; f < 0.95; f += 0.105) {
+          if (side === -1 && Math.abs(f - 0.55) < 0.06) continue;
+          const s = sofa.seat(f, side, 0.5),
+            [fi, fj] = s.face,
+            flip = Math.abs(fi) > Math.abs(fj);
+          L.spots.push({
+            kind: "desk",
+            room: "general-s",
+            i: s.i,
+            j: s.j,
+            flip,
+            back: (flip ? fi : fj) < 0,
+            sofa: true,
+          });
+        }
     }
     if (X.SCREEN) {
       solids.push(X.SCREEN.piece, X.RACK.piece);
