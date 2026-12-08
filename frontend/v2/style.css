@@ -1359,3 +1359,118 @@ body {
     transition: none;
   }
 }
+
+/* ---------- the settings (settings.js) ----------
+   A round button at the top left, of the buttons' family; under it a small card: the picture's quality, one of three. */
+.settings-btn {
+  position: fixed;
+  left: 16px;
+  top: 16px;
+  z-index: 3;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.9);
+  -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  backdrop-filter: blur(10px) saturate(1.3);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.65),
+    0 8px 22px rgba(8, 16, 38, 0.3),
+    0 1px 3px rgba(8, 16, 38, 0.16);
+  color: #48526a;
+  cursor: pointer;
+  transition:
+    background-color 0.16s,
+    color 0.16s;
+}
+.settings-btn:hover,
+.settings-btn[aria-expanded="true"] {
+  background: #fff;
+  color: #28304a;
+}
+.settings-btn:focus-visible,
+.settings button:focus-visible {
+  outline: 2px solid rgb(40 48 70 / 0.7);
+  outline-offset: 2px;
+}
+.settings {
+  position: fixed;
+  left: 16px;
+  top: 64px;
+  z-index: 4;
+  width: min(280px, calc(100vw - 24px));
+  padding: 14px;
+  background: #fff;
+  color: var(--ink, #1b2130);
+  border-radius: 16px;
+  font-size: 13px;
+  box-shadow:
+    0 14px 36px rgba(8, 16, 38, 0.34),
+    0 2px 6px rgba(8, 16, 38, 0.14);
+}
+.settings[hidden] {
+  display: none;
+}
+.st-head {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.st-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.st-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid #e7eaf1;
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.st-list button span {
+  font-weight: 600;
+}
+.st-list button small {
+  color: #6b7488;
+  font-size: 12px;
+}
+.st-list button:hover {
+  background: #f5f7fb;
+}
+.st-list button[aria-checked="true"] {
+  border-color: #6366f1;
+  background: #eef0ff;
+  box-shadow: inset 0 0 0 1px #6366f1;
+}
+.st-note {
+  margin: 10px 2px 0;
+  color: #6b7488;
+  font-size: 12px;
+}
+/* a phone: the button in the corner, the lessons' pill beside it */
+@media (max-width: 600px) {
+  .settings-btn {
+    left: 8px;
+    top: 8px;
+  }
+  .settings {
+    left: 8px;
+    top: 56px;
+  }
+  .now:not(.open) {
+    left: 56px;
+  }
+}

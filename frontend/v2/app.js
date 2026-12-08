@@ -11,7 +11,7 @@
 // The camera eases: wheel and buttons zoom smoothly round the pointer, a drag follows the hand and glides on.
 import { floorLayout, floorLayout2, defaultItems, defaultItems2, S } from "../house-floor.js";
 import { createLogs } from "./logs.js";
-import { LQ, lightByItself, goLight } from "./features.js";
+import { LQ, lightByItself, goLight, whenLight } from "./features.js";
 import { ZPX, CX, CY, setTurn as turnTo, setCentre, setStretch, px, unproject } from "./projection.js";
 import { createFlights } from "./flights.js";
 import { setOfficeMap } from "./officeMap.js";
@@ -317,10 +317,7 @@ function watchPace(now, gap) {
   const mid = pace.sort((a, b) => a - b)[30];
   pace = [];
   slowRuns = mid > 30 ? slowRuns + 1 : 0;
-  if (slowRuns < 2) return;
-  goLight();
-  lightHud();
-  resize();
+  if (slowRuns >= 2) goLight();
 }
 function resize() {
   const fitted = view && Math.abs(cam.z / homeZ() - 1) < 0.02;
@@ -385,6 +382,10 @@ function lightHud() {
   group.style.display = "none";
 }
 if (LQ) lightHud();
+whenLight(() => {
+  lightHud();
+  resize();
+});
 
 // ---------- the logs: rooms now, the day's lessons, what people do ----------
 // where people leave a floor and come in again (metres): the main door, the stairs

@@ -28,14 +28,30 @@ export const FEATURES = {
 
 // The light version, for slow devices: the floor is one picture, made once and only moved and scaled with the camera
 // (not turned); the people walk over it, only the places round those moving drawn anew (building.js). None of the
-// moving extras; about 30 frames a second. At the same address as the full one, chosen by itself:
-// - at once, on a device that says it is small (2 GB of memory or two cores at most), or one found slow before (kept
-//   for a week, then looked at again);
-// - while the map runs (app.js): the full version's frames coming slower than about 30 a second for a while, the map
-//   goes over to the light one as it stands.
-// ?lq (and /lq) asks for the light version, ?lq=0 for the full one whatever the device (and forgets what was found).
+// moving extras; about 30 frames a second. At the same address as the full one. Which of the two:
+// - as chosen in the settings (settings.js: high or low, kept), on any device;
+// - else by itself: the light one at once on a device that says it is small (2 GB of memory or two cores at most) or
+//   one found slow before (kept for a week, then looked at again), and while the map runs (app.js) when the full
+//   version's frames come slower than about 30 a second for a while: the map goes over to it as it stands.
+// ?lq (and /lq) asks for the light version, ?lq=0 for the full one, this once, whatever is chosen or found.
 const KEPT = "office-v2-light",
+  CHOSEN = "office-v2-quality",
   WEEK = 7 * 24 * 3600 * 1000;
+const kept = key => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const keep = (key, v) => {
+  try {
+    if (v === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, v);
+  } catch {
+    /* not kept */
+  }
+};
 const asked = (() => {
   try {
     const q = new URLSearchParams(location.search);
@@ -47,40 +63,57 @@ const asked = (() => {
     return null;
   }
 })();
+/** @type {"auto" | "high" | "low"} what the settings say */
+export let quality = kept(CHOSEN) === "high" ? "high" : kept(CHOSEN) === "low" ? "low" : "auto";
 export let LQ = false;
-/** may the map go over to the light version by itself? (not when the address says which) */
-export const lightByItself = asked === null;
+/** may the map go over to the light version by itself? (not when the address or the settings say which) */
+export let lightByItself = asked === null && quality === "auto";
 const light = () => {
   LQ = true;
   for (const k of Object.keys(FEATURES)) if (!["minimap", "roofs", "floorRim"].includes(k)) FEATURES[k] = false;
 };
-/** the device found slow: the light version from now on, and at the next visits */
-export function goLight() {
+const onLight = [];
+/** what to do when the map goes over to the light version as it stands (app.js: its canvas, its buttons) */
+export const whenLight = fn => onLight.push(fn);
+/** the light version from now on; found: the device found slow, so also at the next visits */
+export function goLight(found = true) {
   if (LQ) return;
   light();
-  try {
-    localStorage.setItem(KEPT, String(Date.now()));
-  } catch {
-    /* not kept */
+  if (found) keep(KEPT, String(Date.now()));
+  for (const fn of onLight) fn();
+}
+/**
+ * The settings' choice, kept. To the light version the map goes as it stands; back to the full one the page is loaded
+ * anew (its extras are made as the page starts).
+ * @param {"auto" | "high" | "low"} v
+ */
+export function setQuality(v) {
+  quality = v;
+  keep(CHOSEN, v === "auto" ? null : v);
+  // (the address no longer says which)
+  const url = new URL(location.href);
+  url.searchParams.delete("lq");
+  const again = () => location.replace(url.href);
+  if (v === "low") {
+    lightByItself = false;
+    history.replaceState(null, "", url.href);
+    return goLight(false);
   }
+  if (v === "high") keep(KEPT, null);
+  if (LQ) return again();
+  history.replaceState(null, "", url.href);
+  lightByItself = v === "auto";
 }
 (() => {
   if (asked !== null) {
     if (asked) light();
-    else
-      try {
-        localStorage.removeItem(KEPT);
-      } catch {
-        /* nothing kept */
-      }
     return;
   }
-  let found = false;
-  try {
-    found = Date.now() - Number(localStorage.getItem(KEPT) || 0) < WEEK;
-  } catch {
-    /* nothing kept */
+  if (quality !== "auto") {
+    if (quality === "low") light();
+    return;
   }
-  const nav = /** @type {any} */ (globalThis.navigator || {});
+  const found = Date.now() - Number(kept(KEPT) || 0) < WEEK,
+    nav = /** @type {any} */ (globalThis.navigator || {});
   if (found || nav.deviceMemory <= 2 || nav.hardwareConcurrency <= 2) light();
 })();
