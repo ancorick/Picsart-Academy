@@ -26,6 +26,7 @@ import { setupMinimap, drawMinimap } from "./minimap.js";
 import { boot, bootStep } from "./boot.js";
 import { startIntro } from "./intro.js";
 import { hudIn } from "./hudin.js";
+import { sayHello } from "./hello.js";
 import { building, keepFrame, beginBuild, drawLeft } from "./floorbuild.js";
 import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
 import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding, inPart } from "./building.js";
@@ -294,6 +295,7 @@ function frame(now) {
     if (!boot) {
       startIntro(); // the card gone: the map comes piece by piece, intro.js
       hudIn(); // … and the buttons after it, one group after another: hudin.js
+      sayHello(); // … and, on a first visit on a computer, how the map is handled: hello.js
     }
   }
   // the tooltip follows the person under the pointer, also when they walk

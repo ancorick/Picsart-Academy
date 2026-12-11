@@ -24,6 +24,8 @@ export const FEATURES = {
   // the first moments: the floor, the walls, the furniture, the people and the plates come one after another, each
   // growing a little past its size and springing back (intro.js)
   intro: true,
+  // a first visit on a computer: a card at the bottom left says how the map is handled, once (hello.js)
+  hello: true,
 };
 
 // The light version, for slow devices: the floor is one picture, made once and only moved and scaled with the camera
