@@ -1,6 +1,7 @@
-// A trial: the map drawn by WebGL (three.js), only with ?gl in the address. app.js asks for this module then, and
-// only then (the lines of app.js marked "GL"); without ?gl nothing of it is loaded or run. To take the trial away:
-// this folder and those lines.
+// The map drawn by WebGL (three.js), as it is shown to all: app.js asks for this module unless ?old is in the address
+// (the lines of app.js marked "GL"); with ?old nothing of it is loaded or run, the map is its former version, the 2D
+// canvas's. Where WebGL does not work here (none given, lost and not given back, a shader the card cannot make) this
+// module loads the page anew with ?old (toOld). To take it away: this folder and those lines.
 //
 // The floor, its walls and furniture and its people are drawn by the graphics card from the same data (floor.js,
 // crowd.js) and with the same projection as the 2D map (projection.js: a point of the floor to a point of the screen),
@@ -18,7 +19,6 @@ const V = new URL(import.meta.url).search;
 const [
   THREE,
   { app },
-  { LQ },
   P,
   Pics,
   B,
@@ -32,10 +32,10 @@ const [
   { introTick },
   In,
   Both,
+  { NO_GL },
 ] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
-  import(`../features.js${V}`),
   import(`../projection.js${V}`),
   import(`../pictures.js${V}`),
   import(`../building.js${V}`),
@@ -49,18 +49,15 @@ const [
   import(`../intro.js${V}`),
   import(`./intro.js${V}`),
   import(`../both.js${V}`),
+  import(`./nogl.js${V}`),
 ]);
 const { px } = P,
   { quarterOf, UNDER, FLIGHT } = Pics,
-  { U, OTHER, buildFloorMeshes, lowerOf, otherOf, rgbaOf, lapsOf, hopsOf, popsOf } = S;
+  { U, OTHER, buildFloorMeshes, lowerOf, otherOf, rgbaOf, lapsOf, hopsOf, popsOf, clampsOf } = S;
 
-// (the trial draws the full map: the light version asked for by itself is set aside for it)
-if (LQ) {
-  const url = new URL(location.href);
-  url.searchParams.set("lq", "0");
-  location.replace(url.href);
-}
-let failed = false, // (no WebGL here: the page is being loaded anew without ?gl)
+// (the light version, ?lq or chosen by itself, features.js: the trial draws it as the 2D map has it, by what reads LQ
+// there, app.js (not turned) and the map's own modules it draws with (the moving extras off, FEATURES))
+let failed = false, // (WebGL does not work here: the page is being loaded anew with ?old, toOld)
   renderer = null,
   camera = null,
   scene = null,
@@ -84,6 +81,30 @@ const meshesOf = w => {
 let inPart = null,
   inPartExactly = null;
 
+const LOST_WAIT = 5000; // ms: how long WebGL, lost, is waited for
+/**
+ * WebGL does not work here: the page loaded anew as the map's former version (?old: app.js), and a word left for it
+ * to say so (gl/nogl.js). Once: the frames stop meanwhile (failed).
+ * @param {string} why @param {any} [e]
+ */
+function toOld(why, e) {
+  if (failed) return;
+  failed = true;
+  console.error("[gl]", why, e ?? "");
+  try {
+    sessionStorage.setItem(NO_GL, "1");
+  } catch {
+    /* said in the console only */
+  }
+  // (the address's own words kept as they are written, ?gl of the old links left out)
+  const url = new URL(location.href),
+    kept = url.search
+      .slice(1)
+      .split("&")
+      .filter(w => w && !["gl", "old"].includes(decodeURIComponent(w.split("=")[0])));
+  url.search = [...kept, "old"].join("&");
+  location.replace(url.href);
+}
 function setup() {
   glcv = document.createElement("canvas");
   glcv.id = "map-gl";
@@ -107,14 +128,28 @@ function setup() {
       powerPreference: "high-performance",
     });
   } catch (e) {
-    // (no WebGL here: the page as it always is)
-    console.error("[gl] no WebGL:", e);
-    const url = new URL(location.href);
-    url.searchParams.delete("gl");
-    location.replace(url.href);
-    failed = true;
+    toOld("no WebGL:", e);
     return false;
   }
+  // (a program the card cannot make: three.js says so here, the frames would come without it)
+  renderer.debug.onShaderError = (
+    /** @type {WebGL2RenderingContext} */ gl,
+    /** @type {WebGLProgram} */ program,
+    /** @type {WebGLShader} */ vs,
+    /** @type {WebGLShader} */ fs,
+  ) =>
+    toOld("a shader could not be made here:", [
+      gl.getProgramInfoLog(program),
+      gl.getShaderInfoLog(vs),
+      gl.getShaderInfoLog(fs),
+    ]);
+  // (WebGL lost: the browser may give it back, three.js then makes all anew; not given back in LOST_WAIT, ?old)
+  /** @type {ReturnType<typeof setTimeout> | undefined} */ let lost;
+  glcv.addEventListener("webglcontextlost", () => {
+    clearTimeout(lost);
+    lost = setTimeout(() => toOld("WebGL lost and not given back"), LOST_WAIT);
+  });
+  glcv.addEventListener("webglcontextrestored", () => clearTimeout(lost));
   renderer.setPixelRatio(1);
   // (clear: the sky and the floor are on ground.js's canvas under this one)
   renderer.setClearColor(0x000000, 0);
@@ -230,6 +265,10 @@ export function draw(t) {
     laptopsInUse(other, ms);
     lapsOf(meshesOf(other), 2);
   }
+  // (what goes into walls, on the side of them the 2D map puts it for the turn now: scene.js's CLAMP_FS)
+  clampsOf(f, false);
+  if (one) clampsOf(meshesOf(one), true);
+  if (other) clampsOf(meshesOf(other), 2);
   // a lesson begun on the floor shown: a wave along its room, its things and people hopping (lessonwave.js)
   const waving = waveTick();
   hopsOf(f, waving, waveLift);
@@ -329,29 +368,55 @@ let kept = { w: null, L: null, a: NaN, marks: -1, v: null };
  * The view of the floor for the camera now, in place of view.js's currentView: what the modules beside app.js read
  * of it (its box on the screen, the rooms' plates, the things' footprints), and none of the 2D shapes.
  */
+// The corners of a floor's rooms and walls, their convex hull's (kept per floor: view's box round them)
+const hulls = new WeakMap();
+/** @param {any} w @returns {number[][]} */
+function cornersOf(w) {
+  const kept = hulls.get(w);
+  if (kept && kept.L === w.L && kept.solids === w.solids) return kept.hull;
+  const pts = [];
+  const add = (
+    /** @type {number} */ x0,
+    /** @type {number} */ y0,
+    /** @type {number} */ x1,
+    /** @type {number} */ y1,
+  ) => pts.push([x0, y0], [x1, y0], [x1, y1], [x0, y1]);
+  for (const r of w.L.rooms) if (r.w > 0 && r.d > 0) add(r.i0, r.j0, r.i0 + r.w, r.j0 + r.d);
+  for (const s of w.solids) if (s.wall && s.b) add(s.b[0], s.b[1], s.b[2], s.b[3]);
+  // (Andrew's monotone chain)
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const cross = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  const half = list => {
+    const h = [];
+    for (const p of list) {
+      while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+      h.push(p);
+    }
+    h.pop();
+    return h;
+  };
+  const hull = pts.length < 3 ? pts : [...half(pts), ...half([...pts].reverse())];
+  hulls.set(w, { L: w.L, solids: w.solids, hull });
+  return hull;
+}
 export function view() {
   const w = app.world,
     L = w.L,
     M = app.M;
   app.setTurn(app.cam.a);
   if (kept.w === w && kept.L === L && kept.a === app.cam.a && kept.marks === w.marks.length && kept.v) return kept.v;
+  // (the rooms, and the walls round them standing out of them by half their thickness, as the 2D shapes' boxes make
+  // view.js's: the camera kept inside it, camera.js's clampCam, the whole floor's zoom, fitZ; the screen's box round
+  // their corners is the box round their hull's, the projection being linear: only those turned, each frame of a turn)
   const bb = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const r of L.rooms) {
-    if (!(r.w > 0) || !(r.d > 0)) continue;
-    for (const [x, y] of [
-      [r.i0, r.j0],
-      [r.i0 + r.w, r.j0],
-      [r.i0 + r.w, r.j0 + r.d],
-      [r.i0, r.j0 + r.d],
-    ])
-      for (const zz of [0, app.BACK_H]) {
-        const [sx, sy] = px(x, y, zz);
-        if (sx < bb[0]) bb[0] = sx;
-        if (sy < bb[1]) bb[1] = sy;
-        if (sx > bb[2]) bb[2] = sx;
-        if (sy > bb[3]) bb[3] = sy;
-      }
-  }
+  for (const [x, y] of cornersOf(w))
+    for (const zz of [0, app.BACK_H]) {
+      const [sx, sy] = px(x, y, zz);
+      if (sx < bb[0]) bb[0] = sx;
+      if (sy < bb[1]) bb[1] = sy;
+      if (sx > bb[2]) bb[2] = sx;
+      if (sy > bb[3]) bb[3] = sy;
+    }
   // (one plate per name, as view.js makes them)
   const named = L.rooms.filter(r => (r.label || r.card) && !r.noName),
     keep = new Map();

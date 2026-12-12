@@ -42,12 +42,24 @@ import { office, syncLessons } from "./lessons.js";
 import { nameTeachers, watchSchedule } from "./teachers.js";
 import { setupTimeBox } from "./timebox.js";
 import { editors, adminOpen, applyCustom, drawEditing, setupAdmin } from "./admin.js";
-// GL: ?gl in the address, the map drawn by WebGL, a trial (gl/gl.js); nothing of it is loaded without ?gl. The lines
-// marked GL and the folder gl/ make the whole of it. (Asked for with this module's own stamp, tools/stamp.mjs: gl/
-// then asks for the map's modules at their addresses. Until it has come, the frames are the 2D map's.)
-const GL_ASKED = new URLSearchParams(location.search).has("gl");
+// GL: the map drawn by WebGL (gl/gl.js), as it is shown to all; ?old in the address: the map's former version, drawn
+// on the 2D canvas, and nothing of gl/ loaded (where WebGL does not work, gl/gl.js loads the page anew with ?old; ?gl,
+// of the old links, is the map as it is). The lines marked GL and the folder gl/ make the whole of it. (Asked for with
+// this module's own stamp, tools/stamp.mjs: gl/ then asks for the map's modules at their addresses. Until it has come,
+// the frames are the 2D map's.)
+const GL_ON = !new URLSearchParams(location.search).has("old");
 let GL = null;
-if (GL_ASKED)
+// GL: the former version, opened because WebGL did not work here (gl/gl.js): its word, said once
+const NO_GL_LEFT = (() => {
+  try {
+    return !GL_ON && sessionStorage.getItem("office-v2-nogl") === "1" // (nogl.js's NO_GL: that module only when it is there)
+      ? import(`./gl/nogl.js${new URL(import.meta.url).search}`).then(m => (m.noGlLeft(), m))
+      : null;
+  } catch {
+    return null;
+  }
+})();
+if (GL_ON)
   import(`./gl/gl.js${new URL(import.meta.url).search}`).then(
     m => (GL = m),
     e => console.error("[gl]", e),
@@ -71,7 +83,7 @@ share({
   dpr: () => (target ? target.dpr : dpr),
   editing: [() => editing, v => (editing = v)],
   // (both.js: the frame on the screen kept, the next ones coming in over it)
-  fadeFrame: () => () => startFade(GL ? GL.frame(true, true) : cv, null), // GL: the trial's frame whole
+  fadeFrame: () => () => startFade(GL ? GL.frame(true, true) : cv, null), // GL: WebGL's frame whole
   ellipsePath: () => ellipsePath,
   EXITS: () => EXITS,
   fitView: () => fitView,
@@ -143,7 +155,7 @@ const Z_MAX = 5;
 
 const cv = /** @type {HTMLCanvasElement} */ (document.getElementById("map")),
   // (the light version: the floor is a picture of its own under this canvas, which then holds only the names)
-  ctx = cv.getContext("2d", { alpha: LQ || GL_ASKED }), // GL: clear, over the trial's canvas
+  ctx = cv.getContext("2d", { alpha: LQ || GL_ON }), // GL: clear, over WebGL's canvas
   tip = /** @type {HTMLElement} */ (document.querySelector(".tip"));
 let W = 0,
   H = 0,
@@ -335,13 +347,13 @@ function frame(now) {
   flightSteps(dt);
   view = GL ? GL.view() : currentView(); // GL
   camera.settle(dt);
-  // GL: the trial's frame in place of the 2D one
+  // GL: WebGL's frame in place of the 2D one
   if (GL) GL.draw(now / 1000);
   else draw(now / 1000);
   // (the next quarters' pictures, ahead: view.js; GL: not)
-  if (!GL_ASKED && !boot && cam.a === cam.aTo && !pendingCustom) bakeSome(2);
+  if (!GL_ON && !boot && cam.a === cam.aTo && !pendingCustom) bakeSome(2);
   drawEditing();
-  fadeOver(GL ? GL.frame() : cv, ctx, sky, now); // a floor changing: floorfade.js (GL: the trial's frame whole)
+  fadeOver(GL ? GL.frame() : cv, ctx, sky, now); // a floor changing: floorfade.js (GL: WebGL's frame whole)
   drawLeft(ctx, cam, W, H, dpr); // (or built: the frame of the floor left going, floorbuild.js)
   drawMinimap(); // the small map in the corner: minimap.js
   if (boot) {
@@ -349,7 +361,14 @@ function frame(now) {
     if (!boot) {
       startIntro(); // the card gone: the map comes piece by piece, intro.js
       hudIn(); // … and the buttons after it, one group after another: hudin.js
-      sayHello(); // … and, on a first visit on a computer, how the map is handled: hello.js
+      // … and, on a first visit on a computer, how the map is handled: hello.js (GL: or, opened as the former version
+      // where WebGL did not work, that it is so: gl/nogl.js; the first visit's card then the next time)
+      if (NO_GL_LEFT)
+        NO_GL_LEFT.then(
+          m => m.sayNoGl(),
+          () => sayHello(),
+        );
+      else sayHello();
     }
   }
   // the tooltip follows the person under the pointer, also when they walk
@@ -365,7 +384,7 @@ let pace = [],
   slowRuns = 0,
   paceFrom = 0;
 function watchPace(now, gap) {
-  if (GL_ASKED || LQ || !lightByItself || boot) return; // GL: not
+  if (LQ || !lightByItself || boot) return; // (GL: as well, WebGL drawing the light version then)
   if (!paceFrom) paceFrom = now + 3500; // (after the first moments)
   if (document.hidden || gap > 250) pace = [];
   // (nor with both floors at once, both.js: two floors drawn are not the map's usual pace)
@@ -406,9 +425,9 @@ function setFloor(n) {
   endBoth(); // (both floors at once: one again, both.js)
   // (the frame of the floor left, for the change to the other, and where the first floor is in it: floorfade.js)
   const changing = world && world.n !== n,
-    built = changing && building() && keepFrame(GL ? GL.frame(true) : cv), // a floor built, not faded into: floorbuild.js (GL: the trial's frame whole)
+    built = changing && building() && keepFrame(GL ? GL.frame(true) : cv), // a floor built, not faded into: floorbuild.js (GL: WebGL's frame whole)
     marksWere = changing ? floorOneMarks() : null;
-  if (changing && !built) startFade(GL ? GL.frame(true, true) : cv, marksWere); // GL: the trial's frame whole
+  if (changing && !built) startFade(GL ? GL.frame(true, true) : cv, marksWere); // GL: WebGL's frame whole
   // an open admin panel goes over to the other floor's
   const wasOpen = world && adminOpen();
   if (wasOpen) editors[world.n].toggle(false);
@@ -529,7 +548,7 @@ try {
 setFloor(start);
 requestAnimationFrame(frame);
 watchSchedule(); // the teachers' names and the schedule kept fresh: teachers.js
-if (!GL_ASKED) setTimeout(prewarm, 4000); // GL: not
+if (!GL_ON) setTimeout(prewarm, 4000); // GL: not
 // (the site's checks, tools/check.mjs: with ?test in the address the page lets them see its insides and set the camera)
 if (new URLSearchParams(location.search).has("test"))
   globalThis.__office = {

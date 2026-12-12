@@ -19,7 +19,7 @@ const [
   Pics,
   { scootOn },
   P,
-  { U, OTHER, PROJECT, CLIP, LOW_D },
+  { U, OTHER, PROJECT, CLIP, LOW_D, orderShapeOf, boxesOf, standsNowOf },
   { hopLift },
   { waveLift },
   F,
@@ -174,9 +174,10 @@ function textureOf(pic) {
 // one side of it showing through the wall in front of the person, the other cut by the wall behind them, at a wall's
 // end and where two walls meet above all. So, as the 2D map puts a person whole in front of a wall or behind it
 // (order.js's rel), the walls near a person are told of (wallsBy, uWall: each a box on the floor, x0 y0 x1 y1; uWallK.x
-// 1: the person in front of it, -1: behind it; .y its foot): where a point of the picture's ray goes through such a
-// wall, the picture stays on its own side of where the ray meets the wall first, in depth.
-const WALL_N = 8;
+// 1: the person in front of it, -1: behind it; .y its foot, .z its top, 0: a wall's, none): where a point of the
+// picture's ray goes through such a wall, the picture stays on its own side of where the ray meets the wall first, in
+// depth. And so the things by them: a closed room's block, the furniture, what hangs on a wall (each of its boxes).
+const WALL_N = 32; // (of WebGL 2's 224 vectors at least: 64 for these)
 const PERSON_VS = /* glsl */ `
 uniform vec3 uFoot;
 uniform vec4 uRect;
@@ -229,6 +230,8 @@ float bySide(float d) {
       lo = max(lo, min(t0, t1));
       hi = min(hi, max(t0, t1));
     }
+    // (a thing's box ends at its top: a ray over it there meets its top, or passes over it)
+    hi = min(hi, m.z > 0.0 ? m.z : 1e5);
     if (hi < lo) continue;
     // (where the ray goes into the wall from the camera's side: the highest point of it in the wall)
     float dw = (vCam.y + 24.0 * hi) / 15.0 + 1.25 * hi;
@@ -515,11 +518,25 @@ function depthOf(i, j, z, low, aside = false) {
 // A floor's walls and glass as order.js's rel takes them (shapes.js's boxShape and paneShape: a thin one stands on its
 // middle line and is a building plane), each with its box on the floor (b: x0 y0 x1 y1 z0; a pane with its frame), in
 // cells of WALL_CELL tiles round them out to WALL_R: how near a wall is told of (a person's picture reaches some 0.7
-// of a tile to either side of them).
+// of a tile to either side of them). And the floor's other things, as scene.js's orderShapeOf makes them for rel (a
+// closed room's block, the furniture, what hangs on a wall), b the box round them, each with its own boxes (parts:
+// x0 y0 x1 y1 z0 z1; what is painted on a wall, on its face) and the box round them all (hull).
 const WALL_R = 1.2,
-  WALL_CELL = 2;
+  WALL_CELL = 1;
 const wallCell = (i, j) => Math.floor(i / WALL_CELL) * 65536 + Math.floor(j / WALL_CELL);
-const wallSets = new Map(); // floor -> { solids, list, grid }
+const wallSets = new Map(); // floor -> { solids, list, grid, flag, nowAt, nowOk, nowTop }
+// (the things other than walls and glass told of, as scene.js's walls' clamps take them)
+const THINGS = new Set(["box", "table", "mesh", "cyl", "ball", "sofa", "custom"]);
+/** @param {Map<number, number[]>} grid @param {number[]} b @param {number} k */
+function inGrid(grid, b, k) {
+  for (let ci = Math.floor((b[0] - WALL_R) / WALL_CELL); ci <= Math.floor((b[2] + WALL_R) / WALL_CELL); ci++)
+    for (let cj = Math.floor((b[1] - WALL_R) / WALL_CELL); cj <= Math.floor((b[3] + WALL_R) / WALL_CELL); cj++) {
+      const key = ci * 65536 + cj;
+      let a = grid.get(key);
+      if (!a) grid.set(key, (a = []));
+      a.push(k);
+    }
+}
 function wallsOf(w) {
   const kept = wallSets.get(w);
   if (kept && kept.solids === w.solids) return kept;
@@ -552,58 +569,287 @@ function wallsOf(w) {
           ? fpOf(s.lo, s.c - 0.01, s.hi, s.c + 0.01, z0, z1)
           : fpOf(s.c - 0.01, s.lo, s.c + 0.01, s.hi, z0, z1);
       plane = { ax: s.ax, c: s.c, lo: s.lo, hi: s.hi };
+    } else if (THINGS.has(s.kind)) {
+      const sh = orderShapeOf(s);
+      if (!sh) continue;
+      // (what is painted on a wall, decal.js's: on the wall's face, however deep the box the 2D map sorts it by)
+      const pl = s.kind === "custom" && s.onWall && sh.plane,
+        f = sh.fp,
+        parts = pl
+          ? [
+              pl.ax === 0
+                ? [pl.c - 0.01, pl.lo, pl.c + 0.01, pl.hi, f[4], f[5]]
+                : [pl.lo, pl.c - 0.01, pl.hi, pl.c + 0.01, f[4], f[5]],
+            ]
+          : boxesOf(s).filter(p => p[2] > p[0] && p[3] > p[1] && p[5] > p[4]);
+      if (!parts.length) continue;
+      const k = list.length;
+      b = [
+        Math.min(...parts.map(p => p[0])),
+        Math.min(...parts.map(p => p[1])),
+        Math.max(...parts.map(p => p[2])),
+        Math.max(...parts.map(p => p[3])),
+      ];
+      // (hull: the box round all of it, for a person in front of it: in front of all its parts at once)
+      const hull = [...b, Math.min(...parts.map(p => p[4])), Math.max(...parts.map(p => p[5]))];
+      list.push({ ...sh, b, parts, hull, hung: !!s.onWall });
+      inGrid(grid, b, k);
+      continue;
     } else continue;
     const k = list.length;
-    list.push({ b, fp, plane, fpE: s.wall ? 0.12 : 0, d: 0 });
-    for (let ci = Math.floor((b[0] - WALL_R) / WALL_CELL); ci <= Math.floor((b[2] + WALL_R) / WALL_CELL); ci++)
-      for (let cj = Math.floor((b[1] - WALL_R) / WALL_CELL); cj <= Math.floor((b[3] + WALL_R) / WALL_CELL); cj++) {
-        const key = ci * 65536 + cj;
-        let a = grid.get(key);
-        if (!a) grid.set(key, (a = []));
-        a.push(k);
-      }
+    // (a wall: its one part its box, as high as it stands now, wallsBy; a pane as high as need be)
+    list.push({ b, fp, plane, fpE: s.wall ? 0.12 : 0, d: 0, parts: [[...b, 0]], src: s, wall: s.kind === "box" });
+    inGrid(grid, b, k);
   }
-  const set = { solids: w.solids, list, grid };
+  // (of each: 1 a wall, 2 hung on one, 4 with a hull; and how a wall and what hangs on one stand at the turn nowAt)
+  const L = list.length,
+    flag = Uint8Array.from(list, t => (t.wall ? 1 : 0) | (t.hung ? 2 : 0) | (t.hull ? 4 : 0));
+  const set = {
+    solids: w.solids,
+    list,
+    grid,
+    flag,
+    nowAt: new Float64Array(L).fill(NaN),
+    nowOk: new Uint8Array(L),
+    nowTop: new Float64Array(L),
+  };
   wallSets.set(w, set);
   return set;
 }
 /**
- * The walls near a person that the 2D map puts surely in front of them or behind them (order.js's order: rel of the
- * wall and the person's column, a thin one while they sit), the nearest WALL_N: [box, side] (side 1: the person in
- * front). Kept while they stand where they stood and the camera's turn is the same.
+ * The walls and things near a person, each on the side the 2D map puts them (order.js's order: rel of it and the
+ * person's column, a thin one while they sit; the seat they sit on under them), the nearest WALL_N boxes (count of
+ * them: box, the box; on, the side, 1: the person in front; up, its top, 0: none). Kept while they stand where they
+ * stood and the camera's turn is the same.
+ * (rel's guess too, where the two cut into each other or no side of them is sure: the 2D map's sort follows it but
+ * where something sure stands against it, and the picture, all on one side there, is no longer cut by a desk, a block
+ * or the end of a wall it went into)
  * @param {any} rb @param {any} w their floor
  */
 function wallsBy(rb, w) {
   const sit = !!((rb.sitAt && !rb.moving) || rb.scoot),
     z = rb.z || 0,
     a = app.cam.a;
-  const c = rb.glWalls;
-  if (c && c.w === w && c.a === a && c.i === rb.i && c.j === rb.j && c.z === z && c.sit === sit) return c.list;
   const W = wallsOf(w),
-    r = sit ? 0.06 : 0.22,
-    me = { fp: fpOf(rb.i - r, rb.j - r, rb.i + r, rb.j + r, z, z + 3.2), d: 0 },
-    near = [];
-  for (const k of W.grid.get(wallCell(rb.i, rb.j)) || []) {
-    const s = W.list[k],
-      [x0, y0, x1, y1] = s.b,
-      far = Math.hypot(Math.max(x0 - rb.i, 0, rb.i - x1), Math.max(y0 - rb.j, 0, rb.j - y1));
-    if (far > WALL_R) continue;
-    const q = rel(s, me);
-    if (q === 2 || q === -2) near.push([far, s.b, q === 2 ? -1 : 1]);
+    c = rb.glWalls || (rb.glWalls = { W: null, a: 0, i: 0, j: 0, z: 0, sit: false, n: null });
+  if (c.W === W && c.a === a && c.i === rb.i && c.j === rb.j && c.z === z && c.sit === sit) return c.n;
+  // (what may be near them, of the cell they are in: each box of it, made once a cell; where they stand, the nearest
+  // first and of two as near the bigger (a person standing in a shelf: its sides and back before a book), then the
+  // first told of: kept while they stand where they stood, whatever the turn; a turn's frame works out only what stands
+  // now and on which side, and takes the first WALL_N boxes of those told of)
+  const cell = wallCell(rb.i, rb.j);
+  let n = rb.glNear;
+  if (!n || n.W !== W || n.cell !== cell || n.sit !== sit) {
+    const size = (/** @type {number[]} */ b) =>
+        (b[2] - b[0]) * (b[3] - b[1]) + (b[2] - b[0] + b[3] - b[1]) * ((b[5] || 0) - b[4]),
+      items = [],
+      boxes = [], // 0: a wall (as high as it stands now) / 1: the hull / 2: a part, of `who`
+      who = [],
+      kind = [];
+    for (const k of W.grid.get(cell) || []) {
+      const s = W.list[k],
+        m = items.length;
+      items.push(s);
+      const add = (/** @type {number[]} */ b, /** @type {number} */ kd) => (boxes.push(b), who.push(m), kind.push(kd));
+      if (s.wall) add(s.b, 0);
+      else {
+        if (s.hull) add(s.hull, 1);
+        for (const p of s.parts) add(p, 2);
+      }
+    }
+    const N = items.length,
+      E = boxes.length;
+    n = rb.glNear = {
+      W,
+      cell,
+      z,
+      sit,
+      i: NaN,
+      j: NaN,
+      items,
+      at: Int32Array.from(W.grid.get(cell) || []), // each one's place in W.list
+      boxes,
+      who: Int32Array.from(who),
+      kind: Int8Array.from(kind),
+      size: Float64Array.from(boxes, size),
+      d: new Float64Array(E),
+      perm: Int32Array.from(boxes, (_, e) => e), // all of them, the nearest first
+      live: new Int32Array(E), // of those, the near ones' (live.n)
+      near: new Float64Array(N),
+      nearM: new Int32Array(N), // the near ones (nearM.n)
+      parts: new Uint16Array(N), // (placeNear's count of each one's parts)
+      seat: new Uint8Array(N),
+      side: new Int8Array(N),
+      top: new Float64Array(N),
+      relAt: new Uint8Array(N), // rel's side of each (relSide), for the camera's turn of class relAt and the wall as high
+      relSide: new Int8Array(N),
+      dirty: true,
+      me: { fp: fpOf(0, 0, 0, 0, 0, 0), d: 0 }, // (their column, rel's: placeNear's)
+      sorted: false,
+      count: 0,
+      box: new Array(WALL_N),
+      on: new Int8Array(WALL_N),
+      up: new Float64Array(WALL_N),
+      ver: 0,
+    };
   }
-  near.sort((p, q) => p[0] - q[0]);
-  const list = near.slice(0, WALL_N).map(([, b, side]) => [b, side]);
-  rb.glWalls = { w, a, i: rb.i, j: rb.j, z, sit, list };
-  return list;
+  if (n.i !== rb.i || n.j !== rb.j || n.z !== z) placeNear(n, rb.i, rb.j, z, sit); // (a step, or up a slope: their column moved)
+  // (this turn's: each near one's side and a wall's top; nothing made anew, a turn's every frame. rel of a person and
+  // something else turns on the camera's turn only by which way DX and DY point (order.js's axis, planeSide, planeRel;
+  // its guess, of two planes, never): asked again only when that or the wall's height changes)
+  const { items, at, side, top, seat, nearM, relAt, relSide } = n,
+    { flag, nowAt, nowOk, nowTop } = W,
+    cls = 1 + wayOf(P.VC + P.VS) * 5 + wayOf(P.VC - P.VS);
+  let changed = n.dirty;
+  for (let x = 0; x < nearM.n; x++) {
+    const m = nearM[x],
+      t = at[m],
+      f = flag[t];
+    let sd = 0;
+    // (a wall as high as it stands at this turn, what hangs on it only while the wall stands up to it, shapes.js's
+    // boxTop, scene.js's standsNow: a front wall lowered, the linings over it are not there and hide no one; worked
+    // out once a turn for all the people by it)
+    if (f & 3 && nowAt[t] !== a) {
+      const s = items[m],
+        now = standsNowOf(s.src, s.fp);
+      nowAt[t] = a;
+      nowOk[t] = now[0] ? 1 : 0;
+      nowTop[t] = now[1];
+      if (f & 1) s.fp[5] = now[1];
+    }
+    if (!(f & 3) || nowOk[t]) {
+      if (f & 1 && top[m] !== nowTop[t]) {
+        top[m] = nowTop[t];
+        relAt[m] = 0;
+        changed = true;
+      }
+      if (relAt[m] !== cls) {
+        const q = seat[m] ? -1 : rel(items[m], n.me);
+        relAt[m] = cls;
+        relSide[m] = !q ? 0 : q > 0 ? -1 : 1;
+      }
+      sd = relSide[m];
+    }
+    if (side[m] !== sd) {
+      side[m] = sd;
+      changed = true;
+    }
+  }
+  c.W = W;
+  c.a = a;
+  c.i = rb.i;
+  c.j = rb.j;
+  c.z = z;
+  c.sit = sit;
+  c.n = n;
+  if (!changed) return n;
+  n.dirty = false;
+  // (a person in front of a thing: of the box round it, one; behind it: of its parts, what of it there is to hide them)
+  const { live, who, kind, boxes } = n;
+  let k = 0;
+  for (let x = 0; x < live.n && k < WALL_N; x++) {
+    const e = live[x],
+      m = who[e],
+      kd = kind[e],
+      sd = side[m];
+    if (!sd || (kd === 1 && sd !== 1) || (kd === 2 && sd === 1 && flag[at[m]] & 4)) continue;
+    n.box[k] = boxes[e];
+    n.on[k] = sd;
+    n.up[k] = kd === 0 ? top[m] : boxes[e][5] || 0;
+    k++;
+  }
+  n.count = k;
+  n.ver++;
+  return n;
 }
-/** @param {any} u a person's uniforms @param {any[] | null} list wallsBy's */
-function setWalls(u, list) {
-  const n = list ? list.length : 0;
-  u.uWalls.value = n;
-  for (let k = 0; k < n; k++) {
-    const [b, side] = list[k];
+// (how near a box on the floor is to i j, squared)
+const d2Of = (/** @type {number[]} */ b, /** @type {number} */ i, /** @type {number} */ j) => {
+  const x = Math.max(b[0] - i, 0, i - b[2]),
+    y = Math.max(b[1] - j, 0, j - b[3]);
+  return x * x + y * y;
+};
+// (of two boxes f and e, f first: the nearer, of two as near the bigger, of two alike the one told of first; one
+// order, however they lay before)
+const before = (
+  /** @type {Float64Array} */ d,
+  /** @type {Float64Array} */ size,
+  /** @type {number} */ f,
+  /** @type {number} */ e,
+) => d[f] < d[e] || (d[f] === d[e] && (size[f] > size[e] || (size[f] === size[e] && f < e)));
+// (which way D points, as rel tells: axis looks along it past 1e-3, planeSide from 1e-3 on)
+const wayOf = (/** @type {number} */ d) => {
+  const m = Math.abs(d);
+  return m > 1e-3 ? (d > 0 ? 1 : 2) : m < 1e-3 ? 0 : d > 0 ? 3 : 4;
+};
+/**
+ * wallsBy's near ones where a person stands: how near each is (squared), the seat under them, the boxes the nearest
+ * first (a step changes their order little: put in order by moving each back past those it is now nearer than; the
+ * first time, sorted), and of those the near ones, of a thing's parts its first WALL_N (all on one side at once, a part
+ * after them is never taken).
+ * @param {any} n @param {number} i @param {number} j @param {number} z @param {boolean} sit
+ */
+function placeNear(n, i, j, z, sit) {
+  const { items, boxes, who, kind, size, d, perm, live, near, nearM, seat, parts } = n;
+  const R2 = WALL_R * WALL_R;
+  let c = 0;
+  for (let m = 0; m < items.length; m++) {
+    const s = items[m];
+    near[m] = d2Of(s.b, i, j);
+    if (near[m] <= R2) nearM[c++] = m;
+    // (the seat they sit on: under them, whatever the boxes say, as order.js's order)
+    seat[m] = sit && s.src && s.src.seatPiece && i >= s.fp[0] && i <= s.fp[1] && j >= s.fp[2] && j <= s.fp[3] ? 1 : 0;
+  }
+  nearM.n = c;
+  // (what is too far, at the end, as it lay among those)
+  for (let e = 0; e < boxes.length; e++) d[e] = near[who[e]] > R2 ? Infinity : d2Of(boxes[e], i, j);
+  if (!n.sorted) {
+    perm.sort((f, e) => (before(d, size, f, e) ? -1 : 1));
+    n.sorted = true;
+  } else
+    for (let x = 1; x < perm.length; x++) {
+      const e = perm[x];
+      let y = x - 1;
+      while (y >= 0 && !before(d, size, perm[y], e)) {
+        perm[y + 1] = perm[y];
+        y--;
+      }
+      perm[y + 1] = e;
+    }
+  parts.fill(0);
+  c = 0;
+  for (let x = 0; x < perm.length; x++) {
+    const e = perm[x],
+      m = who[e];
+    if (near[m] > R2 || (kind[e] === 2 && parts[m]++ >= WALL_N)) continue;
+    live[c++] = e;
+  }
+  live.n = c;
+  n.relAt.fill(0);
+  n.dirty = true;
+  const r = sit ? 0.06 : 0.22,
+    fp = n.me.fp; // (fpOf's: x0 x1 y0 y1 z0 z1)
+  fp[0] = i - r;
+  fp[1] = i + r;
+  fp[2] = j - r;
+  fp[3] = j + r;
+  fp[4] = z;
+  fp[5] = z + 3.2;
+  n.i = i;
+  n.j = j;
+  n.z = z;
+}
+/** @param {any} u a person's uniforms @param {any} n wallsBy's, or null */
+function setWalls(u, n) {
+  const c = n ? n.count : 0;
+  u.uWalls.value = c;
+  // (the same as they were told last: left as they are)
+  if (!n || (u.uWalls.n === n && u.uWalls.ver === n.ver)) return void (u.uWalls.n = n);
+  u.uWalls.n = n;
+  u.uWalls.ver = n.ver;
+  for (let k = 0; k < c; k++) {
+    const b = n.box[k];
     u.uWall.value[k].set(b[0], b[1], b[2], b[3]);
-    u.uWallK.value[k].set(side, b[4], 0, 0);
+    u.uWallK.value[k].set(n.on[k], b[4], n.up[k], 0);
   }
 }
 
@@ -705,7 +951,12 @@ export function drawPeople(scene, t, part, waving, coming = false, other = null)
     u.uUp.value = up;
     // (the walls by them: of the floor shown, standing on it; on the flight, seen a storey down or of the other floor,
     // none)
-    const walls = lower || fly || aside ? null : wallsBy(rb, wr);
+    // (and none for one off the screen, whose picture is not seen: nothing to work out for them while the camera turns)
+    const zc = app.cam.z,
+      sx = (rb.at[0] - app.cam.x) * zc + app.W / 2,
+      sy = (rb.at[1] - app.cam.y) * zc + app.H / 2,
+      off = sx < -60 * zc || sx > app.W + 60 * zc || sy < -20 * zc || sy > app.H + 4 * ROBOT_H * zc;
+    const walls = lower || fly || aside || off ? null : wallsBy(rb, wr);
     setWalls(u, walls);
     const d = depthOf(rb.i, rb.j, rb.z, lower, aside);
     drawn.push([body, d]);

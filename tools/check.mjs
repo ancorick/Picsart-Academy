@@ -1,4 +1,4 @@
-// The site's checks, in one command, before a push:   node tools/check.mjs   [--backend URL] [--keep]
+// The site's checks, in one command, before a push:   node tools/check.mjs   [--backend URL] [--keep] [--old]
 //   1. every script of the site parses (node --check);
 //   2. the schedule service's own checks (backend/check.mjs; skipped if its packages are not installed: npm install);
 //   3. the map in headless Chrome (the page opened with ?test, which lets the checks see its insides):
@@ -14,7 +14,8 @@
 //      - both floors at once (both.js): the key 3 parts them, each whole on the screen; a click on a floor goes to it;
 //      - pictures of both floors and of a phone's screen in tools/check-out/ (to look at; not kept in git).
 // Chrome: found where it usually is, or given by CHROME=<path>. The page asks the schedule service on localhost:3001
-// (or --backend): without one the checks that need the schedule are skipped, not failed.
+// (or --backend): without one the checks that need the schedule are skipped, not failed. The map as it is shown (WebGL,
+// gl/), or with --old its former version (?old: the 2D canvas's, where WebGL does not work).
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import {
@@ -36,6 +37,7 @@ const SITE = join(ROOT, "frontend"),
   OUT = join(ROOT, "tools", "check-out");
 const args = process.argv.slice(2);
 const backend = args.includes("--backend") ? args[args.indexOf("--backend") + 1] : null;
+const old = args.includes("--old");
 const results = [];
 const report = (name, ok, note = "") => {
   results.push({ name, ok, note });
@@ -123,7 +125,7 @@ async function browserChecks() {
     res.end(readFileSync(file));
   });
   await new Promise(r => server.listen(0, "127.0.0.1", () => r(null)));
-  const base = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (server.address()).port}/?test${backend ? `&backend=${encodeURIComponent(backend)}` : ""}`;
+  const base = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (server.address()).port}/?test${old ? "&old" : ""}${backend ? `&backend=${encodeURIComponent(backend)}` : ""}`;
   mkdirSync(OUT, { recursive: true });
   try {
     // the long run: errors, the stairs
@@ -411,8 +413,9 @@ async function browserChecks() {
       await p.shot(join(OUT, "phone.png"));
       report("phone opens without errors", !p.errors.length, p.errors.slice(0, 3).join(" | "));
       // the first moments (intro.js; off for the checks, begun here by hand): the map gone at its start, a part of it
-      // there on the way, all of it back at the end. How much of the canvas is not the sky (its corner's colour):
-      const INK = `(() => { const c = document.getElementById("map"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0, all = 0; for (let k = 0; k < d.length; k += 4 * 53) { all++; if (Math.abs(d[k] - d[0]) + Math.abs(d[k + 1] - d[1]) + Math.abs(d[k + 2] - d[2]) > 36) n++; } return n / all; })()`;
+      // there on the way, all of it back at the end. How much of the canvas is not the sky (its corner's colour); with
+      // WebGL, of the picture made of its canvases (gl/gl.js's frame: the ground's, WebGL's, the 2D layer over them):
+      const INK = `(async () => { const c = document.getElementById("map-gl") ? (await import("/v2/gl/gl.js")).frame(true) : document.getElementById("map"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0, all = 0; for (let k = 0; k < d.length; k += 4 * 53) { all++; if (Math.abs(d[k] - d[0]) + Math.abs(d[k + 1] - d[1]) + Math.abs(d[k + 2] - d[2]) > 36) n++; } return n / all; })()`;
       const still = await p.eval(INK);
       await p.eval(`__office.intro(); 1`);
       await sleep(120);

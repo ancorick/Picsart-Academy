@@ -8,10 +8,12 @@
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
 const V = new URL(import.meta.url).search;
-const [THREE, { app }, { FONT }] = await Promise.all([
+const [THREE, { app }, { FONT }, { rel, fpOf }, P] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
   import(`../glass.js${V}`),
+  import(`../order.js${V}`),
+  import(`../projection.js${V}`),
 ]);
 
 // (stairs.js's materials, for its faces that name one)
@@ -236,6 +238,22 @@ varying vec4 vColor;
 // x: felt's grain over it (1), y: marble's shade over its stone (-1: not marble)
 varying vec2 vLook;
 varying vec2 vCam;
+#if defined(PANE) || defined(CLAMP)
+varying vec3 vWhere;
+#endif
+#ifdef PANE
+// (a cell of a pane's glass, SOLID_FS's ownFrame: aCell where the frame is along the pane on either side of it, its
+// foot, the pane's line; aPane along x or y, and how far across the line the frame reaches there (0: none))
+attribute vec4 aCell;
+attribute vec4 aPane;
+varying vec4 vCell;
+varying vec4 vPane;
+#endif
+#ifdef CLAMP
+// (a thing that goes into walls: the numbers of those walls in its floor's clamp texture, CLAMP_FS)
+attribute vec4 aClamp;
+varying vec4 vClamp;
+#endif
 ${PROJECT}
 ${SHAPE}
 ${POP}
@@ -247,6 +265,16 @@ void main() {
     vColor = vec4(0.0);
     return;
   }
+#if defined(PANE) || defined(CLAMP)
+  vWhere = p;
+#endif
+#ifdef PANE
+  vCell = aCell;
+  vPane = aPane;
+#endif
+#ifdef CLAMP
+  vClamp = aClamp;
+#endif
   vec2 t = turnUV(n.xy);
   float k = 1.0, add = aShade.w, lit = max(0.0, (t.x * 0.45 - t.y * 0.55 + n.z) / 1.2263);
   if (model < 0.5) {
@@ -317,11 +345,83 @@ bool outside() {
   }
   return s0 > s1;
 }`;
+// A thing that goes into a wall (or into what hangs on one) the 2D map puts whole in front of that wall or whole behind
+// it (order.js's rel, as for two things apart), where the card would show the part in the wall hidden and the part
+// out of it in front: a black beam along a wall's top through a column standing out of it, a chair pushed into a
+// cabinet's doors (clampsOf: the walls it goes into, each a box, how high it stands now, the side the 2D map puts the
+// thing on, 1 in front, -1 behind, 0 no say, and 1 for what hangs on a wall, in its floor's clamp texture). Where the way through a point of it towards
+// the camera (as SOLID_FS's ownFrame follows it, the other way) goes through such a wall, the point stays on its side of
+// where that way meets the wall nearest the camera, in depth (as people.js keeps a person's picture). Not seen a storey
+// down (its fitting, place(), bends that way).
+export const CLAMP_FS = /* glsl */ `
+#ifdef CLAMP
+uniform sampler2D uClamp;
+uniform vec2 uClampSize;
+uniform vec4 uOther;
+uniform float uBias, uZoom;
+varying vec3 vWhere;
+varying vec4 vClamp;
+float clampD(float d0) {
+  vec3 r = vec3(uVC + uVS, uVC - uVS, 1.25);
+  // (and as far again as depth changes over a pixel or two: the edges are smoothed over several samples of a pixel,
+  // each at its own depth, the depth given here the pixel's whole)
+  float d = d0, e = 0.004 + 0.03 / uZoom;
+  for (int k = 0; k < 4; k++) {
+    float id = floor(vClamp[k] + 0.5);
+    if (id < 0.5) continue;
+    float u = (id + 0.5) / uClampSize.x;
+    vec4 m = texture2D(uClamp, vec2(u, 0.75));
+    if (abs(m.z) < 0.5) continue;
+    vec4 b = texture2D(uClamp, vec2(u, 0.25));
+    float lo = (m.x - vWhere.z) / r.z, hi = (m.y - vWhere.z) / r.z;
+    if (abs(r.x) < 1e-5) {
+      if (vWhere.x < b.x || vWhere.x > b.z) continue;
+    } else {
+      float t0 = (b.x - vWhere.x) / r.x, t1 = (b.z - vWhere.x) / r.x;
+      lo = max(lo, min(t0, t1));
+      hi = min(hi, max(t0, t1));
+    }
+    if (abs(r.y) < 1e-5) {
+      if (vWhere.y < b.y || vWhere.y > b.w) continue;
+    } else {
+      float t0 = (b.y - vWhere.y) / r.y, t1 = (b.w - vWhere.y) / r.y;
+      lo = max(lo, min(t0, t1));
+      hi = min(hi, max(t0, t1));
+    }
+    if (hi < lo) continue;
+    // (a step r nearer the camera is 2 + 1.25 * 1.25 nearer in depth; behind what hangs on a wall, behind all of it:
+    // its flat things lie on the wall's face, at the far side of its box. The points of the thing on one pixel inside
+    // the wall keep their order, each a 64th of how deep in the wall it is nearer or farther: put all at one depth,
+    // a desk's top and what is under it came through each other in stripes)
+    if (m.z > 0.0) d = max(d, d0 + 3.5625 * (hi - min(lo, 0.0) / 64.0) + e);
+    else d = min(d, d0 + 3.5625 * ((m.w > 0.5 ? lo : hi) - max(hi, 0.0) / 64.0) - 2.0 * e);
+  }
+  return d;
+}
+// (lift: how much nearer than its point it is drawn, a line's hair)
+void clampDepth(float lift) {
+  if (uLower > 0.5) {
+    gl_FragDepth = gl_FragCoord.z;
+    return;
+  }
+  vec3 p = uOther.w > 0.5 ? vWhere + uOther.xyz : vWhere;
+  vec2 t = p.xy - vec2(uCX, uCY);
+  float d = clampD(t.x * (uVC + uVS) + t.y * (uVC - uVS) + 1.25 * p.z);
+  float push = uOther.w > 0.5 ? sign(uOther.z) * ${LOW_D.toFixed(1)} : 0.0;
+  gl_FragDepth = 0.5 * (-(d + lift + push) / 400.0 - uBias) + 0.5;
+}
+#endif`;
 const PLAIN_FS = /* glsl */ `
 varying vec4 vColor;
 ${CLIP}
+${CLAMP_FS}
 void main() {
   if (outside()) discard;
+#if defined(CLAMP) && defined(LEAF)
+  clampDepth(0.0);
+#elif defined(CLAMP)
+  clampDepth(0.02);
+#endif
   gl_FragColor = vColor;
 }`;
 // The solids' fragments: felt's grain (paint.js's speckle, a device pixel a dot, laid from the corner of the camera's
@@ -336,8 +436,36 @@ varying vec4 vColor;
 varying vec2 vLook;
 varying vec2 vCam;
 ${CLIP}
+${CLAMP_FS}
+#ifdef PANE
+// A pane's glass (paneOf) as shapes.js draws it, first, and its frame over it: a fragment of a cell of the glass is not
+// drawn where, past it, the camera would see the pane's own frame. Its way on from it, away from the camera (camera
+// space: a step back along the screen's point, projection.js), is followed through the frame's thickness: if it leaves
+// the cell along the pane past a post (or the pane's end post), or below its foot into a rail, that is the frame's.
+varying vec3 vWhere;
+varying vec4 vCell;
+varying vec4 vPane;
+float dw;
+float wGone(float w, float W) { return dw > 1e-5 ? (W - w) / dw : dw < -1e-5 ? (-W - w) / dw : 1e4; }
+bool ownFrame() {
+  bool alongX = vPane.x > 0.5;
+  float u = alongX ? vWhere.x : vWhere.y, w = (alongX ? vWhere.y : vWhere.x) - vCell.w;
+  vec2 d = vec2(-0.5 * (uVC + uVS), 0.5 * (uVS - uVC));
+  float du = alongX ? d.x : d.y;
+  dw = alongX ? d.y : d.x;
+  return (vPane.y > 0.0 && du < 0.0 && u + du * wGone(w, vPane.y) < vCell.x) ||
+    (vPane.z > 0.0 && du > 0.0 && u + du * wGone(w, vPane.z) > vCell.y) ||
+    (vPane.w > 0.0 && vWhere.z - 0.625 * wGone(w, vPane.w) < vCell.z);
+}
+#endif
 void main() {
   if (outside()) discard;
+#ifdef PANE
+  if (ownFrame()) discard;
+#endif
+#ifdef CLAMP
+  clampDepth(0.0);
+#endif
   vec4 c = vColor;
   if (vLook.y > -0.5) {
     vec3 stone = texture2D(uMarble, vCam / 48.0).rgb * uTint;
@@ -371,6 +499,11 @@ attribute vec3 aNbZ;
 attribute vec4 aWhere;
 uniform vec3 uTint;
 varying vec4 vColor;
+#ifdef CLAMP
+attribute vec4 aClamp;
+varying vec3 vWhere;
+varying vec4 vClamp;
+#endif
 ${PROJECT}
 ${SHAPE}
 ${POP}
@@ -410,6 +543,10 @@ void main() {
   vec2 s = mix(sa, sb, aEnd.x) + across * aEnd.y * w * 0.5 + dir * (aEnd.x * 2.0 - 1.0) * aEnd.z * w * 0.5;
   vColor = vec4(aEdge.rgb * uTint, aEdge.a * mix(fa, fb, aEnd.x));
   vPart = s / uZoom + vec2(uCamX, uCamY);
+#ifdef CLAMP
+  vWhere = mix(a, b, aEnd.x);
+  vClamp = aClamp;
+#endif
   float dz = mix(A.z, B.z, aEnd.x) + 0.02 + pushD();
   gl_Position = vec4(s.x * 2.0 / uW, -s.y * 2.0 / uH, -dz / DR - uBias, 1.0);
 }`;
@@ -461,6 +598,8 @@ export const U = {
   uPopOn: { value: 0 },
   // (w 0: placed as it is; a Vector4's own w is 1, which would take every floor for the other one: place())
   uOther: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uClamp: { value: null },
+  uClampSize: { value: new THREE.Vector2(1, 1) },
 };
 const pattern = c => {
   const t = new THREE.CanvasTexture(c);
@@ -544,6 +683,24 @@ const clearMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
 });
+// (the panes' glass in cells, each knowing its frame: SOLID_FS's ownFrame)
+const paneMat = new THREE.ShaderMaterial({
+  uniforms: U,
+  vertexShader: SOLID_VS,
+  fragmentShader: SOLID_FS,
+  side: THREE.DoubleSide,
+  transparent: true,
+  depthWrite: false,
+  defines: { PANE: 1 },
+});
+// (what goes into walls, kept on the 2D map's side of them: CLAMP_FS; with its edge lines)
+const clampMat = new THREE.ShaderMaterial({
+  uniforms: U,
+  vertexShader: SOLID_VS,
+  fragmentShader: SOLID_FS,
+  side: THREE.DoubleSide,
+  defines: { CLAMP: 1 },
+});
 // (a booth's roof, fading as it turns away: over what is in the booth, and in depth over what is past it)
 const lidMat = new THREE.ShaderMaterial({
   uniforms: U,
@@ -559,6 +716,15 @@ const lineMat = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   transparent: true,
   depthWrite: false,
+});
+const clampLineMat = new THREE.ShaderMaterial({
+  uniforms: U,
+  vertexShader: LINE_VS,
+  fragmentShader: PLAIN_FS,
+  side: THREE.DoubleSide,
+  transparent: true,
+  depthWrite: false,
+  defines: { CLAMP: 1 },
 });
 // (a tile further than it is: what lies on the floor, a shadow drawn by hand under a thing a little in front of its
 // foot, is not cut by it; the storey under it is far further)
@@ -593,6 +759,11 @@ attribute vec3 aCol;
 attribute float aSid;
 uniform vec3 uTint;
 varying vec4 vColor;
+#ifdef CLAMP
+attribute vec4 aClamp;
+varying vec3 vWhere;
+varying vec4 vClamp;
+#endif
 ${PROJECT}
 ${POP}
 void main() {
@@ -621,6 +792,11 @@ void main() {
   }
   vColor = vec4(aCol * uTint, 1.0);
   gl_Position = clipOf(xy, mix(B.z, T.z, along));
+#ifdef CLAMP
+  // (where along it from its foot to its tip, as its depth is)
+  vWhere = mix(position, aTip, along);
+  vClamp = aClamp;
+#endif
 }`;
 const leafMat = new THREE.ShaderMaterial({
   uniforms: U,
@@ -628,10 +804,26 @@ const leafMat = new THREE.ShaderMaterial({
   fragmentShader: PLAIN_FS,
   side: THREE.DoubleSide,
 });
+// (a planter's leaves going into a wall with the sofa: on its side of the wall, as the sofa's own quads, clampMat)
+const clampLeafMat = new THREE.ShaderMaterial({
+  uniforms: U,
+  vertexShader: LEAF_VS,
+  fragmentShader: PLAIN_FS,
+  side: THREE.DoubleSide,
+  defines: { CLAMP: 1, LEAF: 1 },
+});
 
 // ---------- the geometry, gathered in plain arrays and made into buffers once ----------
 function bag() {
   return { pos: [], nrm: [], col: [], shd: [], zz: [], nn: [], ff: [], rr: [], wh: [], idx: [], n: 0 };
+}
+// (the panes' glass: each vertex with its cell, CELL and PANE as paneOf sets them)
+function cellBag() {
+  return { ...bag(), cell: [], pn: [] };
+}
+// (what goes into walls, and its lines: each vertex with the numbers of those walls, CLAMP as the solid's loop sets it)
+function clampBag() {
+  return { ...bag(), cl: [] };
 }
 /**
  * The lines' bag: a strip of 4 vertices each (LINE_VS).
@@ -658,7 +850,10 @@ function lineBag() {
 // the number of the laptop being made (0: none)
 let AT = [0, 0],
   LAP = 0,
-  HOP = 0; // (its number among the floor's things, from 1: hopUp, popAt)
+  HOP = 0, // (its number among the floor's things, from 1: hopUp, popAt)
+  CELL = [0, 0, 0, 0], // (a cell of a pane's glass: its frame along the pane before and after it, its foot, its line)
+  PANE = [0, 0, 0, 0], // (and along x (1) or y (0), how far across the line its frame reaches before, after, under it)
+  CLAMP = [0, 0, 0, 0]; // (the walls the solid being made goes into: their numbers in its floor's clamp texture, 0 none)
 /**
  * @typedef {{ L: any, c: number[], mask?: number, w?: number[], cap?: number, sides?: boolean, topMask?: number }} Line
  * @typedef {{ model?: number, mode?: number, top?: number[], add?: number, z?: number[], n?: number[], face?: number[],
@@ -680,6 +875,11 @@ function poly(g, pts, nrm, c, o) {
     g.ff.push(...(o.face || [0, 0]));
     g.rr.push(...(o.raise || [0, 0, 0]));
     g.wh.push(AT[0], AT[1], LAP, (o.look || 0) + 4 * HOP);
+    if (g.cell) {
+      g.cell.push(CELL[0], CELL[1], CELL[2], CELL[3]);
+      g.pn.push(PANE[0], PANE[1], PANE[2], PANE[3]);
+    }
+    if (g.cl) g.cl.push(CLAMP[0], CLAMP[1], CLAMP[2], CLAMP[3]);
   });
   for (let k = 1; k + 1 < pts.length; k++) g.idx.push(base, base + k, base + k + 1);
   g.n += pts.length;
@@ -713,6 +913,7 @@ function segment(L, a, b, ra, rb, nrm, o, c, w, cap, nb) {
     L.nb.push(...(nb ? nb.n : [0, 0, 0, 0]));
     L.nbz.push(...(nb ? nb.z : [0, -1, 0]));
     L.wh.push(AT[0], AT[1], LAP, 4 * HOP);
+    if (L.cl) L.cl.push(CLAMP[0], CLAMP[1], CLAMP[2], CLAMP[3]);
   }
   L.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   L.n += 4;
@@ -1012,38 +1213,90 @@ function paneOf(s, B) {
         b = side * (h + 0.05 * M);
       slab(B.opaque, 1, d.u - 0.0125 * M, d.u + 0.0125 * M, d.z0, d.z1, Math.min(a, b), Math.max(a, b), FRAME);
     }
-  // the glass, the bands in it (their face to the camera only, as light from either side: 0.97). The glass not where
-  // the end posts and the top rail are, which stand round it (shapes.js draws it first, the frame over it): its ends
-  // and its top there were faces of theirs, tinted and edged in pale blue over them
+  // The glass in cells, between the frame's members: along the pane between its end posts and posts, up it between its
+  // bottom rail, rails and its top (the top rail's foot, as the posts). shapes.js draws the glass whole and the frame
+  // over it: here a cell's fragment is not drawn where, through it, the frame would be seen (SOLID_FS's ownFrame), so no
+  // post's side nor rail's top in the glass is tinted by it, and what stands behind the pane is, as in the 2D map. The
+  // bands in it, cut as the cells are, the same way (their face to the camera only, as light from either side: 0.97).
   const glass = cssOf(s.tint),
     g0 = lo + (s.ends || 0),
-    g1 = hi - (s.ends || 0);
+    g1 = hi - (s.ends || 0),
+    zb = z0 + s.bottom;
   glass[3] = s.alpha;
-  slab(B.clear, 2, g0, g1, z0, 1e6, -h, h, glass, {
+  // (its pale blue edges as before: the glass between its end posts, whole)
+  slab(bag(), 2, g0, g1, z0, 1e6, -h, h, glass, {
     line: { L: B.clearLines, c: lineOf(GLASS_LINE, s.alpha), sides: true, topMask: 15 },
   });
-  for (const b of s.bands) {
-    const u0 = b.u0 === null ? lo : b.u0,
-      u1 = b.u1 === null ? hi : b.u1,
-      col = k255(b.c, 0.97, b.a || 0.76);
-    for (const side of [-1, 1]) {
-      const w = side * h,
-        p = [at(u0, w, b.z0), at(u1, w, b.z0), at(u1, w, b.z1), at(u0, w, b.z1)];
-      poly(B.clear, p, [nrm[0] * side, nrm[1] * side, 0], col, {
-        model: 2,
-        mode: 64,
-        n,
-        face,
-        z: [b.z0, b.z1],
-        top: [1, 1, 1.5, 1.5],
-        look: b.grain ? 1 : 0,
-      });
+  // (its frame along it: the end posts and the posts, [from, to, how far across its line]. Not the black posts of the
+  // glass, shapes.js's glassEnds: those the 2D map sorts as any wall, the glass's end over one or one seen through it)
+  const W = h + e,
+    along = [];
+  if (s.ends) along.push([lo, lo + s.ends, W], [hi - s.ends, hi, W]);
+  for (const [a, b] of s.posts) along.push([a, b, W]);
+  along.sort((p, q) => p[0] - q[0]);
+  const uCells = []; // [from, to]
+  let u = lo;
+  for (const [a, b] of along) {
+    if (a >= hi) break;
+    if (a > u + 1e-6) uCells.push([u, a]);
+    if (b > u) u = b;
+  }
+  if (hi > u + 1e-6) uCells.push([u, hi]);
+  // (the frame just before a cell and just after it: where it is, how far across)
+  const before = u0 => {
+      let m = null;
+      for (const p of along) if (p[1] <= u0 + 1e-6 && p[1] >= u0 - 0.06 && (!m || p[1] > m[1])) m = p;
+      return m ? [m[1], m[2]] : [0, 0];
+    },
+    after = u1 => {
+      let m = null;
+      for (const p of along) if (p[0] >= u1 - 1e-6 && p[0] <= u1 + 0.06 && (!m || p[0] < m[0])) m = p;
+      return m ? [m[0], m[2]] : [0, 0];
+    };
+  const zCells = []; // [foot, top, a rail under it, its role: 1 its top no higher than the pane's, 2 up to the top]
+  let zc = s.bottom ? zb : z0,
+    railed = !!s.bottom;
+  for (const [a, b] of s.rails.slice().sort((p, q) => p[0] - q[0])) {
+    if (a > zc + 1e-6) zCells.push([zc, a, railed, 1]);
+    zc = Math.max(zc, b);
+    railed = true;
+  }
+  zCells.push([zc, 1e6, railed, 2]);
+  for (const [ua, ub] of uCells) {
+    const [pa, wa] = before(ua),
+      [pb, wb] = after(ub);
+    for (const [za, zt, under, T] of zCells) {
+      CELL = [pa, pb, za, c];
+      PANE = [ax === 1 ? 1 : 0, wa, wb, under ? W : 0];
+      slab(B.panes, T, ua, ub, za, zt, -h, h, glass);
+      for (const b of s.bands) {
+        const u0 = Math.max(ua, b.u0 === null ? lo : b.u0),
+          u1 = Math.min(ub, b.u1 === null ? hi : b.u1),
+          bz0 = Math.max(za, b.z0),
+          bz1 = Math.min(zt, b.z1),
+          col = k255(b.c, 0.97, b.a || 0.76);
+        if (u1 <= u0 + 1e-6 || bz1 <= bz0 + 1e-6) continue;
+        for (const side of [-1, 1]) {
+          const w = side * h,
+            p = [at(u0, w, bz0), at(u1, w, bz0), at(u1, w, bz1), at(u0, w, bz1)];
+          poly(B.panes, p, [nrm[0] * side, nrm[1] * side, 0], col, {
+            model: 2,
+            mode: 64,
+            n,
+            face,
+            z: [bz0, bz1],
+            top: [1, 1, 1.5, 1.5],
+            look: b.grain ? 1 : 0,
+          });
+        }
+      }
     }
   }
+  CELL = [0, 0, 0, 0];
+  PANE = [0, 0, 0, 0];
   // the frame: the bottom rail, the rails across, the top rail, the posts, the ends
   const fw0 = -(h + e),
-    fw1 = h + e,
-    zb = z0 + s.bottom;
+    fw1 = h + e;
   if (s.bottom) slab(B.opaque, 1, lo, hi, z0, zb, fw0, fw1, FRAME);
   for (const [a, b] of s.rails) slab(B.opaque, 1, lo, hi, a, b, fw0, fw1, FRAME);
   if (s.topRail) slab(B.opaque, 3, lo, hi, 0, 1, fw0 - s.topW, fw1 + s.topW, FRAME);
@@ -1235,7 +1488,7 @@ function stopAt(stops, t) {
   return [0, 1, 2].map(i => (a[i] + (b[i] - a[i]) * f) / 255);
 }
 function leafBag() {
-  return { base: [], tip: [], leaf: [], kind: [], col: [], sid: [], idx: [], n: 0 };
+  return { base: [], tip: [], leaf: [], kind: [], col: [], sid: [], cl: [], idx: [], n: 0 };
 }
 const LEAF_N = 6;
 function leaf(L, kind, base, tip, l, M) {
@@ -1249,6 +1502,7 @@ function leaf(L, kind, base, tip, l, M) {
     L.kind.push(no);
     L.col.push(c[0], c[1], c[2]);
     L.sid.push(HOP);
+    L.cl.push(CLAMP[0], CLAMP[1], CLAMP[2], CLAMP[3]);
     L.n++;
   };
   if (no === 2) {
@@ -1400,16 +1654,264 @@ function middleOf(s) {
   }
   return [0, 0];
 }
+// ---------- what goes into walls, kept on the 2D map's side of them (CLAMP_FS) ----------
+// A thing whose boxes go into a wall's box (or into what decal.js and stairs.js hang on a wall), with the four it goes
+// furthest into; each such pair is told the side the 2D map puts the thing on (order.js's rel of the two as shapes.js
+// makes them), afresh as the camera turns (clampsOf).
+const CLAMP_KINDS = new Set(["box", "table", "mesh", "cyl", "ball", "sofa", "custom"]);
+const thinOf = (/** @type {number} */ lo, /** @type {number} */ hi) =>
+  hi - lo < 0.3 ? [(lo + hi) / 2 - 0.01, (lo + hi) / 2 + 0.01] : [lo, hi];
+/**
+ * A solid as order.js's rel takes it: shapes.js's box on the floor and heights (fp), fpE and building plane; a wall's
+ * height set by clampsOf. Null: one the map has no box for.
+ * @param {any} s
+ */
+export function orderShapeOf(s) {
+  if (s.kind === "box") {
+    const [x0, y0, x1, y1, z0, z1] = s.b,
+      [fx0, fx1] = thinOf(x0, x1),
+      [fy0, fy1] = thinOf(y0, y1),
+      w = x1 - x0,
+      dd = y1 - y0;
+    const plane = !(s.wall || s.glass)
+      ? null
+      : w < 0.3 && dd > 2 * w
+        ? { ax: 0, c: (x0 + x1) / 2, lo: y0, hi: y1 }
+        : dd < 0.3 && w > 2 * dd
+          ? { ax: 1, c: (y0 + y1) / 2, lo: x0, hi: x1 }
+          : null;
+    return { fp: fpOf(fx0, fy0, fx1, fy1, z0, s.tall ? app.BACK_H : z1), fpE: s.wall ? 0.12 : 0, plane, src: s, d: 0 };
+  }
+  if (s.kind === "table") {
+    const t = s.top.b;
+    return { fp: fpOf(t[0], t[1], t[2], t[3], s.legs && s.legs.length ? 0 : t[4], t[5] + 0.6 * app.M), src: s, d: 0 };
+  }
+  let f = s.fp;
+  if (!f && (s.kind === "cyl" || s.kind === "ball" || s.kind === "sofa" || s.kind === "custom")) {
+    try {
+      f = app.solidShape(s).fp;
+    } catch {
+      f = null;
+    }
+  }
+  if (!f) return null;
+  const n = s.onWall;
+  let plane = null;
+  if (n && s.kind === "custom") {
+    // (decal.js: the wall's face)
+    const face = n[0] > 0 ? f[1] : n[0] < 0 ? f[0] : n[1] > 0 ? f[3] : f[2];
+    plane = n[0] ? { ax: 0, c: face, lo: f[2], hi: f[3] } : { ax: 1, c: face, lo: f[0], hi: f[1] };
+  } else if (n)
+    plane = n[0]
+      ? { ax: 0, c: (f[0] + f[1]) / 2, lo: f[2], hi: f[3] }
+      : { ax: 1, c: (f[2] + f[3]) / 2, lo: f[0], hi: f[1] };
+  return { fp: f.slice(), fpE: s.fpE || 0, plane, src: s, d: 0 };
+}
+/** @param {any} s its geometry's boxes [x0, y0, x1, y1, z0, z1] */
+export function boxesOf(s) {
+  if (s.kind === "box") return [s.b];
+  if (s.kind === "table") return [s.top.b, ...(s.legs || []).map(l => l.b), ...(s.divs || []).map(d => d.b)];
+  if (s.kind === "mesh" && s.boxes) return s.boxes.filter(it => !it.rider).map(it => it.b);
+  const f = s.fp;
+  return f ? [[f[0], f[2], f[1], f[3], f[4], f[5]]] : [];
+}
+/** @param {any} t a wall, or what hangs on one (as boxShape, decal.js and stairs.js show them) */
+const wallLike = t =>
+  (t.kind === "box" && t.wall && !t.glass && t.fold !== "roof") ||
+  (t.onWall && t.fp && (t.kind === "mesh" || (t.kind === "custom" && t.bakeable)));
+/**
+ * A floor's things that go into walls: their walls' numbers (ids, by solid), the pairs (the thing's and the wall's
+ * shapes as rel takes them, the wall's box) and the texture clampsOf keeps them in (a column a pair, from 1: the
+ * wall's box on the floor, then its foot, its top now, the side).
+ * @param {any} world
+ */
+function clampsFor(world) {
+  const CELLW = 2,
+    grid = new Map(),
+    key = (/** @type {number} */ i, /** @type {number} */ j) => i * 65536 + j;
+  for (const t of world.solids) {
+    if (!wallLike(t)) continue;
+    const f = t.fp,
+      b = t.kind === "box" ? t.b : [f[0], f[2], f[1], f[3], f[4], f[5]],
+      o = { t, b, top: t.kind === "box" && (t.tall || t.n) ? Math.max(b[5], app.BACK_H) : b[5], sh: null };
+    for (let i = Math.floor(b[0] / CELLW); i <= Math.floor(b[2] / CELLW); i++)
+      for (let j = Math.floor(b[1] / CELLW); j <= Math.floor(b[3] / CELLW); j++) {
+        const k = key(i, j);
+        let a = grid.get(k);
+        if (!a) grid.set(k, (a = []));
+        a.push(o);
+      }
+  }
+  const ids = new Map(),
+    pairs = [];
+  for (const s of world.solids) {
+    if (!CLAMP_KINDS.has(s.kind) || (s.kind === "box" && (s.wall || s.glass))) continue;
+    if (s.kind === "custom" && !(s.onWall && s.bakeable) && !s.seatPiece) continue; // (drawn by hand: drawn.js)
+    const pen = new Map();
+    for (const b of boxesOf(s))
+      for (let i = Math.floor(b[0] / CELLW); i <= Math.floor(b[2] / CELLW); i++)
+        for (let j = Math.floor(b[1] / CELLW); j <= Math.floor(b[3] / CELLW); j++)
+          for (const o of grid.get(key(i, j)) || []) {
+            if (o.t === s || (s.onWall && o.t.onWall)) continue;
+            const c = o.b,
+              ox = Math.min(b[2], c[2]) - Math.max(b[0], c[0]),
+              oy = Math.min(b[3], c[3]) - Math.max(b[1], c[1]),
+              oz = Math.min(b[5], o.top) - Math.max(b[4], c[4]);
+            if (ox > 0.004 && oy > 0.004 && oz > 0.004) pen.set(o, Math.max(pen.get(o) || 0, Math.min(ox, oy)));
+          }
+    if (!pen.size) continue;
+    const a = orderShapeOf(s);
+    if (!a) continue;
+    const mine = [0, 0, 0, 0];
+    [...pen]
+      .sort((p, q) => q[1] - p[1])
+      .slice(0, 4)
+      .forEach(([o], k) => {
+        if (!o.sh) o.sh = orderShapeOf(o.t);
+        if (!o.sh) return;
+        pairs.push({ a, o });
+        mine[k] = pairs.length;
+      });
+    ids.set(s, mine);
+  }
+  // The things drawn by hand (drawn.js, plants.js's leaves and the like) stand in depth as a sheet facing the camera
+  // through their footprint's nearest corner: beside a wall, the sheet reaches in front of it (or behind it) where the
+  // picture is wider than the footprint, leaves over a wall's top the 2D map puts in front of the plant. The walls
+  // within a tile of the footprint, the four nearest (clampsOf's side for each as for the rest; drawnClampOf).
+  const NEAR = 1;
+  for (const s of world.solids) {
+    const things =
+      s.kind === "custom" && !s.onWall && !s.seatPiece
+        ? [s]
+        : s.kind === "mesh" && s.boxes
+          ? s.boxes.filter((/** @type {any} */ it) => it.rider && it.rider.fp).map((/** @type {any} */ it) => it.rider)
+          : [];
+    for (const r of things) {
+      const f = r.fp;
+      if (!f) continue;
+      const by = new Map();
+      for (let i = Math.floor((f[0] - NEAR) / CELLW); i <= Math.floor((f[1] + NEAR) / CELLW); i++)
+        for (let j = Math.floor((f[2] - NEAR) / CELLW); j <= Math.floor((f[3] + NEAR) / CELLW); j++)
+          for (const o of grid.get(key(i, j)) || []) {
+            if (by.has(o)) continue;
+            const c = o.b,
+              gx = Math.max(0, c[0] - f[1], f[0] - c[2]),
+              gy = Math.max(0, c[1] - f[3], f[2] - c[3]),
+              g = Math.hypot(gx, gy);
+            if (g <= NEAR) by.set(o, g);
+          }
+      if (!by.size) continue;
+      const a = orderShapeOf(r);
+      if (!a) continue;
+      const mine = [0, 0, 0, 0];
+      [...by]
+        .sort((p, q) => p[1] - q[1])
+        .slice(0, 4)
+        .forEach(([o], k) => {
+          if (!o.sh) o.sh = orderShapeOf(o.t);
+          if (!o.sh) return;
+          pairs.push({ a, o });
+          mine[k] = pairs.length;
+        });
+      ids.set(r, mine);
+    }
+  }
+  const W = pairs.length + 1,
+    data = new Float32Array(W * 2 * 4);
+  pairs.forEach(({ o }, k) => data.set([o.b[0], o.b[1], o.b[2], o.b[3]], (k + 1) * 4));
+  // (THREE.FloatType's value: the trimmed build does not export it)
+  const tex = new THREE.DataTexture(data, W, 2, THREE.RGBAFormat, 1015);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  return { ids, pairs, data, tex, size: [W, 2], at: "" };
+}
+// (shapes.js's wallTop and frontness, for the camera's turn now)
+const riseNow = (/** @type {number[]} */ n) => {
+  const back = -(n[0] * P.VC - n[1] * P.VS + (n[0] * P.VS + n[1] * P.VC)),
+    k = Math.max(0, Math.min(1, back / 0.7));
+  return app.WALL_H + (app.BACK_H - app.WALL_H) * k * k * (3 - 2 * k);
+};
+const frontNow = (/** @type {number[]} */ f) => {
+  const k = Math.max(0, Math.min(1, (f[0] * P.VC - f[1] * P.VS + (f[0] * P.VS + f[1] * P.VC) + 0.3) / 0.6));
+  return k * k * (3 - 2 * k);
+};
+/**
+ * A wall of a pair as it stands now (shapes.js's boxTop; what hangs on a wall, while the wall stands up to its top):
+ * [there, its top].
+ * @param {any} t
+ */
+function standsNow(t) {
+  if (t.kind !== "box") return [riseNow(t.onWall) >= t.fp[5] - 0.01, t.fp[5]];
+  let z1 = t.tall ? app.BACK_H : t.n ? (t.n2 ? Math.max(riseNow(t.n), riseNow(t.n2)) : riseNow(t.n)) : t.b[5];
+  const FOLD_TO = 1.2 * app.M;
+  if (t.fold && z1 > FOLD_TO) z1 = FOLD_TO + (z1 - FOLD_TO) * frontNow(t.facing);
+  return [z1 > t.b[4] + 0.01, z1];
+}
+/**
+ * A wall, or what hangs on one (its box on the floor and heights fp, as orderShapeOf's), as it stands now, for
+ * people.js: [there, its top].
+ * @param {any} t @param {number[]} fp
+ */
+export const standsNowOf = (t, fp) => (t.kind === "box" ? standsNow(t) : [riseNow(t.onWall) >= fp[5] - 0.01, fp[5]]);
+/**
+ * The things of a floor that go into walls, on the side of each the 2D map puts them for the camera's turn now, into
+ * its clamp texture, and that texture for the floor shown, (lower) its first floor's part or (2) the other floor.
+ * @param {any} built buildFloorMeshes's @param {boolean | number} lower
+ */
+export function clampsOf(built, lower) {
+  const C = built.clamp,
+    u = lower === 2 ? OTHER : lower ? LOWER : U;
+  u.uClamp.value = C.tex;
+  u.uClampSize.value.set(C.size[0], C.size[1]);
+  const at = `${P.VC},${P.VS}`;
+  if (C.at === at || !C.pairs.length) return;
+  C.at = at;
+  const row = C.size[0] * 4;
+  C.pairs.forEach(({ a, o }, k) => {
+    const [there, top] = standsNow(o.t),
+      i = row + (k + 1) * 4;
+    o.sh.fp[5] = top;
+    C.data[i] = o.b[4];
+    C.data[i + 1] = top;
+    // (rel's guesses, the two cutting into each other, the 2D map's sort keeps only where nothing sure stands against
+    // them, often not: a guess is followed where it puts the thing behind, which hides only what is in the wall; put
+    // in front by a guess, a lining's end in a trim beside it came through the wall beyond the trim)
+    const r = rel(a, o.sh);
+    C.data[i + 2] = !there ? 0 : r === 2 ? 1 : r < 0 ? -1 : 0;
+    C.data[i + 3] = o.t.kind === "box" ? 0 : 1;
+  });
+  C.tex.needsUpdate = true;
+}
+// (each floor's clampsFor, by its world)
+const CLAMPS = new WeakMap();
+/**
+ * The walls near a thing drawn by hand (drawn.js), their numbers in its floor's clamp texture, or null.
+ * @param {any} world @param {any} thing the solid, or a piece's rider
+ */
+export function drawnClampOf(world, thing) {
+  const C = CLAMPS.get(world);
+  return (C && C.ids.get(thing)) || null;
+}
+
 export function buildFloorMeshes(world) {
-  const opaque = bag(),
+  const opaque0 = bag(),
     clear = bag(),
     lid = bag(), // (the booths' roofs, fading as they turn away)
-    lines = lineBag(),
+    lines0 = lineBag(),
     clearLines = lineBag(), // (along glass: over it)
-    B = { opaque, clear, lid, lines, clearLines },
+    panes = cellBag(), // (the panes' glass, in cells: paneOf)
+    // (what goes into walls, and its lines: clampsFor)
+    clamped = clampBag(),
+    clampedLines = { ...lineBag(), cl: [] },
+    clamp = clampsFor(world),
+    B = { opaque: opaque0, clear, lid, lines: lines0, clearLines, panes },
     under = bag(), // (what lies on the floor, drawn by hand: a bean bag's shadow)
     leaves = leafBag(),
+    clampedLeaves = leafBag(),
     floor = { pos: [], idx: [], n: 0 };
+  let opaque = opaque0;
+  /** @type {typeof lines0} */ let lines; // (each solid's, standIn's: of the floor, or of what goes into walls)
+  CLAMPS.set(world, clamp);
   const counts = {};
   const M = app.M;
   // the laptops, numbered from 1 (their places in the laptops' texture: lapsOf)
@@ -1432,6 +1934,10 @@ export function buildFloorMeshes(world) {
   };
   for (const s of world.solids) {
     counts[s.kind] = (counts[s.kind] || 0) + 1;
+    const into = clamp.ids.get(s);
+    CLAMP = into || [0, 0, 0, 0];
+    opaque = B.opaque = into ? clamped : opaque0;
+    lines = B.lines = into ? clampedLines : lines0;
     AT = middleOf(s);
     hopList.push({ s, at: AT, hop: !(s.wall || s.kind === "pane") });
     HOP = hopList.length;
@@ -1591,7 +2097,7 @@ export function buildFloorMeshes(world) {
     } else if (s.kind === "custom" && s.onWall) {
       // (a thing drawn by hand on a wall, not decal.js's: drawn.js)
     } else if (s.kind === "sofa") {
-      if (!sofaPiece(s, opaque, leaves)) counts.lost = (counts.lost || 0) + 1;
+      if (!sofaPiece(s, opaque, opaque === clamped ? clampedLeaves : leaves)) counts.lost = (counts.lost || 0) + 1;
     } else if (s.kind === "custom" && s.seatPiece) {
       // a bean bag: its own quads, its knot, its shadow on the floor
       const bag = bagPieces(s);
@@ -1631,6 +2137,9 @@ export function buildFloorMeshes(world) {
       // (drawn by hand: drawn.js paints them as the 2D map does, each in its place in depth)
     } else standIn(s.kind, s);
   }
+  CLAMP = [0, 0, 0, 0];
+  opaque = B.opaque = opaque0;
+  lines = B.lines = lines0;
   // the floor of each room (its place in depth: ground.js paints it)
   for (const r of world.L.rooms) {
     if (r.hole || !(r.w > 0) || !(r.d > 0)) continue;
@@ -1658,13 +2167,18 @@ export function buildFloorMeshes(world) {
     geo.setAttribute("aFace", new THREE.Float32BufferAttribute(g.ff, 2));
     geo.setAttribute("aRaise", new THREE.Float32BufferAttribute(g.rr, 3));
     geo.setAttribute("aWhere", new THREE.Float32BufferAttribute(g.wh, 4));
+    if (g.cell) {
+      geo.setAttribute("aCell", new THREE.Float32BufferAttribute(g.cell, 4));
+      geo.setAttribute("aPane", new THREE.Float32BufferAttribute(g.pn, 4));
+    }
+    if (g.cl) geo.setAttribute("aClamp", new THREE.Float32BufferAttribute(g.cl, 4));
     geo.setIndex(g.idx);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     mesh.renderOrder = order;
     group.add(mesh);
   };
-  const addLines = (L, order) => {
+  const addLines = (L, order, mat = lineMat) => {
     if (!L.n) return;
     const geo = new THREE.BufferGeometry();
     for (const [name, arr, k] of [
@@ -1682,8 +2196,9 @@ export function buildFloorMeshes(world) {
       ["aWhere", L.wh, 4],
     ])
       geo.setAttribute(name, new THREE.Float32BufferAttribute(arr, /** @type {number} */ (k)));
+    if (L.cl) geo.setAttribute("aClamp", new THREE.Float32BufferAttribute(L.cl, 4));
     geo.setIndex(L.idx);
-    const mesh = new THREE.Mesh(geo, lineMat);
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     mesh.renderOrder = order;
     group.add(mesh);
@@ -1699,20 +2214,28 @@ export function buildFloorMeshes(world) {
   }
   add(under, clearMat, 1);
   add(opaque, solidMat, 2);
+  add(clamped, clampMat, 2);
   addLines(lines, 3);
+  addLines(clampedLines, 3, clampLineMat);
   add(lid, lidMat, 9);
   add(clear, clearMat, 10);
+  add(panes, paneMat, 10);
   addLines(clearLines, 11);
-  if (leaves.n) {
+  for (const [L, mat] of [
+    [leaves, leafMat],
+    [clampedLeaves, clampLeafMat],
+  ]) {
+    if (!L.n) continue;
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(leaves.base, 3));
-    geo.setAttribute("aTip", new THREE.Float32BufferAttribute(leaves.tip, 3));
-    geo.setAttribute("aLeaf", new THREE.Float32BufferAttribute(leaves.leaf, 4));
-    geo.setAttribute("aKind", new THREE.Float32BufferAttribute(leaves.kind, 1));
-    geo.setAttribute("aCol", new THREE.Float32BufferAttribute(leaves.col, 3));
-    geo.setAttribute("aSid", new THREE.Float32BufferAttribute(leaves.sid, 1));
-    geo.setIndex(leaves.idx);
-    const mesh = new THREE.Mesh(geo, leafMat);
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(L.base, 3));
+    geo.setAttribute("aTip", new THREE.Float32BufferAttribute(L.tip, 3));
+    geo.setAttribute("aLeaf", new THREE.Float32BufferAttribute(L.leaf, 4));
+    geo.setAttribute("aKind", new THREE.Float32BufferAttribute(L.kind, 1));
+    geo.setAttribute("aCol", new THREE.Float32BufferAttribute(L.col, 3));
+    geo.setAttribute("aSid", new THREE.Float32BufferAttribute(L.sid, 1));
+    if (mat === clampLeafMat) geo.setAttribute("aClamp", new THREE.Float32BufferAttribute(L.cl, 4));
+    geo.setIndex(L.idx);
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     mesh.renderOrder = 2;
     group.add(mesh);
@@ -1734,7 +2257,20 @@ export function buildFloorMeshes(world) {
     counts,
     laps: { list: lapList, hops: hopList, data: lapData, tex: lapTex, size: [LW, LH], lifted: false },
     pops: { data: popData, tex: popTex, on: false },
-    vertices: opaque.n + clear.n + under.n + lid.n + lines.n + clearLines.n + floor.n + leaves.n,
+    clamp,
+    vertices:
+      opaque.n +
+      clamped.n +
+      clear.n +
+      panes.n +
+      under.n +
+      lid.n +
+      lines.n +
+      clampedLines.n +
+      clearLines.n +
+      floor.n +
+      leaves.n +
+      clampedLeaves.n,
     lower: null,
     other: null,
   };
@@ -1744,6 +2280,8 @@ export function buildFloorMeshes(world) {
 const lowered = new Map();
 const LOWER = {
   uLower: { value: 1 },
+  uClamp: { value: null },
+  uClampSize: { value: new THREE.Vector2(1, 1) },
   uLaps: { value: null },
   uLapsSize: { value: new THREE.Vector2(1, 1) },
   uPop: { value: null },
@@ -1754,6 +2292,8 @@ const LOWER = {
 const othered = new Map();
 export const OTHER = {
   uOther: { value: new THREE.Vector4(0, 0, 0, 1) },
+  uClamp: { value: null },
+  uClampSize: { value: new THREE.Vector2(1, 1) },
   uLaps: { value: null },
   uLapsSize: { value: new THREE.Vector2(1, 1) },
   uPopOn: { value: 0 },

@@ -22,7 +22,7 @@ const [THREE, { app }, P, { paint, drawLive, drawSpriteShape }, B, S, { waveLift
   import(`../both.js${V}`),
 ]);
 const { PX, ZPX } = P,
-  { U, CLIP } = S;
+  { U, CLIP, CLAMP_FS } = S;
 
 const PAD = 2, // pixels round each thing on the sheet
   SHEET_W = 2048,
@@ -60,31 +60,43 @@ tex.flipY = false;
 
 // A thing on the screen: its box there (device pixels), where it lies on the sheet, and its depth at its corners
 // (worked out here: the sheet through its nearest corner, or its wall); aPart: its corner in camera space and whether
-// it is of the first floor's part seen a storey down (cut to its column: CLIP, its uLower on here)
+// it is of the first floor's part seen a storey down (cut to its column: CLIP, its uLower on here); aWhere, aClamp: the
+// sheet's point there on the floor and the walls near the thing (scene.js's drawnClampOf; none for one of the first
+// floor's part or of the other floor), its depth kept on the 2D map's side of them (scene.js's CLAMP_FS)
 const VS_SRC = /* glsl */ `
 attribute vec2 aSheet;
 attribute float aDepth;
 attribute vec3 aPart;
+attribute vec3 aWhere;
+attribute vec4 aClamp;
 uniform float uBias;
 varying vec2 vSheet, vPart;
-varying float vLow;
+varying float vLow, vDepth;
+varying vec3 vWhere;
+varying vec4 vClamp;
 void main() {
   vSheet = aSheet;
   vPart = aPart.xy;
   vLow = aPart.z;
+  vDepth = aDepth;
+  vWhere = aWhere;
+  vClamp = aClamp;
   gl_Position = vec4(position.xy, -aDepth / 400.0 - uBias, 1.0);
 }`;
 const FS_SRC = /* glsl */ `
+#define CLAMP 1
 uniform sampler2D uSheet;
 uniform vec2 uSize;
 uniform vec3 uTint;
 varying vec2 vSheet;
-varying float vLow;
+varying float vLow, vDepth;
 ${CLIP}
+${CLAMP_FS}
 void main() {
   if (vLow > 0.5 && outside()) discard;
   vec4 c = texture2D(uSheet, vSheet / uSize);
   if (c.a < 0.004) discard;
+  gl_FragDepth = dot(vClamp, vec4(1.0)) > 0.5 ? 0.5 * (-clampD(vDepth) / 400.0 - uBias) + 0.5 : gl_FragCoord.z;
   gl_FragColor = vec4(c.rgb * uTint, c.a);
 }`;
 const mat = new THREE.ShaderMaterial({
@@ -100,6 +112,10 @@ const mat = new THREE.ShaderMaterial({
     uCY: U.uCY,
     uBackH: U.uBackH,
     uColumn: U.uColumn,
+    uClamp: U.uClamp,
+    uClampSize: U.uClampSize,
+    uZoom: U.uZoom,
+    uOther: { value: new THREE.Vector4(0, 0, 0, 0) },
   },
   vertexShader: VS_SRC,
   fragmentShader: FS_SRC,
@@ -116,7 +132,9 @@ let cap = 0,
   pos = new Float32Array(0),
   uv = new Float32Array(0),
   dep = new Float32Array(0),
-  prt = new Float32Array(0);
+  prt = new Float32Array(0),
+  whr = new Float32Array(0),
+  clm = new Float32Array(0);
 function room(n) {
   if (n <= cap) return;
   cap = Math.ceil(n * 1.5);
@@ -124,12 +142,16 @@ function room(n) {
   uv = new Float32Array(cap * 8);
   dep = new Float32Array(cap * 4);
   prt = new Float32Array(cap * 12);
+  whr = new Float32Array(cap * 12);
+  clm = new Float32Array(cap * 16);
   const idx = [];
   for (let k = 0; k < cap; k++) idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("aSheet", new THREE.BufferAttribute(uv, 2));
   geo.setAttribute("aDepth", new THREE.BufferAttribute(dep, 1));
   geo.setAttribute("aPart", new THREE.BufferAttribute(prt, 3));
+  geo.setAttribute("aWhere", new THREE.BufferAttribute(whr, 3));
+  geo.setAttribute("aClamp", new THREE.BufferAttribute(clm, 4));
   geo.setIndex(idx);
 }
 
@@ -420,6 +442,8 @@ function quads(waving, coming) {
       [p.X0 + p.w, p.Y0 + p.h],
       [p.X0, p.Y0 + p.h],
     ];
+    // (the walls near it: one of the shown floor)
+    const walls = !it.low && !it.aside ? S.drawnClampOf(app.world, it.s) : null;
     corners.forEach(([X, Y], c) => {
       const o = n * 4 + c;
       let sx = X,
@@ -448,6 +472,16 @@ function quads(waving, coming) {
       prt[o * 3] = (sx - e) / k;
       prt[o * 3 + 1] = (sy - f) / k;
       prt[o * 3 + 2] = it.low ? 1 : 0;
+      // (the sheet's point there, back from camera space and depth: projection.js's px and depth turned round)
+      const z = (d * PX * 0.5 - cy) / (1.25 * PX * 0.5 + ZPX),
+        su = d - 1.25 * z,
+        df = cx / PX,
+        u = (su + df) / 2,
+        v = (su - df) / 2;
+      whr[o * 3] = P.CX + u * P.VC + v * P.VS;
+      whr[o * 3 + 1] = P.CY - u * P.VS + v * P.VC;
+      whr[o * 3 + 2] = z;
+      for (let q = 0; q < 4; q++) clm[o * 4 + q] = walls ? walls[q] : 0;
     });
   });
   shown = placed.length;
@@ -457,5 +491,7 @@ function quads(waving, coming) {
     geo.attributes.aSheet.needsUpdate = true;
     geo.attributes.aDepth.needsUpdate = true;
     geo.attributes.aPart.needsUpdate = true;
+    geo.attributes.aWhere.needsUpdate = true;
+    geo.attributes.aClamp.needsUpdate = true;
   }
 }
