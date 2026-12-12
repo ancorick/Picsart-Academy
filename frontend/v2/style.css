@@ -246,14 +246,35 @@ body {
     justify-content: center;
   }
   .group {
-    padding: 3px;
+    gap: 4px;
+    padding: 2px;
   }
   .hud button,
   .hud a {
-    height: 36px;
-    min-width: 34px;
+    position: relative;
+    height: 40px;
+    min-width: 40px;
     padding: 0 9px;
     gap: 6px;
+  }
+  /* (a finger's reach, 44 px each way: each button's own past its look, over the group's rim and half the gaps
+     between, not over its neighbours') */
+  .hud .group > button::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+  }
+  /* (the narrowest phones, 360 px: a little narrower, 42 px of reach across, to keep one row with a day and time
+     chosen, "Сб 09:46") */
+  @media (max-width: 380px) {
+    .hud {
+      gap: 3px;
+    }
+    .hud button,
+    .hud a {
+      min-width: 38px;
+      padding: 0 8px;
+    }
   }
   .group.icons button {
     padding: 0 6px;
@@ -266,6 +287,20 @@ body {
     display: inline-flex !important;
     font-size: 17px;
     letter-spacing: 1px;
+  }
+  /* (a panel of the menu open, the logs or the admin panel: the "more" button over it tinted and ringed in that
+     panel's colour, as the panel's own button is on a computer) */
+  .more-btn:has(~ .more [data-act="logs"][aria-expanded="true"]) {
+    --hue: 251 146 60;
+    --deep: 124 45 18;
+  }
+  .more-btn:has(~ .more [data-act="admin"][aria-expanded="true"]) {
+    --hue: 244 114 182;
+    --deep: 131 24 67;
+  }
+  .hud .more-btn:has(~ .more [aria-expanded="true"]) {
+    background: rgb(var(--hue) / 0.3);
+    box-shadow: inset 0 0 0 1px rgb(var(--hue) / 0.8);
   }
   .more {
     display: none;
@@ -293,7 +328,7 @@ body {
   .more button,
   .more a {
     justify-content: flex-start;
-    height: 42px;
+    height: 44px;
     padding: 0 14px;
     font-size: 14px;
   }
@@ -1019,6 +1054,28 @@ body {
   width: auto;
   border-radius: 999px;
 }
+/* (one card in the top right at a time: the admin panel opens where this card is, so the card steps aside while it is
+   open, not left blurred under it; on a window too narrow for the logs or the settings beside it open, there too. A
+   phone has the card elsewhere, below) */
+@media (min-width: 601px) {
+  body:has(.house-admin:not([hidden])) .now {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+@media (min-width: 601px) and (max-width: 760px) {
+  body:has(:is(.logs, .settings):not([hidden])) .now.open {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+@media (min-width: 601px) and (prefers-reduced-motion: no-preference) {
+  .now {
+    transition:
+      opacity 0.16s ease-out,
+      visibility 0.16s;
+  }
+}
 .nw-head {
   display: flex;
   align-items: center;
@@ -1218,6 +1275,55 @@ body {
 .nw-link.fail {
   color: var(--warn);
 }
+/* a phone: the panels' own controls of a finger's size too (44 px), their look kept where the panel would grow: the
+   close buttons, the logs' tabs, the time box's buttons, day and slider, the lessons' rows and their links. (The admin
+   panel's list of the floor's items stays dense: an editor for a computer.) */
+@media (max-width: 600px) {
+  .ha-close,
+  .lg-close,
+  .tb-close {
+    width: 44px;
+    height: 44px;
+    margin: -6px -8px -6px auto;
+  }
+  .lg-tab {
+    position: relative;
+    height: 38px;
+  }
+  .lg-tab::after {
+    content: "";
+    position: absolute;
+    inset: -3px -1px;
+  }
+  .timebox button.tb-step,
+  .timebox button.tb-now,
+  .timebox input[type="date"] {
+    height: 44px;
+  }
+  .timebox input[type="range"] {
+    height: 44px;
+    margin: -6px 0 -6px;
+  }
+  /* (the hours under the slider let a finger through to it) */
+  .tb-ticks {
+    pointer-events: none;
+  }
+  .nw-link {
+    width: 44px;
+    height: 44px;
+    margin: -6px -4px -6px 0;
+  }
+  /* (the room's button the whole row but its link; the teacher's name over it, still their own) */
+  .nw-main::after {
+    content: "";
+    position: absolute;
+    inset: 0 44px 0 0;
+  }
+  .nw-who {
+    position: relative;
+    z-index: 1;
+  }
+}
 .nw-sec {
   margin: 10px 10px 4px;
   color: var(--muted);
@@ -1257,7 +1363,7 @@ body {
     max-height: 50vh;
   }
   .nw-head {
-    min-height: 38px;
+    min-height: 44px;
   }
   .now.open {
     left: 0;
@@ -1481,18 +1587,21 @@ body {
   color: #6b7488;
   font-size: 12px;
 }
-/* a phone: the button in the corner, the lessons' pill beside it */
+/* a phone: the button in the corner, the lessons' pill beside it, both of a finger's size (44 px, as the buttons'
+   groups at the bottom) */
 @media (max-width: 600px) {
   .settings-btn {
     left: 8px;
     top: 8px;
+    width: 44px;
+    height: 44px;
   }
   .settings {
     left: 8px;
-    top: 56px;
+    top: 60px;
   }
   .now:not(.open) {
-    left: 56px;
+    left: 60px;
   }
 }
 
@@ -1543,11 +1652,16 @@ body {
 /* the first visit on a computer (hello.js): a card at the bottom left, how the map is handled; slid in from the left
    once, and away the same way, without springing; over the small map's place, lifted above it while it is shown */
 .hello {
+  --hl-b: 16px;
   position: fixed;
   left: 16px;
-  bottom: 16px;
+  bottom: var(--hl-b);
   z-index: 4;
   width: 300px;
+  /* (a short window: the card no taller than the room above its place, the rest by a scroll) */
+  max-height: calc(100vh - var(--hl-b) - 16px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   padding: 14px 16px 14px;
   background: #fff;
   color: var(--ink, #1b2130);
@@ -1568,17 +1682,17 @@ body {
   transform: none;
 }
 body:has(.minimap.on) .hello {
-  bottom: 152px;
+  --hl-b: 152px;
 }
 /* (a window where the card would reach the buttons at the bottom: above them) */
 @media (max-width: 1420px) {
   .hello {
-    bottom: 80px;
+    --hl-b: 80px;
   }
 }
 @media (max-width: 1240px) {
   body:has(.minimap.on) .hello {
-    bottom: 216px;
+    --hl-b: 216px;
   }
 }
 .hl-head {
@@ -1870,6 +1984,11 @@ body:has(.minimap.on) .hello {
 }
 .night .search {
   background: rgb(0 0 0 / 0.35);
+}
+/* the keyboard's ring on the dark glass: pale indigo, the panels' --accent's lighter kin (the rings above are dark, for
+   the pale glass, and were not seen on this one) */
+.night :is(.hud button, .hud a, .settings-btn, .settings button, .now button, .hl-x, .hl-ok):focus-visible {
+  outline-color: #a5b4fc;
 }
 
 /* the panels over the map (admin, logs, day and time) in the same dark glass: their colours set anew, and what was

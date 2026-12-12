@@ -55,7 +55,15 @@ function show() {
     b.setAttribute("aria-checked", String(b.dataset.quality === quality));
   note.textContent = LQ ? "Сейчас показана облегчённая карта." : "Сейчас показана полная карта.";
 }
+// (one panel at a time, as the time box, the logs and the admin panel are, timebox.js: the card opened shuts the one of
+// them open, by its own button, while the card is still shut; one of them opened shuts the card, below)
+const PANELS = ":is([data-act=time], [data-act=logs], [data-act=admin])";
 function toggle(open) {
+  if (open)
+    for (const b of /** @type {NodeListOf<HTMLElement>} */ (
+      document.querySelectorAll(`.hud ${PANELS}[aria-expanded="true"]`)
+    ))
+      b.click();
   card.hidden = !open;
   btn.setAttribute("aria-expanded", String(open));
   if (open) show();
@@ -68,5 +76,9 @@ addEventListener("pointerdown", e => {
 });
 addEventListener("keydown", e => {
   if (e.key === "Escape" && !card.hidden) toggle(false);
+});
+// (a panel's button pressed from the keyboard, no pointer down: the card shuts all the same)
+addEventListener("click", e => {
+  if (!card.hidden && /** @type {Element} */ (e.target).closest?.(PANELS)) toggle(false);
 });
 document.body.append(btn, card);
