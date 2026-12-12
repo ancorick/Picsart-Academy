@@ -1,14 +1,14 @@
 // The WebGL trial (?gl, gl.js): the floor and what lies on it, painted by the 2D map's own ways on a canvas of its own
 // under the graphics card's (#map-ground): the sky, the boards and tiles (paint.js layTextures, paint), the rooms'
 // colours, the shade along the walls at the back, the windows' light, the building's shadow, the neon edge, the rugs,
-// the sofas' shadows, the reception's platform; seen from the second floor the first floor's part a storey down, cut
-// to its column. It is view.js's ground (buildView), made here for the turn now: view.js makes it together with all the
+// the sofas' shadows, the reception's platform, the dotted way of the person followed (focus.js wayUnder); seen from
+// the second floor the first floor's part a storey down, cut to its column. It is view.js's ground (buildView), made here for the turn now: view.js makes it together with all the
 // shapes and their order, which the card does not need. Nothing on the floor stands in front of anything standing, so
 // it is all under the card's picture, as the 2D map paints it first. Painted again only when the camera, the floor, the
-// light or a picture changed.
+// light, a picture or the way of the person followed changed.
 // (the map's modules at their own addresses, with the deploy's stamp read from this module's: gl.js)
 const V = new URL(import.meta.url).search;
-const [{ app }, P, { paint, layTextures, drawSpriteShape, texNow }, Reception, { WINDOWS1, WINDOWS2 }, Pics, B, F] =
+const [{ app }, P, { paint, layTextures, drawSpriteShape, texNow }, Reception, { WINDOWS1, WINDOWS2 }, Pics, B, F, Fo] =
   await Promise.all([
     import(`../state.js${V}`),
     import(`../projection.js${V}`),
@@ -18,6 +18,7 @@ const [{ app }, P, { paint, layTextures, drawSpriteShape, texNow }, Reception, {
     import(`../pictures.js${V}`),
     import(`../building.js${V}`),
     import(`../features.js${V}`),
+    import(`../focus.js${V}`),
   ]);
 const { PX, ZPX, px } = P,
   { UNDER, img, load, quarterOf } = Pics,
@@ -477,6 +478,9 @@ export function drawGround() {
   }
   let tex = 0;
   for (const name in texNow) if (texNow[name]) tex++;
+  // (the way of the person followed: where they are on it)
+  const rb = Fo.focusedPerson(),
+    way = rb && rb.moving && rb.path ? [rb.i.toFixed(2), rb.j.toFixed(2), rb.pathAt, rb.path.length].join() : "";
   const L = app.lightNow(),
     key = [
       app.cam.x,
@@ -490,6 +494,7 @@ export function drawGround() {
       L.sun.toFixed(2),
       L.tint,
       Pics.fresh,
+      way,
     ].join("|");
   if (key === was) return;
   was = key;
@@ -522,6 +527,10 @@ export function drawGround() {
       }
     }
     paintFloor(app.world, false);
+    // the way the person followed is walking, dotted on the floor, under all that stands on it (building.js)
+    const [k, e, f] = app.base;
+    g.setTransform(k, 0, 0, k, e, f);
+    Fo.wayUnder();
     // the hour's light over it, as over all the map (building.js)
     if (L.tint) {
       g.setTransform(1, 0, 0, 1, 0, 0);

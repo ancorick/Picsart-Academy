@@ -4,19 +4,22 @@
 // among the rest, so what stands in front of one covers it and it covers what is behind. A thing's place in depth is
 // an upright sheet facing the camera through the corner of its footprint nearest the camera (nothing of it is in front
 // of that), or, for the reception's walls, the wall's own plane. Pixel for pixel as the 2D map paints them: the sheet
-// is painted at the screen's own scale, a pixel of it to a pixel of the screen.
+// is painted at the screen's own scale, a pixel of it to a pixel of the screen. Lifted for a moment in the wave of a
+// lesson beginning, on the screen only (lessonwave.js, as building.js lifts them); seen a storey down, cut to the
+// column over the first floor's part (scene.js's CLIP).
 // (the map's modules at their own addresses, with the deploy's stamp read from this module's: gl.js)
 const V = new URL(import.meta.url).search;
-const [THREE, { app }, P, { paint, drawLive, drawSpriteShape }, B, S] = await Promise.all([
+const [THREE, { app }, P, { paint, drawLive, drawSpriteShape }, B, S, { waveLift }] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
   import(`../projection.js${V}`),
   import(`../paint.js${V}`),
   import(`../building.js${V}`),
   import(`./scene.js${V}`),
+  import(`../lessonwave.js${V}`),
 ]);
 const { PX, ZPX } = P,
-  { U } = S;
+  { U, CLIP } = S;
 
 const PAD = 2, // pixels round each thing on the sheet
   SHEET_W = 2048,
@@ -53,14 +56,19 @@ tex.premultiplyAlpha = true;
 tex.flipY = false;
 
 // A thing on the screen: its box there (device pixels), where it lies on the sheet, and its depth at its corners
-// (worked out here: the sheet through its nearest corner, or its wall)
+// (worked out here: the sheet through its nearest corner, or its wall); aPart: its corner in camera space and whether
+// it is of the first floor's part seen a storey down (cut to its column: CLIP, its uLower on here)
 const VS_SRC = /* glsl */ `
 attribute vec2 aSheet;
 attribute float aDepth;
+attribute vec3 aPart;
 uniform float uBias;
-varying vec2 vSheet;
+varying vec2 vSheet, vPart;
+varying float vLow;
 void main() {
   vSheet = aSheet;
+  vPart = aPart.xy;
+  vLow = aPart.z;
   gl_Position = vec4(position.xy, -aDepth / 400.0 - uBias, 1.0);
 }`;
 const FS_SRC = /* glsl */ `
@@ -68,7 +76,10 @@ uniform sampler2D uSheet;
 uniform vec2 uSize;
 uniform vec3 uTint;
 varying vec2 vSheet;
+varying float vLow;
+${CLIP}
 void main() {
+  if (vLow > 0.5 && outside()) discard;
   vec4 c = texture2D(uSheet, vSheet / uSize);
   if (c.a < 0.004) discard;
   gl_FragColor = vec4(c.rgb * uTint, c.a);
@@ -79,6 +90,13 @@ const mat = new THREE.ShaderMaterial({
     uSize: { value: new THREE.Vector2(SHEET_W, 256) },
     uTint: U.uTint,
     uBias: U.uBias,
+    uLower: { value: 1 },
+    uVC: U.uVC,
+    uVS: U.uVS,
+    uCX: U.uCX,
+    uCY: U.uCY,
+    uBackH: U.uBackH,
+    uColumn: U.uColumn,
   },
   vertexShader: VS_SRC,
   fragmentShader: FS_SRC,
@@ -94,18 +112,21 @@ mesh.renderOrder = 6;
 let cap = 0,
   pos = new Float32Array(0),
   uv = new Float32Array(0),
-  dep = new Float32Array(0);
+  dep = new Float32Array(0),
+  prt = new Float32Array(0);
 function room(n) {
   if (n <= cap) return;
   cap = Math.ceil(n * 1.5);
   pos = new Float32Array(cap * 12);
   uv = new Float32Array(cap * 8);
   dep = new Float32Array(cap * 4);
+  prt = new Float32Array(cap * 12);
   const idx = [];
   for (let k = 0; k < cap; k++) idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("aSheet", new THREE.BufferAttribute(uv, 2));
   geo.setAttribute("aDepth", new THREE.BufferAttribute(dep, 1));
+  geo.setAttribute("aPart", new THREE.BufferAttribute(prt, 3));
   geo.setIndex(idx);
 }
 
@@ -153,8 +174,11 @@ function onWall(ax, c, X, Y) {
 }
 
 let was = "",
-  shown = 0;
+  shown = 0,
+  lifted = false; // (some lifted on the screen now: put back down once the wave is over)
 const items = [];
+/** @type {{ it: any, sx: number, sy: number, X0: number, Y0: number, w: number, h: number }[]} */
+let placed = [];
 // the things of floor w (app.world, the projection set for it), each made for the turn now, put on the list with its
 // box on the screen (camera space of the shown floor: off added), where it stands in depth; low: the first floor's
 // part seen from the second (only what is in it)
@@ -178,7 +202,15 @@ function gather(w, off, low, inPart) {
     if (bb[2] - bb[0] < 0.05 || bb[2] < vx0 || bb[0] > vx1 || bb[3] < vy0 || bb[1] > vy1) continue;
     const fp = sh.fp || s.fp;
     if (low && fp && !inPart((fp[0] + fp[1]) / 2, (fp[2] + fp[3]) / 2)) continue;
-    items.push({ sh, s, off, fp, low });
+    // (its middle, by which the wave lifts it, as building.js: the shape's footprint; a rider's, its piece's)
+    const host = it.host,
+      hb = host && (host.fp ? [host.fp[0], host.fp[2], host.fp[1], host.fp[3]] : host.b),
+      mid = hb
+        ? [(hb[0] + hb[2]) / 2, (hb[1] + hb[3]) / 2]
+        : fp
+          ? [(fp[0] + fp[1]) / 2, (fp[2] + fp[3]) / 2]
+          : s.at || null;
+    items.push({ sh, s, off, fp, low, mid });
   }
 }
 // where each stands in depth, with the shown floor's projection: the footprint's corner nearest the camera (a padlock,
@@ -209,14 +241,19 @@ function settle(it) {
 /**
  * The hand-drawn things for this frame: painted again when the camera moved (or something of them moves by itself).
  * @param {any} scene @param {number} t seconds @param {null | ((i: number, j: number) => boolean)} inPart
+ * @param {boolean} waving a lesson's wave going (lessonwave.js)
  */
-export function drawDrawn(scene, t, inPart) {
+export function drawDrawn(scene, t, inPart, waving) {
   if (!mesh.parent) scene.add(mesh);
   const key = [app.cam.x, app.cam.y, app.cam.z, app.cam.a, app.world.n, app.W, app.H, app.dpr].join();
   // (the steam, the plants swaying (life.js: not kept as pictures, bakeable false) and what is drawn afresh each frame,
   // painted every frame; the rest only when the camera moved)
   const moving = items.some(it => it.s.steam || it.sh.live || it.s.bakeable === false);
-  if (key === was && !moving) return;
+  if (key === was && !moving) {
+    // (the same pictures, some lifted by the wave or put back down)
+    if (waving || lifted) quads(waving);
+    return;
+  }
   was = key;
   items.length = 0;
   const one = app.worlds.get(1);
@@ -246,9 +283,10 @@ export function drawDrawn(scene, t, inPart) {
   gather(app.world, [0, 0], false, null);
   for (const it of items) settle(it);
   paintSheet(t);
+  quads(waving);
 }
 
-// each thing painted at its place on the sheet, and its quad on the screen
+// each thing painted at its place on the sheet
 function paintSheet(t) {
   const z = app.cam.z,
     dpr = app.dpr,
@@ -261,7 +299,7 @@ function paintSheet(t) {
   let x = 0,
     y = 0,
     row = 0;
-  const placed = [];
+  placed = [];
   for (const it of items) {
     const [ox, oy] = it.off,
       bb = it.sh.bb,
@@ -320,9 +358,22 @@ function paintSheet(t) {
     app.base = keep.base;
   }
   tex.needsUpdate = true;
-  // the quads
+}
+// each thing's quad on the screen, lifted by the wave (camera pixels: on the screen only, its depth as it stands)
+function quads(waving) {
+  const z = app.cam.z,
+    dpr = app.dpr,
+    k = dpr * z,
+    e = dpr * (app.W / 2 - app.cam.x * z),
+    f = dpr * (app.H / 2 - app.cam.y * z),
+    W = app.W * dpr,
+    H = app.H * dpr;
+  lifted = false;
   room(placed.length);
   placed.forEach((p, n) => {
+    const it = p.it,
+      up = waving && !it.low && it.mid ? waveLift(it.mid[0], it.mid[1]) * k : 0;
+    if (up) lifted = true;
     const corners = [
       [p.X0, p.Y0],
       [p.X0 + p.w, p.Y0],
@@ -332,17 +383,19 @@ function paintSheet(t) {
     corners.forEach(([X, Y], m) => {
       const o = n * 4 + m;
       pos[o * 3] = (X / W) * 2 - 1;
-      pos[o * 3 + 1] = 1 - (Y / H) * 2;
+      pos[o * 3 + 1] = 1 - ((Y - up) / H) * 2;
       pos[o * 3 + 2] = 0;
       uv[o * 2] = p.sx + (X - p.X0);
       uv[o * 2 + 1] = p.sy + (Y - p.Y0);
       // its depth there: camera space of the shown floor
       const cx = (X - e) / k,
-        cy = (Y - f) / k,
-        it = p.it;
+        cy = (Y - f) / k;
       let d = it.wall ? onWall(it.wall.ax, it.wall.c, cx, cy) : null;
       if (d === null) d = onSheet(it.near, cy);
       dep[o] = d;
+      prt[o * 3] = cx;
+      prt[o * 3 + 1] = (Y - up - f) / k;
+      prt[o * 3 + 2] = it.low ? 1 : 0;
     });
   });
   shown = placed.length;
@@ -351,5 +404,6 @@ function paintSheet(t) {
     geo.attributes.position.needsUpdate = true;
     geo.attributes.aSheet.needsUpdate = true;
     geo.attributes.aDepth.needsUpdate = true;
+    geo.attributes.aPart.needsUpdate = true;
   }
 }

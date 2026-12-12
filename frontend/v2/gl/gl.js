@@ -6,31 +6,45 @@
 // crowd.js) and with the same projection as the 2D map (projection.js: a point of the floor to a point of the screen),
 // so the camera, the rooms' plates, the panels, the search, the clicks and the small map work as they are. The plates
 // and the names are drawn on the 2D canvas (#map), now clear, over the card's (#map-gl) under it.
-// Not in the trial: the first moments (the floor built piece by piece), the floors changing with a fade, both floors
-// at once, the hour's sunlight, the snow on the floor's things, the scenes,
-// textures and grain on the furniture, the neon edge, the pictures on the walls; things drawn by hand (the sofa, the
-// vase, the reception) stand as plain boxes.
+// The person followed and the room looked at (focus.js) and the lesson's wave (lessonwave.js) as the 2D map has them.
+// Not in the trial yet: the first moments (the floor built piece by piece), the floors changing with a fade, both
+// floors at once, the steps lighting up on the stairs.
 // (the map's modules are asked for at the address app.js has them at, with the deploy's stamp on it, read from this
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
 const V = new URL(import.meta.url).search;
-const [THREE, { app }, { FEATURES, LQ }, P, Pics, { LOWER_PART }, { drawNames }, S, { drawPeople }, G, { drawDrawn }] =
-  await Promise.all([
-    import(`./three.min.js${V}`),
-    import(`../state.js${V}`),
-    import(`../features.js${V}`),
-    import(`../projection.js${V}`),
-    import(`../pictures.js${V}`),
-    import(`../building.js${V}`),
-    import(`../names.js${V}`),
-    import(`./scene.js${V}`),
-    import(`./people.js${V}`),
-    import(`./ground.js${V}`),
-    import(`./drawn.js${V}`),
-  ]);
+const [
+  THREE,
+  { app },
+  { FEATURES, LQ },
+  P,
+  Pics,
+  { LOWER_PART },
+  { drawNames },
+  S,
+  { drawPeople },
+  G,
+  { drawDrawn },
+  { waveTick, waveLift },
+  { drawFocus },
+] = await Promise.all([
+  import(`./three.min.js${V}`),
+  import(`../state.js${V}`),
+  import(`../features.js${V}`),
+  import(`../projection.js${V}`),
+  import(`../pictures.js${V}`),
+  import(`../building.js${V}`),
+  import(`../names.js${V}`),
+  import(`./scene.js${V}`),
+  import(`./people.js${V}`),
+  import(`./ground.js${V}`),
+  import(`./drawn.js${V}`),
+  import(`../lessonwave.js${V}`),
+  import(`../focus.js${V}`),
+]);
 const { px } = P,
   { quarterOf, UNDER, FLIGHT } = Pics,
-  { U, buildFloorMeshes, lowerOf, rgbaOf, lapsOf } = S;
+  { U, buildFloorMeshes, lowerOf, rgbaOf, lapsOf, hopsOf } = S;
 
 // (the trial draws the full map: the light version asked for by itself is set aside for it)
 if (LQ) {
@@ -39,7 +53,7 @@ if (LQ) {
   location.replace(url.href);
 }
 // (what the 2D map paints and the trial does not: off, so nothing waits for it)
-for (const k of ["floorFade", "floorBuild", "intro", "both", "lessonWave", "scenes", "stairSteps"]) FEATURES[k] = false;
+for (const k of ["floorFade", "floorBuild", "intro", "both", "stairSteps"]) FEATURES[k] = false;
 
 let failed = false, // (no WebGL here: the page is being loaded anew without ?gl)
   renderer = null,
@@ -186,6 +200,9 @@ export function draw(t) {
     laptopsInUse(one, ms);
     lapsOf(meshesOf(one), true);
   }
+  // a lesson begun on the floor shown: a wave along its room, its things and people hopping (lessonwave.js)
+  const waving = waveTick();
+  hopsOf(f, waving, waveLift);
   // (projection.js's turn now: read off the module, as it changes)
   U.uVC.value = P.VC;
   U.uVS.value = P.VS;
@@ -204,8 +221,8 @@ export function draw(t) {
   U.uGrainAt.value.set(dpr * (W / 2 - app.cam.x * app.cam.z), dpr * (H / 2 - app.cam.y * app.cam.z));
   U.uViewH.value = h;
   G.drawGround();
-  drawPeople(scene, t, one ? inPartExactly : null);
-  drawDrawn(scene, t, one ? inPart : null);
+  drawPeople(scene, t, one ? inPartExactly : null, waving);
+  drawDrawn(scene, t, one ? inPart : null, waving);
   renderer.render(scene, camera);
   // the 2D layer over it: clear, with the rooms' plates and the names
   const ctx = app.ctx;
@@ -213,18 +230,42 @@ export function draw(t) {
   ctx.clearRect(0, 0, app.cv.width, app.cv.height);
   const z = app.cam.z;
   app.base = [dpr * z, dpr * (W / 2 - app.cam.x * z), dpr * (H / 2 - app.cam.y * z)];
+  drawFocus(); // (a room or a person looked at closely: focus.js, as building.js draws it)
   drawNames();
 }
 
+// The footprints of a floor's things at a turn (shapes.js's fp), the shapes' only part focus.js reads (the outline
+// round a room looked at); made when asked, kept per floor and turn
+const prints = new Map(); // floor -> { a, list }
+function printsOf(w) {
+  const a = app.cam.a,
+    k = prints.get(w);
+  if (k && k.a === a) return k.list;
+  const list = [];
+  for (const s of w.solids) {
+    try {
+      const sh = app.solidShape(s);
+      if (sh && sh.fp) list.push({ fp: sh.fp });
+    } catch {
+      // (a thing whose shape cannot be made at this turn: left out, as the 2D view leaves it)
+    }
+  }
+  prints.set(w, { a, list });
+  return list;
+}
+// (the view kept while the floor, its plan and the turn are the same, as view.js keeps its own: focus.js keeps what it
+// works out of it by it)
+let kept = { w: null, L: null, a: NaN, marks: -1, v: null };
 /**
  * The view of the floor for the camera now, in place of view.js's currentView: what the modules beside app.js read
- * of it (its box on the screen, the rooms' plates), and none of the 2D shapes.
+ * of it (its box on the screen, the rooms' plates, the things' footprints), and none of the 2D shapes.
  */
 export function view() {
   const w = app.world,
     L = w.L,
     M = app.M;
   app.setTurn(app.cam.a);
+  if (kept.w === w && kept.L === L && kept.a === app.cam.a && kept.marks === w.marks.length && kept.v) return kept.v;
   const bb = [Infinity, Infinity, -Infinity, -Infinity];
   for (const r of L.rooms) {
     if (!(r.w > 0) || !(r.d > 0)) continue;
@@ -261,10 +302,12 @@ export function view() {
     });
   for (const m of w.marks)
     names.push({ at: px(m.x * M, m.y * M, m.z * M), name: m.name, plan: "", hue: "#fbbf24", plain: true });
-  return {
+  const v = {
     a: app.cam.a,
     q: quarterOf(app.cam.a),
-    shapes: [],
+    get shapes() {
+      return printsOf(w);
+    },
     ground: [],
     rugs: [],
     names,
@@ -275,4 +318,6 @@ export function view() {
     rim: null,
     made: performance.now(),
   };
+  kept = { w, L, a: app.cam.a, marks: w.marks.length, v };
+  return v;
 }

@@ -174,6 +174,15 @@ bool lapOff(float id) {
   vec2 at = vec2(mod(id, uLapsSize.x), floor(id / uLapsSize.x));
   return texture2D(uLaps, (at + 0.5) / uLapsSize).r < 0.5;
 }
+// (lifted for a moment, camera pixels: in the wave of a lesson beginning, building.js's waveLift by the solid's middle,
+// its place in uLaps's green (16 pixels at the most); w: aWhere.w, its number four times over (0: never lifted, as the
+// walls and the panes) and its look; not seen a storey down)
+float hopUp(float w) {
+  float id = floor(w / 4.0);
+  if (id < 0.5 || uLower > 0.5) return 0.0;
+  vec2 at = vec2(mod(id, uLapsSize.x), floor(id / uLapsSize.x));
+  return texture2D(uLaps, (at + 0.5) / uLapsSize).g * 16.0;
+}
 // a face turned away from the camera is not drawn, as the 2D map leaves it out (but glass in a piece)
 bool turnedAway(vec3 n, float mode) {
   vec2 t = turnUV(n.xy);
@@ -187,7 +196,8 @@ attribute vec2 aZ;
 attribute vec4 aN;
 attribute vec2 aFace;
 attribute vec3 aRaise;
-// (aWhere: the solid's middle, its laptop's number (0: none), its look (1 grain, 2 marble))
+// (aWhere: the solid's middle, its laptop's number (0: none), its look (1 grain, 2 marble) and four times its number
+// in the wave (hopUp))
 attribute vec4 aWhere;
 uniform vec3 uTint;
 varying vec4 vColor;
@@ -232,8 +242,9 @@ void main() {
     }
   }
   vColor = vec4(clamp(aColor.rgb * k + add, 0.0, 1.0) * uTint, aColor.a * fade);
-  vLook = vec2(mod(aWhere.w, 2.0) > 0.5 ? 1.0 : 0.0, aWhere.w > 1.5 ? max(0.0, 0.95 - k) * 0.7 : -1.0);
+  vLook = vec2(mod(aWhere.w, 2.0) > 0.5 ? 1.0 : 0.0, mod(aWhere.w, 4.0) > 1.5 ? max(0.0, 0.95 - k) * 0.7 : -1.0);
   vec3 c = camOf(place(p));
+  c.y -= hopUp(aWhere.w);
   vCam = c.xy;
   gl_Position = clipOf(c.xy, c.z);
 }`;
@@ -317,7 +328,7 @@ attribute vec3 aNormal;
 attribute vec4 aEdge;
 attribute vec4 aNb;
 attribute vec3 aNbZ;
-attribute vec3 aWhere;
+attribute vec4 aWhere;
 uniform vec3 uTint;
 varying vec4 vColor;
 ${PROJECT}
@@ -341,6 +352,9 @@ void main() {
     return;
   }
   vec3 A = camOf(place(a)), B = camOf(place(b));
+  float up = hopUp(aWhere.w);
+  A.y -= up;
+  B.y -= up;
   vec2 sa = (A.xy - vec2(uCamX, uCamY)) * uZoom, sb = (B.xy - vec2(uCamX, uCamY)) * uZoom, d = sb - sa;
   float len = length(d), w = aEnd.w + aRoles.w * uZoom;
   vec2 dir = len > 1e-5 ? d / len : vec2(1.0, 0.0), across = vec2(-dir.y, dir.x);
@@ -567,7 +581,8 @@ function lineBag() {
 // the middle of the solid being made (seen a storey down, what stands in the first floor's part: SOLID_VS's mine), and
 // the number of the laptop being made (0: none)
 let AT = [0, 0],
-  LAP = 0;
+  LAP = 0,
+  HOP = 0; // (its number in the wave of a lesson beginning, 0: never lifted: hopUp)
 /**
  * @typedef {{ L: any, c: number[], mask?: number, w?: number[], cap?: number, sides?: boolean, topMask?: number }} Line
  * @typedef {{ model?: number, mode?: number, top?: number[], add?: number, z?: number[], n?: number[], face?: number[],
@@ -588,7 +603,7 @@ function poly(g, pts, nrm, c, o) {
     g.nn.push(...(o.n || [0, 0, 0, 0]));
     g.ff.push(...(o.face || [0, 0]));
     g.rr.push(...(o.raise || [0, 0, 0]));
-    g.wh.push(AT[0], AT[1], LAP, o.look || 0);
+    g.wh.push(AT[0], AT[1], LAP, (o.look || 0) + 4 * HOP);
   });
   for (let k = 1; k + 1 < pts.length; k++) g.idx.push(base, base + k, base + k + 1);
   g.n += pts.length;
@@ -621,7 +636,7 @@ function segment(L, a, b, ra, rb, nrm, o, c, w, cap, nb) {
     L.col.push(c[0], c[1], c[2], c[3]);
     L.nb.push(...(nb ? nb.n : [0, 0, 0, 0]));
     L.nbz.push(...(nb ? nb.z : [0, -1, 0]));
-    L.wh.push(AT[0], AT[1], LAP);
+    L.wh.push(AT[0], AT[1], LAP, 4 * HOP);
   }
   L.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   L.n += 4;
@@ -1288,7 +1303,15 @@ function middleOf(s) {
   const b = s.b || (s.top && s.top.b);
   if (b) return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
   if (s.kind === "pane") return s.ax === 1 ? [(s.lo + s.hi) / 2, s.c] : [s.c, (s.lo + s.hi) / 2];
-  return s.at ? [s.at[0], s.at[1]] : [0, 0];
+  if (s.at) return [s.at[0], s.at[1]];
+  // (no place of its own, as the hall sofa's pieces: its shape's footprint, which building.js reads)
+  try {
+    const sh = app.solidShape(s);
+    if (sh && sh.fp) return [(sh.fp[0] + sh.fp[1]) / 2, (sh.fp[2] + sh.fp[3]) / 2];
+  } catch {
+    // (no shape at this turn: as before, nowhere)
+  }
+  return [0, 0];
 }
 export function buildFloorMeshes(world) {
   const opaque = bag(),
@@ -1305,6 +1328,9 @@ export function buildFloorMeshes(world) {
   // the laptops, numbered from 1 (their places in the laptops' texture: lapsOf)
   const lapList = [],
     lapId = l => l.glId || (lapList.push(l), (l.glId = lapList.length));
+  // the solids lifted in the wave of a lesson beginning (not the walls nor the panes, as building.js), numbered from 1,
+  // each by its middle (hopsOf)
+  const hopList = [];
   const standIn = (kind, s) => {
     let fp;
     try {
@@ -1320,6 +1346,7 @@ export function buildFloorMeshes(world) {
   for (const s of world.solids) {
     counts[s.kind] = (counts[s.kind] || 0) + 1;
     AT = middleOf(s);
+    HOP = s.wall || s.kind === "pane" ? 0 : (hopList.push(AT), hopList.length);
     if (s.kind === "box") boxSolid(s, B);
     else if (s.kind === "table") {
       for (const l of s.legs || []) boxSolid(l, B);
@@ -1564,7 +1591,7 @@ export function buildFloorMeshes(world) {
       ["aEdge", L.col, 4],
       ["aNb", L.nb, 4],
       ["aNbZ", L.nbz, 3],
-      ["aWhere", L.wh, 3],
+      ["aWhere", L.wh, 4],
     ])
       geo.setAttribute(name, new THREE.Float32BufferAttribute(arr, /** @type {number} */ (k)));
     geo.setIndex(L.idx);
@@ -1601,8 +1628,9 @@ export function buildFloorMeshes(world) {
     mesh.renderOrder = 2;
     group.add(mesh);
   }
+  HOP = 0;
   const LW = 256,
-    LH = Math.ceil((lapList.length + 1) / LW),
+    LH = Math.ceil((Math.max(lapList.length, hopList.length) + 1) / LW),
     lapData = new Uint8Array(LW * LH * 4),
     lapTex = new THREE.DataTexture(lapData, LW, LH, THREE.RGBAFormat);
   lapTex.magFilter = lapTex.minFilter = THREE.NearestFilter;
@@ -1610,7 +1638,7 @@ export function buildFloorMeshes(world) {
   return {
     group,
     counts,
-    laps: { list: lapList, data: lapData, tex: lapTex, size: [LW, LH] },
+    laps: { list: lapList, hops: hopList, data: lapData, tex: lapTex, size: [LW, LH], lifted: false },
     vertices: opaque.n + clear.n + under.n + lid.n + lines.n + clearLines.n + floor.n + leaves.n,
     lower: null,
   };
@@ -1642,6 +1670,20 @@ export function lapsOf(built, lower) {
   const u = lower ? LOWER : U;
   u.uLaps.value = L.tex;
   u.uLapsSize.value.set(L.size[0], L.size[1]);
+}
+/**
+ * The solids of the floor shown as high as the wave of a lesson beginning lifts them now (lift: building.js's
+ * waveLift, camera pixels, by a solid's middle), into its laptops' texture's green; once more when it is over, all down.
+ * @param {any} built buildFloorMeshes's @param {boolean} waving @param {(i: number, j: number) => number} lift
+ */
+export function hopsOf(built, waving, lift) {
+  const L = built.laps;
+  if (!waving && !L.lifted) return;
+  L.lifted = waving;
+  L.hops.forEach((at, k) => {
+    L.data[(k + 1) * 4 + 1] = waving ? Math.round(Math.max(0, Math.min(1, lift(at[0], at[1]) / 16)) * 255) : 0;
+  });
+  L.tex.needsUpdate = true;
 }
 /**
  * The first floor's meshes again, as its part seen a storey down from the second (the geometry shared).
