@@ -1867,6 +1867,76 @@ body:has(.minimap.on) .hello {
 .night .search {
   background: rgb(0 0 0 / 0.35);
 }
+
+/* the panels over the map (admin, logs, day and time) in the same dark glass: their colours set anew, and what was
+   white in them (buttons, fields, the chosen tab) made of the glass; the chosen thing pale, as it was dark on white */
+.night :is(.house-admin, .logs, .timebox) {
+  --ink: #e8ecf4;
+  --soft: #b9c2d3;
+  --muted: #8f9ab0;
+  --line: rgb(148 163 184 / 0.2);
+  --wash: rgb(148 163 184 / 0.14);
+  --accent: #818cf8;
+  --live: #4ade80;
+  --live-bg: rgb(34 197 94 / 0.16);
+  --warn: #fb923c;
+  background: rgb(18 26 46 / 0.9);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  box-shadow:
+    inset 0 0 0 1px rgb(148 163 184 / 0.2),
+    0 14px 36px rgba(0, 0, 0, 0.5),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.night :is(.lg-tab, .ha-modes .ha-btn):hover {
+  background: rgb(148 163 184 / 0.16);
+}
+.night :is(.lg-tab[aria-selected="true"], .ha-modes .ha-btn[aria-pressed="true"], .ha-item[aria-current="true"]) {
+  background: var(--ink);
+  color: #141c30;
+}
+.night :is(.ha-btn:not(.ha-modes *), .timebox button.tb-step) {
+  background: rgb(148 163 184 / 0.08);
+}
+.night :is(.ha-btn:not(.ha-modes *), .timebox button.tb-step):hover {
+  background: rgb(148 163 184 / 0.18);
+}
+.night .ha-btn.danger {
+  color: #f87171;
+  border-color: rgb(248 113 113 / 0.35);
+}
+.night .ha-btn.danger:hover {
+  background: rgb(248 113 113 / 0.12);
+}
+.night .timebox button.tb-now {
+  color: #141c30;
+}
+.night .timebox button.tb-now:hover {
+  background: #fff;
+}
+.night :is(.house-admin :is(input, select, textarea), .timebox input[type="date"]) {
+  background: rgb(8 13 26 / 0.55);
+  color-scheme: dark;
+}
+.night .house-admin :is(input, select, textarea):focus,
+.night .timebox input[type="date"]:focus {
+  box-shadow: 0 0 0 3px rgb(129 140 248 / 0.25);
+}
+.night :is(.ha-body, .lg-body, .ha-list) {
+  scrollbar-color: rgb(148 163 184 / 0.35) transparent;
+}
+.night :is(.lg-rooms li.on, .lg-day.on) .lg-name::before {
+  box-shadow: 0 0 0 3px rgb(34 197 94 / 0.22);
+}
+.night .lg-bar i {
+  background: rgb(148 163 184 / 0.55);
+}
+.night .lg-feed b.teacher {
+  color: #fbbf24;
+}
+.night .lg-feed b.staff {
+  color: #c4b5fd;
+}
 @media (prefers-reduced-motion: reduce) {
   .group,
   .tip,

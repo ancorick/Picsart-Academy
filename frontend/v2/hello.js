@@ -89,6 +89,7 @@ export function sayHello() {
     gone = true;
     keepSeen();
     removeEventListener("keydown", onKey);
+    document.removeEventListener("click", onPanel);
     card.classList.remove("on");
     card.addEventListener("transitionend", () => card.remove(), { once: true });
     setTimeout(() => card.remove(), 600);
@@ -96,9 +97,14 @@ export function sayHello() {
   const onKey = e => {
     if (e.key === "Escape") shut();
   };
+  // (a panel opened, the time, the logs or the admin panel, shuts it too: one card at a time over the map)
+  const onPanel = e => {
+    if (/** @type {Element} */ (e.target).closest("[data-act=time], [data-act=logs], [data-act=admin]")) shut();
+  };
   x.addEventListener("click", shut);
   ok.addEventListener("click", shut);
   addEventListener("keydown", onKey);
+  document.addEventListener("click", onPanel);
   // (the pointer on it: it waits while it is read)
   let timer = setTimeout(shut, STAY);
   card.addEventListener("pointerenter", () => clearTimeout(timer));

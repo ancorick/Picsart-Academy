@@ -1,5 +1,5 @@
-// The day and time chooser (the map shows the office at a moment picked), and the buttons' panels: on a narrow
-// screen the time box, the logs and the admin panel share one place and one shuts the others; the lesser buttons in a
+// The day and time chooser (the map shows the office at a moment picked), and the buttons' panels: the time box, the
+// logs and the admin panel are one at a time (one opened shuts the others); on a narrow screen the lesser buttons in a
 // menu. app.js's state: state.js.
 import { app } from "./state.js";
 import { hhmm, dayOf, minutesOf, weekdayOf } from "../schedule-data.js";
@@ -42,9 +42,8 @@ function showMoment() {
       : "В это время на этом этаже занятий нет.";
 }
 
-// On a narrow screen the three panels (the time, the logs, the admin panel) share one place over the buttons: opening
-// one shuts the others. Escape shuts the time box, then the logs (the admin panel takes it first, to deselect).
-const narrow = matchMedia("(max-width: 600px)");
+// The three panels (the time, the logs, the admin panel) are one at a time, on any screen: opening one shuts the one
+// open before. Escape shuts the time box, then the logs (the admin panel takes it first, to deselect).
 
 const shutTime = () => {
   timeBox.hidden = true;
@@ -110,21 +109,21 @@ export function setupTimeBox() {
   };
 
   document.getElementById("logs-btn").addEventListener("click", () => {
-    if (narrow.matches && !app.logs.el.hidden) {
+    if (!app.logs.el.hidden) {
       shutTime();
       shutAdmin();
     }
   });
 
   timeBtn.addEventListener("click", () => {
-    if (narrow.matches && !timeBox.hidden) {
+    if (!timeBox.hidden) {
       app.logs.toggle(false);
       shutAdmin();
     }
   });
 
   adminBtn.addEventListener("click", () => {
-    if (narrow.matches && adminOpen()) {
+    if (adminOpen()) {
       app.logs.toggle(false);
       shutTime();
     }
