@@ -878,3 +878,107 @@ section.tab:not([hidden]) {
     transition: none;
   }
 }
+
+/* ---------- the map's dark glass (v2/style.css, ".night"): the page as the map's panels are ----------
+   The ground the map's own navy, the bars, cards and lists its glass, the words pale; each tab keeps its colour, its
+   words and the main button now the colour's pale kin (--hue-deep: dark on the pale glass it was, pale on the dark),
+   the main button pale with dark words, as the chosen thing is on the map's panels. */
+:root {
+  --ink: #e8ecf4;
+  --soft: #b9c2d3;
+  --muted: #8f9ab0;
+  --line: rgb(148 163 184 / 0.2);
+  --wash: rgb(148 163 184 / 0.14);
+  --accent: #818cf8;
+  --live: #4ade80;
+  --live-bg: rgb(34 197 94 / 0.16);
+  --bad: #f87171;
+  --bad-line: rgb(248 113 113 / 0.35);
+  --glass: rgb(18 26 46 / 0.86);
+  --shadow: 0 10px 28px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+body {
+  --hue-deep: 203 213 225;
+  background-color: color-mix(in srgb, rgb(var(--hue)) 6%, #16233b);
+}
+body[data-tab="people"] {
+  --hue-deep: 199 210 254;
+}
+body[data-tab="courses"] {
+  --hue-deep: 254 215 170;
+}
+body[data-tab="attendance"] {
+  --hue-deep: 167 243 208;
+}
+body[data-tab="accounts"] {
+  --hue-deep: 251 207 232;
+}
+.top {
+  background: var(--glass);
+  border-bottom-color: rgb(148 163 184 / 0.16);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+}
+.tabs,
+.list {
+  background: var(--glass);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--hue) / 0.28),
+    var(--shadow);
+}
+.card {
+  background: color-mix(in srgb, rgb(var(--hue)) 5%, var(--glass));
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--hue) / 0.3),
+    var(--shadow);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+}
+.tabs button:hover,
+.tabs button[aria-selected="true"] {
+  color: var(--ink);
+}
+button {
+  color: #141c30;
+}
+button:hover {
+  background: color-mix(in srgb, rgb(var(--hue-deep)) 80%, white);
+}
+button.ghost,
+button.danger {
+  background: rgb(148 163 184 / 0.08);
+}
+button.ghost:hover {
+  background: rgb(var(--hue) / 0.2);
+}
+button.danger:hover {
+  background: rgb(248 113 113 / 0.14);
+}
+input,
+select {
+  background: rgb(8 13 26 / 0.55);
+  color-scheme: dark;
+}
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.tag.on {
+  color: #86efac;
+}
+#a-roster label.absent span {
+  color: #fdba74;
+}
+.combo-list {
+  background: rgb(18 26 46 / 0.97);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--hue) / 0.4),
+    0 14px 34px rgb(0 0 0 / 0.45);
+}
+.say-now li {
+  background: rgb(148 163 184 / 0.08);
+}
+.say-del:hover {
+  background: rgb(248 113 113 / 0.14);
+}
