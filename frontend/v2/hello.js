@@ -35,6 +35,8 @@ const ROWS = [
   [["Колесо"], "приблизить и отдалить"],
   ...(LQ ? [] : /** @type {[string[], string][]} */ ([[["Q", "E"], "повернуть здание"]])),
   [["1", "2"], "этаж"],
+  // (both floors at once, both.js: not in the light version)
+  ...(FEATURES.both ? /** @type {[string[], string][]} */ ([[["3"], "оба этажа сразу"]]) : []),
   [["F"], "весь этаж"],
 ];
 

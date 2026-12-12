@@ -5,6 +5,7 @@ import { edHook, adminOpen, editEvent } from "./admin.js";
 import { tapHop } from "./taphop.js";
 import { FOCUS, focusedRoom, focusedPerson, followPerson, unfocus } from "./focus.js";
 import { goRoom, trackPerson } from "./names.js";
+import { BOTH, bothOn, bothHover, floorAt, enterBoth, leaveBoth, toggleBoth } from "./both.js";
 
 const KEYS = {
   ArrowLeft: "left",
@@ -22,6 +23,9 @@ const ptrs = new Map();
 let drag = null,
   pinch = null;
 let up;
+let pull = 0, // the wheel turned out at the furthest zoom, so far (both.js)
+  pullAt = 0,
+  hush = 0;
 
 // the hint by the pointer, kept on the screen (over the pointer near the bottom, where the buttons are)
 function placeTip(sx, sy) {
@@ -51,6 +55,12 @@ function plateAt(sx, sy) {
 // the person under the pointer
 export function hover(sx, sy) {
   if (!app.world || drag || pinch || adminOpen()) return;
+  // (both floors at once, both.js: the floor under the pointer, a click goes to it)
+  if (bothOn()) {
+    app.tip.hidden = true;
+    app.plateHover = null;
+    return bothHover(sx, sy);
+  }
   // a room's plate under the pointer opens, and an open card stays open while the pointer is on it; with neither
   // under it, the card of the room looked at closely stays (focus.js)
   const plate = plateAt(sx, sy);
@@ -126,7 +136,10 @@ export function setupInput() {
     if (!b) return;
     if (b.dataset.floor) {
       unfocus(); // (a person followed is let go: the camera would bring their floor back)
-      if (+b.dataset.floor !== app.world.n) app.setFloor(+b.dataset.floor);
+      // (both floors at once, both.js: its own button; from it a floor's button goes to that floor)
+      if (b.dataset.floor === "both") toggleBoth();
+      else if (bothOn()) leaveBoth(+b.dataset.floor);
+      else if (+b.dataset.floor !== app.world.n) app.setFloor(+b.dataset.floor);
       return;
     }
     const act = b.dataset.act;
@@ -155,6 +168,10 @@ export function setupInput() {
     if (e.repeat) return;
     // (a room or a person looked at closely, focus.js: Escape lets go; so do the whole floor and the other floor)
     if (e.key === "Escape" || e.key === "0" || e.code === "KeyF" || e.key === "1" || e.key === "2") unfocus();
+    // (both floors at once, both.js: 3 or B in and out, Escape out, 1 and 2 to that floor)
+    if (BOTH && (e.key === "3" || e.code === "KeyB")) return toggleBoth();
+    if (bothOn() && e.key === "Escape") return leaveBoth();
+    if (bothOn() && (e.key === "1" || e.key === "2")) return leaveBoth(+e.key);
     if (e.code === "KeyQ") app.turn(-1);
     else if (e.code === "KeyE") app.turn(1);
     else if (e.key === "+" || e.key === "=") app.zoomAt(1.5, app.W / 2, (app.H - app.HUD) / 2);
@@ -266,6 +283,11 @@ export function setupInput() {
     if (!ptrs.size) app.cv.classList.remove("drag");
     // (a press hides the tip: a tap or a click shows it again, of what is under it)
     if (tap) hover(e.clientX, e.clientY);
+    if (tap && bothOn() && !adminOpen()) {
+      const n = floorAt(e.clientX, e.clientY);
+      if (n) leaveBoth(n);
+      return;
+    }
     if (tap && app.world && !adminOpen()) {
       const plate = plateAt(e.clientX, e.clientY),
         rb = plate ? null : personAt(e.clientX, e.clientY);
@@ -295,7 +317,7 @@ export function setupInput() {
     }
   });
   app.cv.addEventListener("dblclick", e => {
-    if (!adminOpen()) app.zoomAt(2, e.clientX, e.clientY);
+    if (!adminOpen() && !bothOn()) app.zoomAt(2, e.clientX, e.clientY);
   });
   app.cv.addEventListener(
     "wheel",
@@ -303,6 +325,21 @@ export function setupInput() {
       e.preventDefault();
       // lines and pages count as pixels; a trackpad pinch comes as a wheel with ctrl held
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? app.H : 1);
+      // (the wheel turned on out past the furthest zoom: both floors at once, both.js)
+      const now = performance.now();
+      if (BOTH && !bothOn() && !e.ctrlKey && dy > 0 && app.cam.z <= app.camera.minZ() * 1.003 && !adminOpen()) {
+        pull = now - pullAt > 500 ? dy : pull + dy;
+        pullAt = now;
+        if (pull >= 260) {
+          pull = 0;
+          hush = now + 700;
+          enterBoth();
+        }
+        return;
+      }
+      pull = 0;
+      // (the same turn of the wheel going on once they are apart: not a zoom further out)
+      if (now < hush && dy > 0) return void (hush = now + 250);
       app.zoomAt(Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX, e.clientY);
     },
     { passive: false },

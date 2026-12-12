@@ -120,6 +120,9 @@ body {
     box-shadow 0.16s,
     transform 0.1s;
 }
+.hud button[hidden] {
+  display: none;
+}
 .group.icons button {
   padding: 0 8px;
   font-size: 15px;

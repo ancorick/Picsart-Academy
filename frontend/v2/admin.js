@@ -1,6 +1,7 @@
 // The admin panel on the map: v1's editor (house-editor.js) per floor, the floor made anew from its items at each
 // change, the item chosen and the one about to be placed outlined over the map. app.js's state: state.js.
 import { app } from "./state.js";
+import { endBoth } from "./both.js";
 import { createEditor } from "../house-editor.js";
 import { createCrowd } from "./crowd.js";
 import { ZPX, px, depth, unproject } from "./projection.js";
@@ -173,7 +174,10 @@ export function setupAdmin() {
     document.body.append(editors[n].el);
   }
 
-  adminBtn.addEventListener("click", () => editors[app.world.n].toggle());
+  adminBtn.addEventListener("click", () => {
+    endBoth(); // (both floors at once, both.js: the editor is one floor's)
+    editors[app.world.n].toggle();
+  });
 
   // how tall an item stands (tiles), for finding it under the pointer and outlining it
   heightOf = o =>

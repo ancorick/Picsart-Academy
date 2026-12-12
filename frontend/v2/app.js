@@ -27,6 +27,7 @@ import { boot, bootStep } from "./boot.js";
 import { startIntro } from "./intro.js";
 import { hudIn } from "./hudin.js";
 import { sayHello } from "./hello.js";
+import { bothBox, bothShown, endBoth } from "./both.js";
 import { building, keepFrame, beginBuild, drawLeft } from "./floorbuild.js";
 import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
 import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding, inPart } from "./building.js";
@@ -57,6 +58,8 @@ share({
   cv: () => (target ? target.cv : cv),
   dpr: () => (target ? target.dpr : dpr),
   editing: [() => editing, v => (editing = v)],
+  // (both.js: the frame on the screen kept, the next ones coming in over it)
+  fadeFrame: () => () => startFade(cv, null),
   ellipsePath: () => ellipsePath,
   EXITS: () => EXITS,
   fitView: () => fitView,
@@ -261,8 +264,10 @@ const camera = createCamera(
     get H() {
       return H;
     },
+    // (both floors at once, both.js: the camera fits the two and keeps to them)
     get view() {
-      return view;
+      const both = view && bothBox();
+      return both ? { bb: both, whole: true } : view;
     },
   },
   { HUD, Z_MAX, px, unproject, setTurn },
@@ -314,7 +319,8 @@ function watchPace(now, gap) {
   if (LQ || !lightByItself || boot) return;
   if (!paceFrom) paceFrom = now + 3500; // (after the first moments)
   if (document.hidden || gap > 250) pace = [];
-  if (now < paceFrom || document.hidden || gap > 250 || adminOpen() || cam.a !== cam.aTo) return;
+  // (nor with both floors at once, both.js: two floors drawn are not the map's usual pace)
+  if (now < paceFrom || document.hidden || gap > 250 || adminOpen() || cam.a !== cam.aTo || bothShown()) return;
   pace.push(gap);
   if (pace.length < 60) return;
   const mid = pace.sort((a, b) => a - b)[30];
@@ -348,6 +354,7 @@ function floorOneMarks() {
 }
 
 function setFloor(n) {
+  endBoth(); // (both floors at once: one again, both.js)
   // (the frame of the floor left, for the change to the other, and where the first floor is in it: floorfade.js)
   const changing = world && world.n !== n,
     built = changing && building() && keepFrame(cv), // a floor built, not faded into: floorbuild.js

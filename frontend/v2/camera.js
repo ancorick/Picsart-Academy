@@ -16,7 +16,8 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn }) {
   // the middle of a tall screen). Its sides are then off the screen, a drag away; pinching out still shows it all.
   function homeZ() {
     const z = fitZ();
-    if (!z || !(env.W < 700 && env.H > env.W * 1.2)) return z;
+    // (whole: what is shown is to be seen all of it, on a phone too: both floors at once, both.js)
+    if (!z || env.view.whole || !(env.W < 700 && env.H > env.W * 1.2)) return z;
     const [, y0, , y1] = env.view.bb;
     return Math.max(z, Math.min(z * 3.2, (1.8 * (env.H - HUD - 50)) / (y1 - y0), Z_MAX));
   }

@@ -10,6 +10,7 @@
 //      - a link to a room (?room=) opens on its floor with the camera on it; the panel of the lessons is there;
 //      - looking closely (focus.js): a click on a room's plate takes the camera to the room and dims the rest, Escape
 //        lets it go; a click on a person sets the camera on them, a drag lets them go;
+//      - both floors at once (both.js): the key 3 parts them, each whole on the screen; a click on a floor goes to it;
 //      - pictures of both floors and of a phone's screen in tools/check-out/ (to look at; not kept in git).
 // Chrome: found where it usually is, or given by CHROME=<path>. The page asks the schedule service on localhost:3001
 // (or --backend): without one the checks that need the schedule are skipped, not failed.
@@ -277,6 +278,49 @@ async function browserChecks() {
       report(
         "looking closely: a room by its plate and Escape, a person by a click and a drag",
         r.room && r.left && r.person && r.dragged && !p.errors.length,
+        JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
+      );
+    });
+    // both floors at once (both.js): the key 3 parts them, each whole on the screen; a click on a floor goes to it
+    await page(base, "1600,900", async p => {
+      await p.ready();
+      await p.eval(`__office.setFloor(1); __office.camera.fitView(true); 1`);
+      await sleep(1500);
+      const key = async (k, code, vk) => {
+        await p.key("keyDown", k, code, { windowsVirtualKeyCode: vk });
+        await p.key("keyUp", k, code, { windowsVirtualKeyCode: vk });
+      };
+      // (the two floors' boxes on the screen, the second first)
+      const STATE = `(async () => { const b = await import("/v2/both.js"), g = await import("/v2/building.js"), { app } = await import("/v2/state.js"); const on = b.bothOn(), { cam, W, H } = app; const box = q => [W / 2 + (q[0] - cam.x) * cam.z, H / 2 + (q[1] - cam.y) * cam.z, W / 2 + (q[2] - cam.x) * cam.z, H / 2 + (q[3] - cam.y) * cam.z]; const geom = on ? g.bothGeom(b.bothLift()) : null; return JSON.stringify({ on, shown: b.bothShown(), n: app.world.n, W, H: H - app.HUD, boxes: geom ? [box(geom.b2), box(geom.b1)] : null }); })()`;
+      const state = async () => JSON.parse(await p.eval(STATE));
+      const r = {};
+      await key("3", "Digit3", 51);
+      await sleep(1600);
+      let a = await state();
+      const inside = q => q[0] >= 0 && q[1] >= 0 && q[2] <= a.W && q[3] <= a.H;
+      // (each whole on the screen, the second over the first and clear of it)
+      r.apart = a.on && !!a.boxes && a.boxes.every(inside) && a.boxes[0][3] < a.boxes[1][1] + 1;
+      await p.shot(join(OUT, "both-floors.png"));
+      if (a.boxes) {
+        const q = a.boxes[0],
+          x = (q[0] + q[2]) / 2,
+          y = (q[1] + q[3]) / 2;
+        await p.mouse("mouseMoved", x, y, { button: "none" });
+        await p.mouse("mousePressed", x, y, { buttons: 1, clickCount: 1 });
+        await p.mouse("mouseReleased", x, y, { clickCount: 1 });
+      }
+      await sleep(1500);
+      a = await state();
+      r.second = !a.on && !a.shown && a.n === 2;
+      await key("3", "Digit3", 51);
+      await sleep(1300);
+      await key("Escape", "Escape", 27);
+      await sleep(1300);
+      a = await state();
+      r.back = !a.shown && a.n === 2;
+      report(
+        "both floors at once: the key 3 parts them whole on the screen, a click on a floor and Escape go back",
+        r.apart && r.second && r.back && !p.errors.length,
         JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
       );
     });

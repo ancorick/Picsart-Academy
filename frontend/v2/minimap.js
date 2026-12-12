@@ -4,6 +4,7 @@
 import { app } from "./state.js";
 import { px } from "./projection.js";
 import { FEATURES } from "./features.js";
+import { bothShown } from "./both.js";
 
 const PAD = 8;
 /** @type {HTMLCanvasElement} */
@@ -50,7 +51,8 @@ export function drawMinimap() {
     bb = app.view.bb;
   // what is on the screen, in camera space (the buttons' strip at the bottom left out)
   const v = [cam.x - W / 2 / z, cam.y - H / 2 / z, cam.x + W / 2 / z, cam.y + (H / 2 - HUD) / z];
-  const whole = v[0] <= bb[0] + 4 && v[1] <= bb[1] + 4 && v[2] >= bb[2] - 4 && v[3] >= bb[3] - 4;
+  // (both floors at once, both.js: no small map of one of them)
+  const whole = bothShown() || (v[0] <= bb[0] + 4 && v[1] <= bb[1] + 4 && v[2] >= bb[2] - 4 && v[3] >= bb[3] - 4);
   if (whole === shown) {
     shown = !whole;
     el.classList.toggle("on", shown);

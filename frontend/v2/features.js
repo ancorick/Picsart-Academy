@@ -29,6 +29,9 @@ export const FEATURES = {
   // a room or a person looked at closely (focus.js): a click on a room's plate dims the rest of the floor and keeps the
   // room's card open beside it; a click on a person sets the camera on them, their way dotted on the floor. false: gone
   focus: true,
+  // both floors at once (both.js): the second lifted off the first, the whole of each seen, people on the stairs
+  // between them; the "1+2" button, the key 3, or the wheel on out past the furthest zoom. false: gone
+  both: true,
 };
 
 // The light version, for slow devices: the floor is one picture, made once and only moved and scaled with the camera

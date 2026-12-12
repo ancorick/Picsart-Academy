@@ -8,6 +8,7 @@ import { ru, groupKey, nameKey } from "./words.js";
 import { overHead } from "./pictures.js";
 import { office, says } from "./lessons.js";
 import { popPlate } from "./intro.js";
+import { endBoth } from "./both.js";
 import { wavePlate } from "./lessonwave.js";
 import { FOCUS, focusRoom, followPerson, focusedRoom, focusDim, focusSide, cardPlace } from "./focus.js";
 
@@ -72,6 +73,7 @@ export let plates = [],
 // view (on to the other floor if they take the stairs) and ringed for a while.
 let beacon = null; // { rb, until }
 export function goRoom(name) {
+  endBoth(); // (both floors at once, both.js: one again)
   const key = nameKey(name);
   for (const w of [app.world, ...app.worlds.values()]) {
     const rs = w.L.rooms.filter(r => r.name && nameKey(r.name) === key);
@@ -132,6 +134,7 @@ export function goPerson(name) {
  * building). @param {any} rb  @param {number} [close] the zoom to come to at least
  */
 export function trackPerson(rb, close = 2.2) {
+  endBoth(); // (both floors at once, both.js: one again)
   const n = floorOfPerson(rb);
   if (n && n !== app.world.n) app.setFloor(n);
   const point = () => {

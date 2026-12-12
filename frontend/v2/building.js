@@ -10,6 +10,7 @@ import { order } from "./order.js";
 import { lightAt } from "./light.js";
 import { drawNames } from "./names.js";
 import { drawFocus, wayUnder } from "./focus.js";
+import { bothTick, bothLift, bothOn, bothShown, drawBothPlates } from "./both.js";
 import {
   texNow,
   layTextures,
@@ -92,6 +93,7 @@ function drawStorey(w, t, dy, part = false) {
   app.lowerMode = part;
   setStretch(part ? STRETCH : null);
   app.view = w === keep.world && !part ? keep.view : currentView();
+  if (!part) boxes.set(w.n, { a: app.cam.a, bb: app.view.bb });
   off = [sx, sy + dy];
   drawBody(t, part);
   off = [0, 0];
@@ -103,11 +105,70 @@ function drawStorey(w, t, dy, part = false) {
   app.cam.y = keep.y;
   app.setTurn(app.cam.a);
 }
+// ---------- both floors at once (both.js): the second lifted off the first, the whole of each seen ----------
+const GAP = 26, // camera pixels between the first floor's top and the second's bottom on the screen
+  boxes = new Map(); // floor -> { a, bb }: the box of its shapes at the turn a, in its own camera space
+let slot = 0; // which picture of the ground drawGround keeps: 0 the floor shown, 1 the first floor's part, 2 the other floor whole
+// floor w's box in the shown floor's camera space, w drawn dy lower than its place
+function boxOf(w, dy) {
+  if (w === app.world) return app.view.bb;
+  let kept = boxes.get(w.n);
+  // (while the camera turns the box is the last frame's: drawStorey keeps it)
+  if (!kept || (kept.a !== app.cam.a && app.cam.a === app.cam.aTo)) {
+    const keep = { world: app.world, view: app.view };
+    app.world = w;
+    app.setTurn(app.cam.a);
+    kept = { a: app.cam.a, bb: currentView().bb };
+    boxes.set(w.n, kept);
+    app.world = keep.world;
+    app.view = keep.view;
+    app.setTurn(app.cam.a);
+  }
+  const [sx, sy] = shiftOf(w),
+    b = kept.bb;
+  return [b[0] + sx, b[1] + sy + dy, b[2] + sx, b[3] + sy + dy];
+}
+/**
+ * The two floors' boxes in the shown floor's camera space, a storey and `lift` apart (null: as far apart as they
+ * go, `full`: the second floor's bottom then clears the first's top on the screen).
+ * @param {number | null} lift
+ */
+export function bothGeom(lift) {
+  const one = app.worlds.get(1),
+    two = app.worlds.get(2),
+    S = STOREY * ZPX,
+    move = (b, dy) => [b[0], b[1] + dy, b[2], b[3] + dy];
+  if (app.world.n === 2) {
+    const b2 = app.view.bb,
+      r1 = boxOf(one, S),
+      full = Math.max(0, b2[3] + GAP - r1[1]);
+    return { b1: move(r1, lift ?? full), b2, full };
+  }
+  const b1 = app.view.bb,
+    r2 = boxOf(two, -S),
+    full = Math.max(0, r2[3] + GAP - b1[1]);
+  return { b1, b2: move(r2, -(lift ?? full)), full };
+}
+/** The other floor n made the one shown, the picture staying as it is (the floors a storey and `lift` apart). */
+export function swapShown(n, lift) {
+  const w = app.worlds.get(n);
+  if (!w || w === app.world) return;
+  const [sx, sy] = shiftOf(w),
+    dy = (STOREY * ZPX + (lift || 0)) * (n === 1 ? 1 : -1);
+  app.cam.x -= sx;
+  app.cam.y -= sy + dy;
+  app.world = w;
+  app.setTurn(app.cam.a);
+  app.view = currentView();
+}
+/** the first moments are going (intro.js) */
+export const busy = () => going;
 // the first moments going (intro.js): the floor, then what stands on it, each growing into its place
 let going = false,
   waving = false; // a lesson beginning, its room's things hopping in a wave: lessonwave.js
 export function draw(t) {
   app.frameNo++;
+  bothTick();
   going = introTick();
   waving = waveTick();
   app.setTurn(app.cam.a);
@@ -126,13 +187,31 @@ export function draw(t) {
   }
   // the second floor shown: the first floor's part a storey down under it first
   const one = app.worlds.get(1),
-    ms = t * 1000;
-  if (app.world.n === 2 && one) {
-    laptopsInUse(one, ms);
-    drawStorey(one, t, STOREY * ZPX, true);
+    two = app.worlds.get(2),
+    ms = t * 1000,
+    lift = one && two ? bothLift() : null; // both floors at once (both.js): the gap between them
+  if (lift !== null) {
+    // (the whole of each, the first drawn first: the second is over it where they still meet)
+    const other = app.world.n === 2 ? one : two,
+      dy = (STOREY * ZPX + lift) * (app.world.n === 2 ? 1 : -1),
+      storey = () => {
+        laptopsInUse(other, ms);
+        slot = 2;
+        drawStorey(other, t, dy);
+        slot = 0;
+      };
+    if (app.world.n === 2) storey();
+    laptopsInUse(app.world, ms);
+    drawBody(t);
+    if (app.world.n === 1) storey();
+  } else {
+    if (app.world.n === 2 && one) {
+      laptopsInUse(one, ms);
+      drawStorey(one, t, STOREY * ZPX, true);
+    }
+    laptopsInUse(app.world, ms);
+    drawBody(t);
   }
-  laptopsInUse(app.world, ms);
-  drawBody(t);
   const z = app.cam.z;
   app.base = [app.dpr * z, app.dpr * (app.W / 2 - app.cam.x * z), app.dpr * (app.H / 2 - app.cam.y * z)];
   // the hour's light over all of it (not the plates): plain by day, hardly dimmer in the morning and the evening, a cool dusk at night
@@ -145,7 +224,9 @@ export function draw(t) {
     app.ctx.globalCompositeOperation = "source-over";
   }
   drawFocus(); // a room or a person looked at closely: focus.js
-  drawNames();
+  // (both floors at once: a plate by each floor in place of the rooms')
+  if (!bothOn()) drawNames();
+  drawBothPlates();
   if (bakedPx > BAKE_MAX) trimBaked();
 }
 // The light of the hour shown (light.js; the moment picked with the time button, else now; Yerevan time). Looked up
@@ -160,21 +241,22 @@ export function lightNow() {
 }
 // The floor under everything (hundreds of fills, the same every frame while the camera stands): painted directly
 // while the camera moves; from the second frame it stands, painted once into a picture of the screen and copied.
-const groundPics = [null, null];
+const groundPics = [null, null, null];
 function drawGround(part, k, e, f) {
-  const slot = groundPics[+part] || (groundPics[+part] = { c: null, view: null, key: "", ready: false });
+  const no = part ? 1 : slot,
+    kept = groundPics[no] || (groundPics[no] = { c: null, view: null, key: "", ready: false });
   let tex = 0;
   for (const name in texNow) if (texNow[name]) tex++;
   const key = `${k}|${e}|${f}|${app.cv.width}|${app.cv.height}|${tex}|${lightNow().sun.toFixed(2)}`;
-  if (slot.view !== app.view || slot.key !== key || app.cv.width * app.cv.height > 9e6) {
-    slot.view = app.view;
-    slot.key = key;
-    slot.ready = false;
+  if (kept.view !== app.view || kept.key !== key || app.cv.width * app.cv.height > 9e6) {
+    kept.view = app.view;
+    kept.key = key;
+    kept.ready = false;
     paint(app.view.ground);
     return;
   }
-  if (!slot.ready) {
-    const c = slot.c || (slot.c = document.createElement("canvas"));
+  if (!kept.ready) {
+    const c = kept.c || (kept.c = document.createElement("canvas"));
     if (c.width !== app.cv.width || c.height !== app.cv.height) {
       c.width = app.cv.width;
       c.height = app.cv.height;
@@ -185,10 +267,10 @@ function drawGround(part, k, e, f) {
     g.setTransform(k, 0, 0, k, e, f);
     g.lineWidth = app.ctx.lineWidth;
     paint(app.view.ground, g);
-    slot.ready = true;
+    kept.ready = true;
   }
   app.ctx.setTransform(1, 0, 0, 1, 0, 0);
-  app.ctx.drawImage(slot.c, 0, 0);
+  app.ctx.drawImage(kept.c, 0, 0);
   app.ctx.setTransform(k, 0, 0, k, e, f);
 }
 // one floor (the global world and its view), everything but the background and the names
@@ -295,11 +377,13 @@ function drawBody(t, part = false) {
     people.push(rb);
   }
   // (those on the flight between the floors: the first floor's sight, at their height on it)
+  const apart = bothShown();
   for (const f of app.flyers) {
     const rb = f.rb,
       upper = app.world.n === 2;
-    // (past the top they are on the second floor's landing: not the first floor's sight)
-    if (upper ? f.s <= app.FLIGHT_UPPER : f.s > (part ? app.FLIGHT_UPPER : 1)) continue;
+    // (past the top they are on the second floor's landing: not the first floor's sight; the floors apart: all of
+    // the flight is the first floor's own)
+    if (upper ? apart || f.s <= app.FLIGHT_UPPER : f.s > (part ? app.FLIGHT_UPPER : 1)) continue;
     app.flightPoint(f, upper);
     rb.at = px(rb.i, rb.j, rb.z);
     rb.d = depth(rb.i, rb.j) + 0.25;
