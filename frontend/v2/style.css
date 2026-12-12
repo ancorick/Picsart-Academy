@@ -340,11 +340,15 @@ body {
   min-width: 250px;
   padding: 22px 26px 20px;
   border-radius: 22px;
-  background: rgb(255 255 255 / 0.94);
+  /* the dark glass of the panels and the buttons (see "the dark glass" below), here at once: it shows before dusk.js runs */
+  background: rgb(18 26 46 / 0.9);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
   box-shadow:
-    inset 0 0 0 1px rgb(129 140 248 / 0.45),
-    0 18px 44px rgba(4, 10, 28, 0.5);
-  color: #1b2130;
+    inset 0 0 0 1px rgb(148 163 184 / 0.2),
+    0 14px 36px rgba(0, 0, 0, 0.5),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+  color: #e8ecf4;
   text-align: center;
 }
 .boot-card b {
@@ -352,7 +356,7 @@ body {
   letter-spacing: -0.01em;
 }
 .boot-card span {
-  color: #6b7488;
+  color: #9aa5bb;
   font-size: 12.5px;
   max-width: 240px;
 }
@@ -391,7 +395,7 @@ body {
   height: 6px;
   margin-top: 10px;
   border-radius: 999px;
-  background: rgb(129 140 248 / 0.18);
+  background: rgb(148 163 184 / 0.16);
   overflow: hidden;
 }
 .boot-bar i {
