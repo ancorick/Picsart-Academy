@@ -1204,11 +1204,12 @@ export function createFloorBuilder({
           rest: 0,
         });
       });
+    // (every pose ahead of need: asked once the card of the first moments goes, pictures.js; those drawn under it, now)
     for (const rb of robots)
       for (const k of ["idle", "typing", "walk1", "walk2", "coffee", "sofa", "back"])
-        if (PIECES[`${rb.sprite}-${k}`]) load(`${rb.sprite}-${k}`);
-    for (const k of SEATED_BACKS) load(`${k}-back`);
-    for (const k of MASTER) load(`master-${k}`);
+        if (PIECES[`${rb.sprite}-${k}`]) load(`${rb.sprite}-${k}`, true);
+    for (const k of SEATED_BACKS) load(`${k}-back`, true);
+    for (const k of MASTER) load(`master-${k}`, true);
     // floor 1: a vase of flowers drawn in code (vase.js) at the end of the lounge by the green armchairs; people walk
     // round it like round any furniture
     if (REC) {

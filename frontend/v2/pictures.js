@@ -36,15 +36,35 @@ import { nameKey } from "./words.js";
 
 // ---------- pictures: v1's furniture models and robots ----------
 const DIR = new URL("../piecesV2/", import.meta.url).href;
+// (the deploy's stamp of this script, tools/stamp.mjs, on the pictures too: a deploy's pictures are its own, so the
+// browser may keep them for good, vercel.json; none when the site runs unstamped, locally)
+const STAMP = new URL(import.meta.url).search;
 export const img = {},
   asked = new Set(),
   cache = new Map();
 export let fresh = 0; // pictures that arrived since the shapes were last made
 export let imgAsked = 0,
   imgDone = 0; // pictures asked for, and those that came (or failed): the first moments' card
-export function load(name) {
+// Pictures asked ahead of need (floor.js: every pose of every person, most of the page's bytes) are held back while the
+// card of the first moments is up and asked as it goes (boot.js): the card waits only for those its frames drew, and
+// the network is theirs meanwhile. A pose drawn before its picture is here shows the person standing (paint.js), as it
+// always did while a picture loads.
+let holding = true;
+const held = new Set();
+export function releaseAhead() {
+  if (!holding) return;
+  holding = false;
+  for (const name of held) load(name, true);
+  held.clear();
+}
+export function load(name, ahead = false) {
   const meta = PIECES[name];
   if (!meta || asked.has(name)) return;
+  if (ahead && holding) {
+    held.add(name);
+    return;
+  }
+  held.delete(name);
   asked.add(name);
   for (const [key, file] of [
     [name, meta.file],
@@ -53,6 +73,7 @@ export function load(name) {
     if (!file) continue;
     const im = new Image();
     im.decoding = "async";
+    if (ahead) im.fetchPriority = "low";
     imgAsked++;
     im.onload = () => {
       img[key] = im;
@@ -62,7 +83,7 @@ export function load(name) {
     im.onerror = () => {
       imgDone++;
     };
-    im.src = DIR + file;
+    im.src = DIR + file + STAMP;
   }
 }
 // A person's own avatar, by the name shown for them (a teacher's from the schedule, one of the staff's): drawn in code
