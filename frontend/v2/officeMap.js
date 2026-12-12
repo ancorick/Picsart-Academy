@@ -18,12 +18,12 @@
 
 /**
  * @typedef {object} OfficeMap
- * @property {() => ([number, number] | [number, number, true] | null)} spot
- *   a random point [i, j] of the shown floor's rooms; [i, j, true]: of the first floor's part seen a storey down from
- *   the second; null: no floor yet
- * @property {(i: number, j: number, up?: number, low?: boolean) => [number, number]} at
- *   where on the screen the point `up` pixels (the map's own) over the floor at (i, j) is now; low: a point of the
- *   first floor's part seen from the second
+ * @property {() => ([number, number, 0 | 1 | 2] | null)} spot
+ *   a random point [i, j, 0] of the shown floor's rooms; [i, j, 1]: of the first floor's part seen a storey down from
+ *   the second; [i, j, 2]: of the other floor while both are shown at once (both.js); null: no floor yet
+ * @property {(i: number, j: number, up?: number, where?: 0 | 1 | 2) => [number, number]} at
+ *   where on the screen the point `up` pixels (the map's own) over the floor at (i, j) is now; where: as spot gave it
+ * @property {boolean} both     both floors shown at once (or parting, or coming together)
  * @property {number} floor     the floor shown: 1 or 2 (0: none yet)
  * @property {number} zoom      the camera's zoom
  * @property {() => boolean} ready                the map is up

@@ -27,9 +27,9 @@ import { boot, bootStep } from "./boot.js";
 import { startIntro } from "./intro.js";
 import { hudIn } from "./hudin.js";
 import { sayHello } from "./hello.js";
-import { bothBox, bothShown, endBoth } from "./both.js";
+import { bothBox, bothShown, bothLift, endBoth } from "./both.js";
 import { setupSearch } from "./search.js";
-import { duskTick } from "./dusk.js";
+import "./dusk.js";
 import { building, keepFrame, beginBuild, drawLeft } from "./floorbuild.js";
 import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
 import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding, inPart } from "./building.js";
@@ -148,13 +148,34 @@ const cam = { x: 0, y: 0, z: 1, a: 0, aTo: 0 };
 // officeMap.js: what each of these is)
 /** @type {import("./officeMap.js").OfficeMap} */
 const officeMap = {
-  // (a point of the shown floor's rooms, [i, j]; the second floor shown: also of the first floor's part seen a storey
-  // down through the void, [i, j, true], where the second floor has no room over it)
+  // (a point of the shown floor's rooms, [i, j, 0]; the second floor shown: also of the first floor's part seen a
+  // storey down through the void, [i, j, 1], where the second floor has no room over it; both floors at once, both.js:
+  // of either floor whole, the other one's [i, j, 2])
   spot() {
     if (!world) return null;
-    const rooms = world.L.rooms.filter(r => r.w > 0 && r.d > 0);
-    let total = 0;
-    for (const r of rooms) total += r.w * r.d;
+    const roomsOf = w => w.L.rooms.filter(r => r.w > 0 && r.d > 0),
+      area = list => list.reduce((s, r) => s + r.w * r.d, 0),
+      pick = (list, total) => {
+        let at = Math.random() * total;
+        for (const r of list) {
+          at -= r.w * r.d;
+          if (at <= 0) return [r.i0 + Math.random() * r.w, r.j0 + Math.random() * r.d];
+        }
+        return null;
+      };
+    const rooms = roomsOf(world),
+      total = area(rooms);
+    const other = worlds.get(3 - world.n);
+    if (bothShown() && other) {
+      const theirs = roomsOf(other),
+        all = total + area(theirs);
+      if (Math.random() * all >= total) {
+        const p = pick(theirs, all - total);
+        return p && [p[0], p[1], /** @type {2} */ (2)];
+      }
+      const p = pick(rooms, total);
+      return p && [p[0], p[1], /** @type {0} */ (0)];
+    }
     if (world.n === 2 && worlds.get(1)) {
       const [x0, y0, x1, y1] = LOWER_PART[0].map(v => v * M),
         low = (x1 - x0) * (y1 - y0) * 0.7;
@@ -164,18 +185,28 @@ const officeMap = {
             j = y0 + Math.random() * (y1 - y0),
             u = STRETCH(i) + UNDER[0] * M,
             v = j + UNDER[1] * M;
-          if (!rooms.some(r => u > r.i0 && u < r.i0 + r.w && v > r.j0 && v < r.j0 + r.d)) return [i, j, true];
+          if (!rooms.some(r => u > r.i0 && u < r.i0 + r.w && v > r.j0 && v < r.j0 + r.d))
+            return [i, j, /** @type {1} */ (1)];
         }
     }
-    let at = Math.random() * total;
-    for (const r of rooms) {
-      at -= r.w * r.d;
-      if (at <= 0) return [r.i0 + Math.random() * r.w, r.j0 + Math.random() * r.d];
-    }
-    return null;
+    const p = pick(rooms, total);
+    return p && [p[0], p[1], /** @type {0} */ (0)];
   },
-  at(i, j, up = 0, low = false) {
-    if (low && world.n === 2 && worlds.get(1)) {
+  at(i, j, up = 0, where = 0) {
+    const other = worlds.get(3 - world.n),
+      lift = where === 2 ? bothLift() : null;
+    if (where === 2 && other && lift !== null) {
+      // (both floors at once: as drawStorey places the other floor whole, round its own centre, a storey and the gap
+      // between them lower (the first) or higher (the second))
+      const [sx, sy] = shiftOf(other),
+        dy = (STOREY * ZPX + lift) * (world.n === 2 ? 1 : -1),
+        keep = [CX, CY];
+      setCentre(other.centre);
+      const [x, y] = px(i, j, 0);
+      setCentre(keep);
+      return [W / 2 + (x + sx - cam.x) * cam.z, H / 2 + (y + sy + dy - up - cam.y) * cam.z];
+    }
+    if (where === 1 && world.n === 2 && worlds.get(1)) {
       // (as drawStorey places the first floor's part: round its own centre, fitted east-west, a storey down)
       const one = worlds.get(1),
         [sx, sy] = shiftOf(one),
@@ -195,6 +226,9 @@ const officeMap = {
   },
   get zoom() {
     return cam.z;
+  },
+  get both() {
+    return bothShown();
   },
   // (the links to a place and the panel of the lessons, place.js) the map is up; the day's lessons in the rooms of the
   // map at the moment shown (null: no schedule yet); the camera to a room or to a person (their name as it was
@@ -297,7 +331,6 @@ function frame(now) {
   fadeOver(cv, ctx, sky, now); // a floor changing: floorfade.js
   drawLeft(ctx, cam, W, H, dpr); // (or built: the frame of the floor left going, floorbuild.js)
   drawMinimap(); // the small map in the corner: minimap.js
-  duskTick(lightNow().sun); // the panels' glass dark at night: dusk.js
   if (boot) {
     bootStep(now);
     if (!boot) {
@@ -352,7 +385,7 @@ function floorOneMarks() {
   // (a grid over the part: under the second floor it is stretched a little east-west, so no two points say it all)
   for (const u of [0.1, 0.5, 0.9])
     for (const v of [0.1, 0.5, 0.9])
-      out.push(officeMap.at((x0 + (x1 - x0) * u) * M, (y0 + (y1 - y0) * v) * M, 0, world.n === 2));
+      out.push(officeMap.at((x0 + (x1 - x0) * u) * M, (y0 + (y1 - y0) * v) * M, 0, world.n === 2 ? 1 : 0));
   return out;
 }
 

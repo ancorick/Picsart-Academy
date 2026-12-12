@@ -1781,20 +1781,9 @@ body:has(.minimap.on) .hello {
   cursor: default;
 }
 
-/* ---------- the glass by the hour (dusk.js): dark at night ----------
-   The same panes, their glass dark and their words pale while the map shows night; the colours change over a second.
+/* ---------- the dark glass (dusk.js) ----------
+   The same panes, their glass dark and their words pale, at any hour (the class "night" on the page).
    The panels' own colours (--ink, --line, ...) are set anew inside them, so what they hold follows. */
-/* (only where nothing else of theirs moves: the card of the first visit, the settings' button and the phone's sheet
-   have transitions of their own) */
-.group,
-.tip,
-.sr-card,
-.settings {
-  transition:
-    background-color 0.9s,
-    color 0.9s,
-    box-shadow 0.9s;
-}
 .night :is(.group, .tip, .now, .hello, .sr-card, .settings, .more) {
   --ink: #e8ecf4;
   --soft: #b9c2d3;

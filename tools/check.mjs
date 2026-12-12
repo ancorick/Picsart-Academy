@@ -10,7 +10,7 @@
 //      - a link to a room (?room=) opens on its floor with the camera on it; the panel of the lessons is there;
 //      - looking closely (focus.js): a click on a room's plate takes the camera to the room and dims the rest, Escape
 //        lets it go; a click on a person sets the camera on them, a drag lets them go;
-//      - the search (search.js): Ctrl+K finds a room of the other floor and the camera goes there; the glass by the hour;
+//      - the search (search.js): Ctrl+K finds a room of the other floor and the camera goes there; the glass dark at any hour;
 //      - both floors at once (both.js): the key 3 parts them, each whole on the screen; a click on a floor goes to it;
 //      - pictures of both floors and of a phone's screen in tools/check-out/ (to look at; not kept in git).
 // Chrome: found where it usually is, or given by CHROME=<path>. The page asks the schedule service on localhost:3001
@@ -351,10 +351,10 @@ async function browserChecks() {
         ),
       );
       r.night = await p.eval(
-        `(async () => { const { app } = await import("/v2/state.js"); app.pickedAt = new Date("2026-12-11T22:30:00+04:00"); await new Promise(r => setTimeout(r, 3500)); const night = document.documentElement.classList.contains("night"); app.pickedAt = new Date("2026-12-11T12:00:00+04:00"); await new Promise(r => setTimeout(r, 3500)); return night && !document.documentElement.classList.contains("night"); })()`,
+        `(async () => { const { app } = await import("/v2/state.js"); app.pickedAt = new Date("2026-12-11T22:30:00+04:00"); await new Promise(r => setTimeout(r, 3500)); const night = document.documentElement.classList.contains("night"); app.pickedAt = new Date("2026-12-11T12:00:00+04:00"); await new Promise(r => setTimeout(r, 3500)); return night && document.documentElement.classList.contains("night"); })()`,
       );
       report(
-        "the search: Ctrl+K, a room of the other floor found and flown to; the glass dark at night",
+        "the search: Ctrl+K, a room of the other floor found and flown to; the glass dark at night and by day",
         r.open && r.found && r.went && r.night && !p.errors.length,
         JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
       );
@@ -377,6 +377,31 @@ async function browserChecks() {
         "snow: all over the floor after zooming in and out",
         before > 300 && after > before * 0.8,
         JSON.stringify({ before: Math.round(before), after: Math.round(after) }),
+      );
+    });
+    // the snow with both floors at once (both.js): it lands on the two floors where each is drawn, on each of them,
+    // entered from either floor
+    await page(base + "&snow=1", "1600,900", async p => {
+      await p.ready();
+      const r = {};
+      for (const n of [2, 1]) {
+        await p.eval(`__office.setFloor(${n}); __office.camera.fitView(true); 1`);
+        await sleep(1500);
+        await p.key("keyDown", "3", "Digit3", { windowsVirtualKeyCode: 51 });
+        await p.key("keyUp", "3", "Digit3", { windowsVirtualKeyCode: 51 });
+        await sleep(1700);
+        const LAND = `(async () => { const b = await import("/v2/both.js"), g = await import("/v2/building.js"), { app } = await import("/v2/state.js"); const { cam, W, H } = app, z = cam.z, pad = 70 * z; const geom = g.bothGeom(b.bothLift()); const box = q => [W / 2 + (q[0] - cam.x) * z - pad, H / 2 + (q[1] - cam.y) * z - pad, W / 2 + (q[2] - cam.x) * z + pad, H / 2 + (q[3] - cam.y) * z + pad]; const boxes = [box(geom.b2), box(geom.b1)], pts = __snow(true); const inBox = (q, p) => p[0] >= q[0] && p[0] <= q[2] && p[1] >= q[1] && p[1] <= q[3]; const two = pts.filter(p => inBox(boxes[0], p)).length, one = pts.filter(p => inBox(boxes[1], p) && !inBox(boxes[0], p)).length; return JSON.stringify({ n: pts.length, two, one, out: pts.length - two - one }); })()`;
+        const a = JSON.parse(await p.eval(LAND));
+        r[n] = a;
+        r["ok" + n] = a.n > 100 && a.out <= a.n * 0.02 && a.two > a.n * 0.15 && a.one > a.n * 0.15;
+        await p.key("keyDown", "Escape", "Escape", { windowsVirtualKeyCode: 27 });
+        await p.key("keyUp", "Escape", "Escape", { windowsVirtualKeyCode: 27 });
+        await sleep(1300);
+      }
+      report(
+        "snow with both floors at once: on each floor where it is drawn, entered from either",
+        r.ok2 && r.ok1 && !p.errors.length,
+        JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
       );
     });
     // a phone

@@ -37,7 +37,7 @@ export const FEATURES = {
   scenes: true,
   // the search (search.js): Ctrl+K or the button with the glass, a room or a person found and the camera taken there
   search: true,
-  // the panels and the buttons in dark glass at night, pale by day, as the hour shown (dusk.js)
+  // the panels and the buttons in dark glass, at any hour (dusk.js); false: the old pale ones
   nightGlass: true,
 };
 

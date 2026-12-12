@@ -127,15 +127,16 @@ if (wanted()) {
     const p = map ? map.spot() : null;
     if (p) {
       // (and a little round the building too, over the dark; on the first floor's part under the second: within it)
-      const round = p[2] ? 0.6 : 3.5;
-      spot = [p[0] + rnd(-round, round), p[1] + rnd(-round, round), !!p[2]];
+      const round = p[2] === 1 ? 0.6 : 3.5;
+      spot = [p[0] + rnd(-round, round), p[1] + rnd(-round, round), p[2]];
     }
     const from = rnd(110, 250);
     return {
       i: spot ? spot[0] : 0,
       j: spot ? spot[1] : 0,
-      low: !!(spot && spot[2]),
+      where: spot ? spot[2] : 0, // 0 the floor shown, 1 the first floor's part under the second, 2 the other floor
       floor: map ? map.floor : 0,
+      both: map ? map.both : false,
       none: !spot,
       up: begun ? rnd(0, from) : from,
       from,
@@ -188,8 +189,9 @@ if (wanted()) {
     for (let k = 0; k < flakes.length; k++) {
       let f = flakes[k];
       // (the map not there yet: tried again; landed: a new one from above, somewhere else on the floor)
-      // (another floor shown: its flakes fall on that floor's own plan, the old ones are of the other's)
-      if (f.none || f.floor !== map.floor) {
+      // (another floor shown: its flakes fall on that floor's own plan, the old ones are of the other's; both floors
+      // shown at once, or one again: the snow spread anew over what is shown)
+      if (f.none || f.floor !== map.floor || f.both !== map.both) {
         f = flakes[k] = flake(true);
         sorted = false;
         if (f.none) continue;
@@ -201,7 +203,7 @@ if (wanted()) {
         sorted = false;
         if (f.none) continue;
       }
-      let [x, y] = map.at(f.i, f.j, f.up, f.low);
+      let [x, y] = map.at(f.i, f.j, f.up, f.where);
       // (off the screen: it falls on where it is, unseen)
       if (x < -60 || x > W + 60 || y < -60 || y > H + 60) continue;
       // (swayed by the wind while it is high, straight down to its point at the last)
@@ -232,9 +234,10 @@ if (wanted()) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   addEventListener("resize", size);
-  // (the site's checks, tools/check.mjs: where on the screen the flakes are now)
+  // (the site's checks, tools/check.mjs: where on the screen the flakes are now; ground: where each will land)
   if (new URLSearchParams(location.search).has("test"))
-    globalThis.__snow = () => flakes.filter(f => !f.none).map(f => officeMap.at(f.i, f.j, f.up, f.low));
+    globalThis.__snow = (ground = false) =>
+      flakes.filter(f => !f.none).map(f => officeMap.at(f.i, f.j, ground ? 0 : f.up, f.where));
   size();
   requestAnimationFrame(frame);
 }
