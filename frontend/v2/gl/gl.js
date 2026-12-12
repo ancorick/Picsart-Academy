@@ -14,7 +14,7 @@
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
 const V = new URL(import.meta.url).search;
-const [THREE, { app }, { FEATURES, LQ }, P, Pics, { LOWER_PART }, { drawNames }, S, { drawPeople }, G] =
+const [THREE, { app }, { FEATURES, LQ }, P, Pics, { LOWER_PART }, { drawNames }, S, { drawPeople }, G, { drawDrawn }] =
   await Promise.all([
     import(`./three.min.js${V}`),
     import(`../state.js${V}`),
@@ -26,6 +26,7 @@ const [THREE, { app }, { FEATURES, LQ }, P, Pics, { LOWER_PART }, { drawNames },
     import(`./scene.js${V}`),
     import(`./people.js${V}`),
     import(`./ground.js${V}`),
+    import(`./drawn.js${V}`),
   ]);
 const { px } = P,
   { quarterOf, UNDER, FLIGHT } = Pics,
@@ -158,6 +159,7 @@ export function draw(t) {
   U.uTint.value.set(tv[0] / 255, tv[1] / 255, tv[2] / 255);
   G.drawGround();
   drawPeople(scene, t, one ? inPart : null);
+  drawDrawn(scene, t, one ? inPart : null);
   renderer.render(scene, camera);
   // the 2D layer over it: clear, with the rooms' plates and the names
   const ctx = app.ctx;

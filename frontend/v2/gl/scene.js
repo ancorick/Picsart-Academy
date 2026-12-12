@@ -78,11 +78,17 @@ vec3 place(vec3 p) {
   float y0 = a ? uFitTo.x : uFitTo.y, y1 = a ? uFitTo.y : uFitTo.z;
   return vec3(y0 + (p.x - x0) * (y1 - y0) / (x1 - x0), p.y, p.z) + uUnder;
 }
-vec4 project(vec3 p) {
+// a point to camera space (the screen at zoom 1, projection.js px) and its depth (larger: nearer)
+vec3 camOf(vec3 p) {
   vec2 t = turnUV(p.xy - vec2(uCX, uCY));
-  float X = (t.x - t.y) * PX, Y = (t.x + t.y) * PX * 0.5 - p.z * ZPX;
-  float d = t.x + t.y + DK * p.z;
-  return vec4((X - uCamX) * uZoom * 2.0 / uW, -(Y - uCamY) * uZoom * 2.0 / uH, -d / DR - uBias, 1.0);
+  return vec3((t.x - t.y) * PX, (t.x + t.y) * PX * 0.5 - p.z * ZPX, t.x + t.y + DK * p.z);
+}
+vec4 clipOf(vec2 xy, float d) {
+  return vec4((xy.x - uCamX) * uZoom * 2.0 / uW, -(xy.y - uCamY) * uZoom * 2.0 / uH, -d / DR - uBias, 1.0);
+}
+vec4 project(vec3 p) {
+  vec3 c = camOf(p);
+  return clipOf(c.xy, c.z);
 }`;
 const SOLID_VS = /* glsl */ `
 attribute vec3 aNormal;
@@ -138,14 +144,28 @@ void main() {
     vColor = vec4(0.0);
     return;
   }
-  float k = 1.0;
+  float k = 1.0, add = aShade.w, lit = max(0.0, (t.x * 0.45 - t.y * 0.55 + n.z) / 1.2263);
   if (model < 0.5) {
     float l = length(t);
     k = 0.78 + 0.14 * (l > 1e-6 ? (t.x * 0.55 - t.y * 0.8) / l : 0.0);
   } else if (model < 1.5) {
-    k = 0.55 + 0.55 * max(0.0, (t.x * 0.45 - t.y * 0.55 + n.z) / 1.2263);
+    k = 0.55 + 0.55 * lit;
+  } else if (model < 2.5) {
+  } else if (model < 3.5) {
+    // (a bean bag, proxima.js: its shade at the floor and its folds in aShade.w, in steps of a twelfth)
+    k = floor((0.58 + 0.5 * lit) * aShade.w * 12.0 + 0.5) / 12.0;
+    add = 0.0;
+  } else {
+    // (the hall sofa's velvet, sofa.js: a sheen where it turns away, its quilting's puff in aShade.w; -1 no sheen)
+    k = 0.5 + 0.6 * lit;
+    add = 0.0;
+    if (aShade.w > -0.5) {
+      float facing = (t.x + t.y + DK * n.z) / 1.8875;
+      k *= aShade.w;
+      add = 34.0 / 255.0 * pow(1.0 - clamp(facing, 0.0, 1.0), 3.0);
+    }
   }
-  vColor = vec4(clamp(aColor.rgb * k + aShade.w, 0.0, 1.0) * uTint, aColor.a);
+  vColor = vec4(clamp(aColor.rgb * k + add, 0.0, 1.0) * uTint, aColor.a);
   gl_Position = project(place(p));
 }`;
 // (the first floor's part: nothing past it)
@@ -214,12 +234,52 @@ const clearMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
 });
+// (a tile further than it is: what lies on the floor, a shadow drawn by hand under a thing a little in front of its
+// foot, is not cut by it; the storey under it is far further)
 const floorMat = new THREE.ShaderMaterial({
-  uniforms: U,
+  uniforms: { ...U, uBias: { value: -1 / 400 } },
   vertexShader: FLOOR_VS,
   fragmentShader: FLOOR_FS,
   side: THREE.DoubleSide,
   colorWrite: false,
+});
+
+// The leaves of the sofa's planter (sofa.js): each drawn flat to the screen from its foot to its tip, as sofa.js draws
+// it (a spiky one by two curves bowed apart, a dusty miller's broad and wavy, a tuft of moss a disc at its tip), its
+// width on the screen; in depth from its foot's to its tip's. aLeaf: how far along (0..1), which side (-1, 1), the
+// width (camera pixels at zoom 1), the bend; aKind 0 spiky, 1 dusty, 2 moss.
+const LEAF_VS = /* glsl */ `
+attribute vec3 aTip;
+attribute vec4 aLeaf;
+attribute float aKind;
+attribute vec3 aCol;
+uniform vec3 uTint;
+varying vec4 vColor;
+${PROJECT}
+void main() {
+  vec3 B = camOf(place(position)), T = camOf(place(aTip));
+  vec2 d = T.xy - B.xy;
+  float len = max(length(d), 1e-4), s = aLeaf.x, side = aLeaf.y, w = aLeaf.z, along;
+  vec2 n = vec2(-d.y, d.x) / len, xy;
+  if (aKind < 0.5) {
+    along = 0.9 * s * (1.0 - s) + s * s;
+    xy = B.xy + d * along + n * (2.0 * s * (1.0 - s) * (aLeaf.w * 0.3 * len + side * w));
+  } else if (aKind < 1.5) {
+    along = 0.6 * s * (1.0 - s) * (1.0 - s) + 2.25 * s * s * (1.0 - s) + s * s * s;
+    xy = B.xy + d * along + n * side * 1.2 * w * (3.0 * s * (1.0 - s) * (1.0 - s) + 2.7 * s * s * (1.0 - s));
+  } else {
+    along = 1.0;
+    float a = s * 6.2831853;
+    xy = T.xy + vec2(cos(a), sin(a)) * 0.9 * w * side;
+  }
+  vColor = vec4(aCol * uTint, 1.0);
+  gl_Position = clipOf(xy, mix(B.z, T.z, along));
+}`;
+const leafMat = new THREE.ShaderMaterial({
+  uniforms: U,
+  vertexShader: LEAF_VS,
+  fragmentShader: PLAIN_FS,
+  side: THREE.DoubleSide,
 });
 
 // ---------- the geometry, gathered in plain arrays and made into buffers once ----------
@@ -437,6 +497,186 @@ function decalPieces(s) {
   return out;
 }
 
+// ---------- the hall sofa (sofa.js): its own quads and leaves ----------
+// (its materials, as sofa.js has them)
+const VELVET = [221, 145, 38];
+const SOFA = {
+  plinth: [70, 44, 14],
+  front: VELVET,
+  seat: VELVET,
+  back: VELVET,
+  top: VELVET,
+  lip: [28, 30, 33],
+  soil: [46, 36, 30],
+  seam: [120, 72, 14],
+};
+const NO_SHEEN = new Set(["lip", "soil", "plinth"]);
+// the leaves' colours along them, as sofa.js's gradients (the camera standing)
+const LEAF_STOPS = {
+  spiky: l => [
+    [0, l.tone < 0.5 ? "#3f5a52" : "#4d665c"],
+    [0.5, l.tone < 0.5 ? "#7f9a92" : "#8aa39a"],
+    [1, l.tone < 0.4 ? "#bccbc6" : "#a9bdb5"],
+  ],
+  dusty: l => [
+    [0, "#5f716b"],
+    [0.55, l.tone < 0.5 ? "#8fa19b" : "#9aaba5"],
+    [1, "#bcc8c4"],
+  ],
+};
+const along = (kind, s) =>
+  kind === "spiky" ? 0.9 * s * (1 - s) + s * s : 0.6 * s * (1 - s) * (1 - s) + 2.25 * s * s * (1 - s) + s * s * s;
+function stopAt(stops, t) {
+  let k = 0;
+  while (k + 2 < stops.length && t > stops[k + 1][0]) k++;
+  const [t0, c0] = stops[k],
+    [t1, c1] = stops[k + 1],
+    a = rgbaOf(c0),
+    b = rgbaOf(c1),
+    f = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+  return [0, 1, 2].map(i => (a[i] + (b[i] - a[i]) * f) / 255);
+}
+function leafBag() {
+  return { base: [], tip: [], leaf: [], kind: [], col: [], idx: [], n: 0 };
+}
+const LEAF_N = 6;
+function leaf(L, kind, base, tip, l, M) {
+  const w = l.wid * M * 30 * 0.9, // (camera pixels at zoom 1: sofa.js's l.wid * M * PX * 0.9)
+    no = kind === "spiky" ? 0 : kind === "dusty" ? 1 : 2,
+    first = L.n;
+  const push = (s, side, c) => {
+    L.base.push(base[0], base[1], base[2]);
+    L.tip.push(tip[0], tip[1], tip[2]);
+    L.leaf.push(s, side, w, kind === "spiky" ? l.bend : 0);
+    L.kind.push(no);
+    L.col.push(c[0], c[1], c[2]);
+    L.n++;
+  };
+  if (no === 2) {
+    const c = rgbaOf(l.tone < 0.33 ? "#3f5730" : l.tone < 0.66 ? "#557040" : "#6b8a4c").map(v => v / 255);
+    push(0, 0, c);
+    for (let k = 0; k < 8; k++) push(k / 8, 1, c);
+    for (let k = 0; k < 8; k++) L.idx.push(first, first + 1 + k, first + 1 + ((k + 1) % 8));
+    return;
+  }
+  const stops = LEAF_STOPS[kind](l);
+  for (let i = 0; i <= LEAF_N; i++) {
+    const s = i / LEAF_N,
+      c = stopAt(stops, along(kind, s));
+    push(s, -1, c);
+    push(s, 1, c);
+    if (i < LEAF_N) {
+      const a = first + 2 * i;
+      L.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+}
+function sofaPiece(s, opaque, leaves) {
+  if (!s.geo)
+    try {
+      app.solidShape(s); // (sofa.js works its geometry out once, on the piece: s.geo)
+    } catch {
+      return false;
+    }
+  const G = s.geo;
+  if (!G) return false;
+  for (const Q of G.quads) {
+    const P = Q.ids.map(i => [G.P[i * 3], G.P[i * 3 + 1], G.P[i * 3 + 2]]);
+    poly(opaque, P, Q.n, k255(SOFA[Q.mat] || VELVET), { model: 4, add: NO_SHEEN.has(Q.mat) ? -1 : Q.puff });
+  }
+  for (const pl of G.plants) for (const { l, tip } of pl.leaves) leaf(leaves, pl.kind, pl.base, tip, l, s.M);
+  return true;
+}
+
+// ---------- a bean bag (proxima.js beanBag): its quads read back out of its own drawing ----------
+// Its build() is asked at eight turns (each quad turned to the camera at one of them at least) with a projection that
+// numbers the points (its surface's grid first, row by row of 56 round it, then its shadow's four corners, then its
+// knot); a quad's grid place gives its row (the shade at the floor, the folds at the top) and its colour is its
+// print's, the light taken out (proxima.js's own light, in steps of a twelfth).
+const BAG_NA = 56;
+function bagPieces(s) {
+  const quads = new Map();
+  let knot = null,
+    shadow = null;
+  for (let a = 0; a < 8; a++) {
+    const ang = (a * Math.PI) / 4,
+      VC = Math.cos(ang),
+      VS = Math.sin(ang),
+      pts = [],
+      filled = [];
+    const px = (x, y, z = 0) => {
+      pts.push([x, y, z]);
+      const i = pts.length - 1;
+      return [i, i * i + 0.5];
+    };
+    let cur = null;
+    const g = {
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1,
+      beginPath() {
+        cur = new Outlines();
+      },
+      moveTo(x) {
+        cur.moveTo(x);
+      },
+      lineTo(x) {
+        cur.lineTo(x);
+      },
+      closePath() {},
+      ellipse() {},
+      stroke() {},
+      fill(p) {
+        const o = p || cur;
+        if (o instanceof Outlines && typeof g.fillStyle === "string")
+          for (const q of o.polys) filled.push({ ids: q, c: g.fillStyle });
+      },
+    };
+    const keep = globalThis.Path2D;
+    try {
+      globalThis.Path2D = /** @type {any} */ (Outlines);
+      const sh = s.build({ px, depth: () => 0, VC, VS, PX: 30, ZPX: 24 });
+      for (const part of sh.parts || []) part.draw(g);
+    } catch {
+      return null;
+    } finally {
+      globalThis.Path2D = keep;
+    }
+    const NT = Math.round((pts.length - 5) / BAG_NA) - 1;
+    if (NT < 2 || (NT + 1) * BAG_NA + 5 !== pts.length) return null;
+    knot = pts[pts.length - 1];
+    shadow = pts.slice(pts.length - 5, pts.length - 1);
+    const LN = Math.hypot(0.45, -0.55, 1);
+    for (const { ids, c } of filled) {
+      if (ids.length !== 4 || ids[0] >= (NT + 1) * BAG_NA || quads.has(ids[0])) continue;
+      const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(c);
+      if (!m) continue;
+      const [A, B, C, D] = ids.map(i => pts[i]),
+        j = Math.floor(ids[0] / BAG_NA),
+        k = ids[0] % BAG_NA;
+      const e1 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]],
+        e2 = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
+      let nx = e1[1] * e2[2] - e1[2] * e2[1],
+        ny = e1[2] * e2[0] - e1[0] * e2[2],
+        nz = e1[0] * e2[1] - e1[1] * e2[0];
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl;
+      ny /= nl;
+      nz /= nl;
+      const nu = nx * VC - ny * VS,
+        nv = nx * VS + ny * VC,
+        tt = j / NT;
+      let f = j < 2 ? 0.82 : 1;
+      if (tt > 0.7) f *= 1 - ((0.18 * (tt - 0.7)) / 0.3) * Math.abs(Math.sin((k * Math.PI * 7) / BAG_NA));
+      const k0 = Math.round((0.58 + 0.5 * Math.max(0, (nu * 0.45 + nv * -0.55 + nz) / LN)) * f * 12) / 12;
+      if (!(k0 > 0)) continue;
+      const rgb = [+m[1], +m[2], +m[3]].map(v => Math.min(255, Math.round((v + 0.5) / k0)));
+      quads.set(ids[0], { P: [A, B, C, D], n: [nx, ny, nz], rgb, f });
+    }
+  }
+  return { quads: [...quads.values()], knot, shadow };
+}
+
 /**
  * A floor made into meshes: { group, counts, vertices }.
  * @param {any} world  floor.js's floor
@@ -444,6 +684,8 @@ function decalPieces(s) {
 export function buildFloorMeshes(world) {
   const opaque = bag(),
     clear = bag(),
+    under = bag(), // (what lies on the floor, drawn by hand: a bean bag's shadow)
+    leaves = leafBag(),
     floor = { pos: [], idx: [], n: 0 };
   const counts = {};
   const M = app.M;
@@ -590,6 +832,45 @@ export function buildFloorMeshes(world) {
       }
     } else if (s.kind === "custom" && s.onWall) {
       // (a thing drawn by hand on a wall, not decal.js's: drawn.js)
+    } else if (s.kind === "sofa") {
+      if (!sofaPiece(s, opaque, leaves)) counts.lost = (counts.lost || 0) + 1;
+    } else if (s.kind === "custom" && s.seatPiece) {
+      // a bean bag: its own quads, its knot, its shadow on the floor
+      const bag = bagPieces(s);
+      if (!bag) {
+        counts.lost = (counts.lost || 0) + 1;
+        continue;
+      }
+      for (const q of bag.quads) poly(opaque, q.P, q.n, k255(q.rgb), { model: 3, add: q.f });
+      if (bag.shadow) {
+        const [a, b, c, d] = bag.shadow.map(p => [p[0], p[1], 0.005]);
+        poly(under, [a, c, b, d], [0, 0, 1], [0, 0, 0, 0.22], { model: 2 });
+      }
+      if (bag.knot) {
+        const [x, y, z] = bag.knot,
+          rh = 0.025 * M,
+          rz = 0.015 * M,
+          c = cssOf("#b83d33");
+        for (let i = 0; i < 6; i++)
+          for (let j = 0; j < 10; j++) {
+            const at = (ii, jj) => {
+              const t = (ii / 6) * Math.PI,
+                f = (jj / 10) * Math.PI * 2;
+              return [Math.sin(t) * Math.cos(f), Math.sin(t) * Math.sin(f), Math.cos(t)];
+            };
+            const ps = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)],
+              m = at(i + 0.5, j + 0.5);
+            poly(
+              opaque,
+              ps.map(p => [x + p[0] * rh, y + p[1] * rh, z + p[2] * rz]),
+              m,
+              c,
+              { model: 1 },
+            );
+          }
+      }
+    } else if (s.kind === "custom" || s.kind === "recwall" || s.kind === "recend" || s.kind === "vase") {
+      // (drawn by hand: drawn.js paints them as the 2D map does, each in its place in depth)
     } else standIn(s.kind, s);
   }
   // the floor of each room (its place in depth: ground.js paints it)
@@ -633,9 +914,28 @@ export function buildFloorMeshes(world) {
     mesh.renderOrder = 0;
     group.add(mesh);
   }
+  add(under, clearMat, 1);
   add(opaque, solidMat, 2);
   add(clear, clearMat, 10);
-  return { group, counts, vertices: opaque.n + clear.n + floor.n, lower: null };
+  if (leaves.n) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(leaves.base, 3));
+    geo.setAttribute("aTip", new THREE.Float32BufferAttribute(leaves.tip, 3));
+    geo.setAttribute("aLeaf", new THREE.Float32BufferAttribute(leaves.leaf, 4));
+    geo.setAttribute("aKind", new THREE.Float32BufferAttribute(leaves.kind, 1));
+    geo.setAttribute("aCol", new THREE.Float32BufferAttribute(leaves.col, 3));
+    geo.setIndex(leaves.idx);
+    const mesh = new THREE.Mesh(geo, leafMat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 2;
+    group.add(mesh);
+  }
+  return {
+    group,
+    counts,
+    vertices: opaque.n + clear.n + under.n + floor.n + leaves.n,
+    lower: null,
+  };
 }
 
 // the materials of the first floor's part seen from the second: as the others, with uLower on

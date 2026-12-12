@@ -1,0 +1,354 @@
+// The WebGL trial (?gl, gl.js): the things drawn by hand in the 2D map's code (cooler.js's coolers, bins and cup
+// holders, plants.js's leaves, the steam over a kettle, the padlock on a closed room, the reception's walls), painted
+// by that same code, each frame the camera moved, onto a sheet (2D), and put on the screen by the card in its place
+// among the rest, so what stands in front of one covers it and it covers what is behind. A thing's place in depth is
+// an upright sheet facing the camera through the corner of its footprint nearest the camera (nothing of it is in front
+// of that), or, for the reception's walls, the wall's own plane. Pixel for pixel as the 2D map paints them: the sheet
+// is painted at the screen's own scale, a pixel of it to a pixel of the screen.
+// (the map's modules at their own addresses, with the deploy's stamp read from this module's: gl.js)
+const V = new URL(import.meta.url).search;
+const [THREE, { app }, P, { paint, drawLive, drawSpriteShape }, B, S] = await Promise.all([
+  import(`./three.min.js${V}`),
+  import(`../state.js${V}`),
+  import(`../projection.js${V}`),
+  import(`../paint.js${V}`),
+  import(`../building.js${V}`),
+  import(`./scene.js${V}`),
+]);
+const { PX, ZPX } = P,
+  { U } = S;
+
+const PAD = 2, // pixels round each thing on the sheet
+  SHEET_W = 2048,
+  SHEET_H_MAX = 4096;
+
+// what of a floor is drawn here: { s, rider } (a rider: a plant drawn in code among a piece's boxes, stairs.js)
+const ofFloor = new Map();
+function drawnOf(w) {
+  let list = ofFloor.get(w);
+  if (list) return list;
+  list = [];
+  for (const s of w.solids) {
+    if (s.kind === "custom") {
+      if ((s.onWall && s.bakeable) || s.seatPiece) continue; // (scene.js: made of their own boxes)
+      list.push({ s, at: s.fp, anchor: s.fp, wall: null });
+    } else if (s.kind === "recwall" || s.kind === "recend" || s.kind === "vase" || s.kind === "sprite")
+      list.push({ s, at: null, wall: s.kind === "recwall" ? 0 : s.kind === "recend" ? 1 : null });
+    else if (s.kind === "mesh" && s.boxes)
+      for (const it of s.boxes) if (it.rider) list.push({ s: it.rider, rider: it, host: s, at: it.rider.fp });
+  }
+  ofFloor.set(w, list);
+  return list;
+}
+
+// ---------- the sheet ----------
+const sheet = document.createElement("canvas");
+sheet.width = SHEET_W;
+sheet.height = 256;
+const sg = /** @type {CanvasRenderingContext2D} */ (sheet.getContext("2d"));
+const tex = new THREE.CanvasTexture(sheet);
+tex.minFilter = tex.magFilter = THREE.NearestFilter;
+tex.generateMipmaps = false;
+tex.premultiplyAlpha = true;
+tex.flipY = false;
+
+// A thing on the screen: its box there (device pixels), where it lies on the sheet, and its depth at its corners
+// (worked out here: the sheet through its nearest corner, or its wall)
+const VS_SRC = /* glsl */ `
+attribute vec2 aSheet;
+attribute float aDepth;
+uniform float uBias;
+varying vec2 vSheet;
+void main() {
+  vSheet = aSheet;
+  gl_Position = vec4(position.xy, -aDepth / 400.0 - uBias, 1.0);
+}`;
+const FS_SRC = /* glsl */ `
+uniform sampler2D uSheet;
+uniform vec2 uSize;
+uniform vec3 uTint;
+varying vec2 vSheet;
+void main() {
+  vec4 c = texture2D(uSheet, vSheet / uSize);
+  if (c.a < 0.004) discard;
+  gl_FragColor = vec4(c.rgb * uTint, c.a);
+}`;
+const mat = new THREE.ShaderMaterial({
+  uniforms: {
+    uSheet: { value: tex },
+    uSize: { value: new THREE.Vector2(SHEET_W, 256) },
+    uTint: U.uTint,
+    uBias: U.uBias,
+  },
+  vertexShader: VS_SRC,
+  fragmentShader: FS_SRC,
+  transparent: true,
+  premultipliedAlpha: true,
+  depthWrite: true,
+  side: THREE.DoubleSide,
+});
+const geo = new THREE.BufferGeometry();
+const mesh = new THREE.Mesh(geo, mat);
+mesh.frustumCulled = false;
+mesh.renderOrder = 6;
+let cap = 0,
+  pos = new Float32Array(0),
+  uv = new Float32Array(0),
+  dep = new Float32Array(0);
+function room(n) {
+  if (n <= cap) return;
+  cap = Math.ceil(n * 1.5);
+  pos = new Float32Array(cap * 12);
+  uv = new Float32Array(cap * 8);
+  dep = new Float32Array(cap * 4);
+  const idx = [];
+  for (let k = 0; k < cap; k++) idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("aSheet", new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute("aDepth", new THREE.BufferAttribute(dep, 1));
+  geo.setIndex(idx);
+}
+
+// the first floor's part seen from the second, placed in the second's floor (as scene.js's place: fitted east-west,
+// moved UNDER, a storey down)
+function placeLow(x, y, z) {
+  const f = U.uFitFrom.value,
+    t = U.uFitTo.value,
+    a = x <= f.y,
+    x0 = a ? f.x : f.y,
+    x1 = a ? f.y : f.z,
+    y0 = a ? t.x : t.y,
+    y1 = a ? t.y : t.z,
+    u = U.uUnder.value;
+  return [y0 + ((x - x0) * (y1 - y0)) / (x1 - x0) + u.x, y + u.y, z + u.z];
+}
+// (u + v) of a point of the shown floor at the turn now
+const sumOf = (x, y) => {
+  const dx = x - P.CX,
+    dy = y - P.CY;
+  return dx * P.VC - dy * P.VS + (dx * P.VS + dy * P.VC);
+};
+// the depth (larger: nearer) at a point (X, Y) of camera space of an upright sheet facing the camera through the
+// floor's point whose u + v is s
+const onSheet = (s, Y) => s + (1.25 * ((s * PX) / 2 - Y)) / ZPX;
+// ... of a wall x = c (ax 0) or y = c (ax 1) of the shown floor; null when it is seen edge-on
+function onWall(ax, c, X, Y) {
+  const VC = P.VC,
+    VS = P.VS;
+  let su;
+  if (ax === 0) {
+    const den = VS + VC;
+    if (Math.abs(den) < 0.05) return null;
+    const dx = c - P.CX,
+      dy = (dx * (VC - VS) - X / PX) / den;
+    su = dx * (VC + VS) + dy * (VC - VS);
+  } else {
+    const den = VC - VS;
+    if (Math.abs(den) < 0.05) return null;
+    const dy = c - P.CY,
+      dx = (X / PX + dy * (VS + VC)) / den;
+    su = dx * (VC + VS) + dy * (VC - VS);
+  }
+  return onSheet(su, Y);
+}
+
+let was = "",
+  shown = 0;
+const items = [];
+// the things of floor w (app.world, the projection set for it), each made for the turn now, put on the list with its
+// box on the screen (camera space of the shown floor: off added), where it stands in depth; low: the first floor's
+// part seen from the second (only what is in it)
+function gather(w, off, low, inPart) {
+  const z = app.cam.z,
+    vx0 = app.cam.x - app.W / 2 / z - 40 / z - off[0],
+    vx1 = app.cam.x + app.W / 2 / z + 40 / z - off[0],
+    vy0 = app.cam.y - app.H / 2 / z - 40 / z - off[1],
+    vy1 = app.cam.y + app.H / 2 / z + 40 / z - off[1];
+  for (const it of drawnOf(w)) {
+    const s = it.s;
+    if (app.lowerMode ? (it.host || s).mainOnly : (it.host || s).lowerOnly) continue;
+    let sh;
+    try {
+      sh = it.rider ? s.build({ px: P.px, depth: P.depth, VC: P.VC, VS: P.VS, PX, ZPX }) : app.solidShape(s);
+    } catch {
+      continue;
+    }
+    if (!sh || !sh.bb || !(sh.parts || sh.live || sh.sprite)) continue;
+    const bb = sh.bb;
+    if (bb[2] - bb[0] < 0.05 || bb[2] < vx0 || bb[0] > vx1 || bb[3] < vy0 || bb[1] > vy1) continue;
+    const fp = sh.fp || s.fp;
+    if (low && fp && !inPart((fp[0] + fp[1]) / 2, (fp[2] + fp[3]) / 2)) continue;
+    items.push({ sh, s, off, fp, low });
+  }
+}
+// where each stands in depth, with the shown floor's projection: the footprint's corner nearest the camera (a padlock,
+// lying on its room's lid drawn flat to the screen and reaching below its point there, over the lid), or its wall
+function settle(it) {
+  const { s, sh, fp, low } = it,
+    at = (x, y) => (low ? placeLow(x, y, 0) : [x, y]);
+  let near = -Infinity;
+  if (fp)
+    for (const x of [fp[0], fp[1]])
+      for (const y of [fp[2], fp[3]]) {
+        const q = at(x, y);
+        near = Math.max(near, sumOf(q[0], q[1]));
+      }
+  else if (s.at) {
+    const q = at(s.at[0], s.at[1]);
+    near = sumOf(q[0], q[1]);
+  } else near = 0;
+  it.near = near + (s.kind === "custom" && s.build.length === 0 ? 2 : 0.05);
+  it.wall = null;
+  if (sh.plane && (s.kind === "recwall" || s.kind === "recend")) {
+    const pl = sh.plane,
+      c = low ? (pl.ax === 0 ? placeLow(pl.c, 0, 0)[0] : placeLow(0, pl.c, 0)[1]) : pl.c;
+    it.wall = { ax: pl.ax, c };
+  }
+}
+
+/**
+ * The hand-drawn things for this frame: painted again when the camera moved (or something of them moves by itself).
+ * @param {any} scene @param {number} t seconds @param {null | ((i: number, j: number) => boolean)} inPart
+ */
+export function drawDrawn(scene, t, inPart) {
+  if (!mesh.parent) scene.add(mesh);
+  const key = [app.cam.x, app.cam.y, app.cam.z, app.cam.a, app.world.n, app.W, app.H, app.dpr].join();
+  // (the steam, and what is drawn afresh each frame, painted every frame; the rest only when the camera moved)
+  const moving = items.some(it => it.s.steam || it.sh.live);
+  if (key === was && !moving) return;
+  was = key;
+  items.length = 0;
+  const one = app.worlds.get(1);
+  if (app.world.n === 2 && one && inPart) {
+    // (building.js drawStorey: the first floor drawn a storey lower, its centre against the second's)
+    const keep = { world: app.world, x: app.cam.x, y: app.cam.y },
+      [sx, sy] = B.shiftOf(one),
+      dy = B.STOREY * ZPX;
+    app.cam.x -= sx;
+    app.cam.y -= sy + dy;
+    app.world = one;
+    app.lowerMode = true;
+    P.setStretch(B.STRETCH);
+    app.setTurn(app.cam.a);
+    try {
+      gather(one, [sx, sy + dy], true, inPart);
+    } finally {
+      app.lowerMode = false;
+      P.setStretch(null);
+      app.world = keep.world;
+      app.cam.x = keep.x;
+      app.cam.y = keep.y;
+      app.setTurn(app.cam.a);
+    }
+    // (the places in depth of those were worked out with the shown floor's turn: projection set back above)
+  }
+  gather(app.world, [0, 0], false, null);
+  for (const it of items) settle(it);
+  paintSheet(t);
+}
+
+// each thing painted at its place on the sheet, and its quad on the screen
+function paintSheet(t) {
+  const z = app.cam.z,
+    dpr = app.dpr,
+    k = dpr * z,
+    e = dpr * (app.W / 2 - app.cam.x * z),
+    f = dpr * (app.H / 2 - app.cam.y * z),
+    W = app.W * dpr,
+    H = app.H * dpr;
+  // places on the sheet, row by row
+  let x = 0,
+    y = 0,
+    row = 0;
+  const placed = [];
+  for (const it of items) {
+    const [ox, oy] = it.off,
+      bb = it.sh.bb,
+      X0 = Math.floor((bb[0] + ox) * k + e) - PAD,
+      Y0 = Math.floor((bb[1] + oy) * k + f) - PAD,
+      X1 = Math.ceil((bb[2] + ox) * k + e) + PAD,
+      Y1 = Math.ceil((bb[3] + oy) * k + f) + PAD;
+    // (cut to the screen: a thing larger than it, close in, is painted only where it shows)
+    const cx0 = Math.max(X0, -PAD),
+      cy0 = Math.max(Y0, -PAD),
+      cx1 = Math.min(X1, W + PAD),
+      cy1 = Math.min(Y1, H + PAD),
+      w = cx1 - cx0,
+      h = cy1 - cy0;
+    if (w <= 0 || h <= 0 || w > SHEET_W) continue;
+    if (x + w > SHEET_W) {
+      x = 0;
+      y += row;
+      row = 0;
+    }
+    if (y + h > SHEET_H_MAX) break;
+    placed.push({ it, sx: x, sy: y, X0: cx0, Y0: cy0, w, h });
+    x += w;
+    row = Math.max(row, h);
+  }
+  const need = Math.min(SHEET_H_MAX, Math.max(256, 2 ** Math.ceil(Math.log2(Math.max(1, y + row)))));
+  if (sheet.height !== need) {
+    sheet.height = need;
+    mat.uniforms.uSize.value.set(SHEET_W, need);
+    tex.dispose();
+  } else sg.clearRect(0, 0, SHEET_W, y + row);
+  // painted with the map's own drawing (paint.js on app.ctx: the sheet for a while)
+  const keep = { target: app.target, base: app.base };
+  app.target = { cv: sheet, ctx: sg, W: SHEET_W, H: sheet.height, dpr: 1 };
+  try {
+    for (const p of placed) {
+      const [ox, oy] = p.it.off;
+      // camera space of the thing's own floor -> the sheet: as to the screen, moved to its place on the sheet
+      const ee = e + ox * k - p.X0 + p.sx,
+        ff = f + oy * k - p.Y0 + p.sy;
+      app.base = [k, ee, ff];
+      sg.save();
+      sg.beginPath();
+      sg.rect(p.sx, p.sy, p.w, p.h);
+      sg.clip();
+      sg.setTransform(k, 0, 0, k, ee, ff);
+      sg.lineWidth = 1 / z;
+      const sh = p.it.sh;
+      if (sh.sprite) drawSpriteShape(sh);
+      else if (sh.live) drawLive(sh, t);
+      else paint(sh.parts, sg);
+      sg.restore();
+    }
+  } finally {
+    app.target = keep.target;
+    app.base = keep.base;
+  }
+  tex.needsUpdate = true;
+  // the quads
+  room(placed.length);
+  placed.forEach((p, n) => {
+    const corners = [
+      [p.X0, p.Y0],
+      [p.X0 + p.w, p.Y0],
+      [p.X0 + p.w, p.Y0 + p.h],
+      [p.X0, p.Y0 + p.h],
+    ];
+    corners.forEach(([X, Y], m) => {
+      const o = n * 4 + m;
+      pos[o * 3] = (X / W) * 2 - 1;
+      pos[o * 3 + 1] = 1 - (Y / H) * 2;
+      pos[o * 3 + 2] = 0;
+      uv[o * 2] = p.sx + (X - p.X0);
+      uv[o * 2 + 1] = p.sy + (Y - p.Y0);
+      // its depth there: camera space of the shown floor
+      const cx = (X - e) / k,
+        cy = (Y - f) / k,
+        it = p.it;
+      let d = it.wall ? onWall(it.wall.ax, it.wall.c, cx, cy) : null;
+      if (d === null) d = onSheet(it.near, cy);
+      dep[o] = d;
+    });
+  });
+  shown = placed.length;
+  geo.setDrawRange(0, shown * 6);
+  if (cap) {
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.aSheet.needsUpdate = true;
+    geo.attributes.aDepth.needsUpdate = true;
+  }
+}

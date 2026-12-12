@@ -217,7 +217,8 @@ const RIM_LOOK = [
 // floor and is the same at every turn; seen from the second floor it changes with the turn, exact at the quarters)
 const rims = new Map();
 function rimNow(w, low) {
-  const q = quarterOf(app.cam.a),
+  // (the first floor's own edge lies flat on it: one for every turn)
+  const q = low || w.n === 2 ? quarterOf(app.cam.a) : 0,
     key = `${w.n}|${low}|${q}`;
   let r = rims.get(key);
   if (!r) {
