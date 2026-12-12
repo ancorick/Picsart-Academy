@@ -9,6 +9,7 @@ import { overHead } from "./pictures.js";
 import { office, says } from "./lessons.js";
 import { popPlate } from "./intro.js";
 import { wavePlate } from "./lessonwave.js";
+import { FOCUS, focusRoom, followPerson, focusedRoom, focusDim, focusSide, cardPlace } from "./focus.js";
 
 // The room names over everything, in screen pixels (crisp at any zoom): the name on a dark rounded plate with the
 // room's own colour as a small mark, the plan's name under it in a quieter line. They shrink and fade when far out.
@@ -93,10 +94,16 @@ export function goRoom(name) {
         y0 = Math.min(y0, y - app.WALL_H * ZPX);
         y1 = Math.max(y1, y);
       }
-    const z = Math.min(2.4, (app.W - 120) / (x1 - x0), (app.H - app.HUD - 170) / (y1 - y0));
-    app.camera.flyTo({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, z });
+    // (looked at closely, focus.js: the rest of the floor dims, the card stands beside the room, in the width kept)
+    // (On a narrow screen a wide room fitted whole is very small: the camera comes no further out than it stands, or
+    // than the whole floor's zoom there.)
+    const side = focusSide(),
+      fit = Math.min(2.4, (app.W - 120 - side) / (x1 - x0), (app.H - app.HUD - 170) / (y1 - y0)),
+      z = Math.max(fit, Math.min(app.cam.z, app.camera.homeZ()));
+    app.camera.flyTo({ x: (x0 + x1) / 2 + side / 2 / z, y: (y0 + y1) / 2, z });
     app.plateHover = rs[0].name;
     beacon = null;
+    focusRoom(rs[0].name);
     return rs[0].name;
   }
   return false;
@@ -113,7 +120,18 @@ export function goPerson(name) {
     ...app.flyers.map(f => f.rb),
   ];
   const rb = all.find(r => !r.ghost && !r.gone && nameOfPerson(r) && nameKey(nameOfPerson(r)) === key);
-  if (!rb) return false;
+  if (!rb || !trackPerson(rb)) return false;
+  // (followed, focus.js: a ring under their feet, their way, a plate over their head; without it: ringed for a while)
+  if (FOCUS) followPerson(rb);
+  else beacon = { rb, until: performance.now() + 9000 };
+  app.plateHover = null;
+  return nameOfPerson(rb);
+}
+/**
+ * The camera on a person and kept on them, on to the other floor if they take the stairs (false: they are not in the
+ * building). @param {any} rb  @param {number} [close] the zoom to come to at least
+ */
+export function trackPerson(rb, close = 2.2) {
   const n = floorOfPerson(rb);
   if (n && n !== app.world.n) app.setFloor(n);
   const point = () => {
@@ -129,10 +147,8 @@ export function goPerson(name) {
   };
   const p = point();
   if (!p) return false;
-  app.camera.flyTo({ x: p[0], y: p[1], z: Math.max(app.cam.z, 2.2) }, point);
-  beacon = { rb, until: performance.now() + 9000 };
-  app.plateHover = null;
-  return nameOfPerson(rb);
+  app.camera.flyTo({ x: p[0], y: p[1], z: Math.max(app.cam.z, close) }, point);
+  return true;
 }
 // the day's lessons in the map's rooms, at the moment shown, with their floors and the groups' numbers
 export function lessonsNow() {
@@ -217,7 +233,9 @@ export function drawNames() {
     gap = big * 0.45;
   const font = (w, px) => `${w} ${px}px "Golos Text", Inter, "Segoe UI", sans-serif`;
   plates = [];
-  const opens = [];
+  const opens = [],
+    lit = focusedRoom(),
+    dimmed = lit ? focusDim() : 0;
   cardBox = null;
   // (the cards' opening and closing, by the clock)
   const nowMs = performance.now(),
@@ -380,7 +398,8 @@ export function drawNames() {
       e = at * at * (3 - 2 * at);
     if (at > 0) opens.push({ n, x, y, w, h, hue, l, sx, e });
     if (e >= 1) continue;
-    app.ctx.globalAlpha = 1 - e;
+    // (a room looked at closely, focus.js: the other rooms' plates pale with the floor)
+    app.ctx.globalAlpha = (1 - e) * (dimmed && n.key !== lit ? 1 - 0.55 * dimmed : 1);
     if (pop !== 1) scaleAbout(pop, sx, sy);
     // the pill: pale glass of the room's colour, a thin ring of it
     softShadow(x, y, w, h, h / 2, tight ? 0.6 : 1.2);
@@ -475,8 +494,10 @@ function drawPlateCard({ n, x, y, w, h, hue, l, sx, e }, font) {
     }
   cw = Math.min(Math.max(cw + pad * 2, 220), 380);
   const ch = pad * 2 + (B + 1) * 1.5 + rows.reduce((a, r) => a + r[4], 0) + (l ? 6 : 0);
-  const cx = Math.round(Math.max(8, Math.min(app.W - cw - 8, sx - cw / 2))),
-    cy = Math.round(Math.max(8, Math.min(app.H - app.HUD - ch, y - 4)));
+  // (the room looked at closely: its card beside it, focus.js)
+  const beside = cardPlace(n.key, cw, ch);
+  const cx = beside ? beside[0] : Math.round(Math.max(8, Math.min(app.W - cw - 8, sx - cw / 2))),
+    cy = beside ? beside[1] : Math.round(Math.max(8, Math.min(app.H - app.HUD - ch, y - 4)));
   if (n.key === app.plateHover) cardBox = { key: n.key, x: cx, y: cy, w: cw, h: ch };
   // the box on its way from the pill to the card (e: how far), its writing showing as it grows
   const mix = (a, b) => a + (b - a) * e,

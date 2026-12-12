@@ -3,6 +3,8 @@
 import { app } from "./state.js";
 import { edHook, adminOpen, editEvent } from "./admin.js";
 import { tapHop } from "./taphop.js";
+import { FOCUS, focusedRoom, focusedPerson, followPerson, unfocus } from "./focus.js";
+import { goRoom, trackPerson } from "./names.js";
 
 const KEYS = {
   ArrowLeft: "left",
@@ -38,16 +40,21 @@ function personAt(sx, sy) {
     if (r.hit && Math.hypot(r.hit.x - X, r.hit.y - Y) < r.hit.r && (!rb || r.d > rb.d)) rb = r;
   return rb;
 }
+// the room's plate at a point of the screen (the last drawn is on top), or its open card (card: true); null: none
+function plateAt(sx, sy) {
+  const c = app.cardBox;
+  if (c && sx >= c.x && sx <= c.x + c.w && sy >= c.y && sy <= c.y + c.h) return { key: c.key, card: true };
+  let plate = null;
+  for (const p of app.plates) if (sx >= p.x && sx <= p.x + p.w && sy >= p.y && sy <= p.y + p.h) plate = p;
+  return plate ? { key: plate.key, card: false } : null;
+}
 // the person under the pointer
 export function hover(sx, sy) {
   if (!app.world || drag || pinch || adminOpen()) return;
-  // a room's plate under the pointer opens (the last drawn is on top)
-  let plate = null;
-  for (const p of app.plates) if (sx >= p.x && sx <= p.x + p.w && sy >= p.y && sy <= p.y + p.h) plate = p;
-  // (an open card stays open while the pointer is on it)
-  const c = app.cardBox;
-  if (!plate && c && sx >= c.x && sx <= c.x + c.w && sy >= c.y && sy <= c.y + c.h) plate = c;
-  app.plateHover = plate ? plate.key : null;
+  // a room's plate under the pointer opens, and an open card stays open while the pointer is on it; with neither
+  // under it, the card of the room looked at closely stays (focus.js)
+  const plate = plateAt(sx, sy);
+  app.plateHover = plate ? plate.key : focusedRoom();
   if (plate) {
     app.cv.style.cursor = "pointer";
     app.tip.hidden = true;
@@ -59,6 +66,11 @@ export function hover(sx, sy) {
   const v = app.world.vaseHit,
     onVase = !rb && v && Math.hypot(v.x - X, v.y - Y) < v.r;
   app.cv.style.cursor = rb || onVase ? "pointer" : "";
+  // (the person followed has their plate over their head: no tip beside it, focus.js)
+  if (rb && rb === focusedPerson()) {
+    app.tip.hidden = true;
+    return;
+  }
   if (onVase) {
     app.tip.style.setProperty("--dot", "#f472b6");
     app.tip.replaceChildren(
@@ -113,10 +125,12 @@ export function setupInput() {
     const b = /** @type {Element} */ (e.target).closest("button");
     if (!b) return;
     if (b.dataset.floor) {
+      unfocus(); // (a person followed is let go: the camera would bring their floor back)
       if (+b.dataset.floor !== app.world.n) app.setFloor(+b.dataset.floor);
       return;
     }
     const act = b.dataset.act;
+    if (act === "fit") unfocus();
     if (act === "left") app.turn(-1);
     if (act === "right") app.turn(1);
     if (act === "in") app.zoomAt(1.5, app.W / 2, (app.H - app.HUD) / 2);
@@ -139,6 +153,8 @@ export function setupInput() {
       return;
     }
     if (e.repeat) return;
+    // (a room or a person looked at closely, focus.js: Escape lets go; so do the whole floor and the other floor)
+    if (e.key === "Escape" || e.key === "0" || e.code === "KeyF" || e.key === "1" || e.key === "2") unfocus();
     if (e.code === "KeyQ") app.turn(-1);
     else if (e.code === "KeyE") app.turn(1);
     else if (e.key === "+" || e.key === "=") app.zoomAt(1.5, app.W / 2, (app.H - app.HUD) / 2);
@@ -155,6 +171,7 @@ export function setupInput() {
   app.cv.addEventListener("pointerdown", e => {
     // the admin panel: a click picks or places, a drag moves or draws (Shift or the right button pan the map always)
     if (adminOpen() && e.button === 0 && !e.shiftKey && !ptrs.size && edHook.down(editEvent(e))) {
+      unfocus();
       app.editing = true;
       app.cv.setPointerCapture(e.pointerId);
       app.tip.hidden = true;
@@ -175,6 +192,7 @@ export function setupInput() {
   app.cv.addEventListener("pointermove", e => {
     if (app.editing) return edHook && edHook.move(editEvent(e));
     if (adminOpen() && !ptrs.size) {
+      unfocus(); // (the admin panel has the map: nothing is looked at closely)
       app.cv.style.cursor = edHook.cursor();
       edHook.hover(editEvent(e));
       app.tip.hidden = true;
@@ -248,10 +266,21 @@ export function setupInput() {
     if (!ptrs.size) app.cv.classList.remove("drag");
     // (a press hides the tip: a tap or a click shows it again, of what is under it)
     if (tap) hover(e.clientX, e.clientY);
-    // (a person tapped hops, their name popping out: taphop.js)
-    if (tap && app.world && !adminOpen() && !app.plateHover) {
-      const rb = personAt(e.clientX, e.clientY);
+    if (tap && app.world && !adminOpen()) {
+      const plate = plateAt(e.clientX, e.clientY),
+        rb = plate ? null : personAt(e.clientX, e.clientY);
+      // (a person tapped hops, their name popping out: taphop.js)
       if (rb) tapHop(rb);
+      // Looked at closely (focus.js). A plate or the card it opened under the pointer: its room, the rest of the
+      // floor dimmed (its plate again lets it go, its card stays); a person: the camera goes with them; anywhere
+      // else: let go.
+      if (FOCUS && plate) {
+        if (focusedRoom() !== plate.key) goRoom(plate.key);
+        else if (!plate.card) unfocus();
+      } else if (FOCUS && rb) {
+        if (trackPerson(rb, 1.8)) followPerson(rb);
+        app.tip.hidden = true;
+      } else if (FOCUS && !plate) unfocus();
     }
   };
   app.cv.addEventListener("pointerup", up);
@@ -260,7 +289,7 @@ export function setupInput() {
   app.cv.addEventListener("pointerleave", e => {
     if (!ptrs.size && e.pointerType === "mouse") {
       app.hoverAt = null;
-      app.plateHover = null;
+      app.plateHover = focusedRoom();
       app.tip.hidden = true;
       if (adminOpen()) edHook.hover(null);
     }

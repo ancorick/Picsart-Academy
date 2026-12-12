@@ -26,6 +26,9 @@ export const FEATURES = {
   intro: true,
   // a first visit on a computer: a card at the bottom left says how the map is handled, once (hello.js)
   hello: true,
+  // a room or a person looked at closely (focus.js): a click on a room's plate dims the rest of the floor and keeps the
+  // room's card open beside it; a click on a person sets the camera on them, their way dotted on the floor. false: gone
+  focus: true,
 };
 
 // The light version, for slow devices: the floor is one picture, made once and only moved and scaled with the camera
@@ -99,4 +102,8 @@ export const LQ = (() => {
     nav = /** @type {any} */ (globalThis.navigator || {});
   return found || nav.deviceMemory <= 2 || nav.hardwareConcurrency <= 2;
 })();
-if (LQ) for (const k of Object.keys(FEATURES)) if (!["minimap", "roofs", "floorRim"].includes(k)) FEATURES[k] = false;
+// (the light version keeps what costs its frames nothing: the small map, the roofs and the rim, which are in its one
+// picture of the floor, the first visit's card and a room or a person looked at closely)
+if (LQ)
+  for (const k of Object.keys(FEATURES))
+    if (!["minimap", "roofs", "floorRim", "hello", "focus"].includes(k)) FEATURES[k] = false;

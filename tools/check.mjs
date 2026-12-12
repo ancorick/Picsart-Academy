@@ -8,6 +8,8 @@
 //        same way, never jumping; a second-floor teacher whose lesson is on the first floor walks there, gives it and
 //        goes home, their name on one person only;
 //      - a link to a room (?room=) opens on its floor with the camera on it; the panel of the lessons is there;
+//      - looking closely (focus.js): a click on a room's plate takes the camera to the room and dims the rest, Escape
+//        lets it go; a click on a person sets the camera on them, a drag lets them go;
 //      - pictures of both floors and of a phone's screen in tools/check-out/ (to look at; not kept in git).
 // Chrome: found where it usually is, or given by CHROME=<path>. The page asks the schedule service on localhost:3001
 // (or --backend): without one the checks that need the schedule are skipped, not failed.
@@ -225,6 +227,56 @@ async function browserChecks() {
       report(
         "the hand: drag, wheel, arrows, a floor's number, the tip",
         r.drag > 50 && r.wheel > 1.3 && r.key > 5 && r.floor === 2 && r.tip && !p.errors.length,
+        JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
+      );
+    });
+    // looking closely (focus.js): a room by its plate, a person by a click on them
+    await page(base, "1600,900", async p => {
+      await p.ready();
+      await p.eval(`__office.setFloor(1); __office.camera.fitView(true); 1`);
+      await sleep(1500);
+      const click = async (x, y) => {
+        await p.mouse("mouseMoved", x, y, { button: "none" });
+        await p.mouse("mousePressed", x, y, { buttons: 1, clickCount: 1 });
+        await p.mouse("mouseReleased", x, y, { clickCount: 1 });
+      };
+      const STATE = `(async () => { const f = await import("/v2/focus.js"), { app } = await import("/v2/state.js"); return JSON.stringify({ room: f.focusedRoom(), dim: f.focusDim(), who: !!f.focusedPerson(), tracking: app.camera.tracking, z: app.cam.z, fit: app.camera.fitZ() }); })()`;
+      const state = async () => JSON.parse(await p.eval(STATE));
+      const PLATE = `(async () => { const { app } = await import("/v2/state.js"); const q = app.plates.find(q => q.key === "Kitchen"); return JSON.stringify(q ? [q.x + q.w / 2, q.y + q.h / 2] : null); })()`;
+      // (someone standing still, clear of the plates, where the pointer finds them and no one nearer the eye)
+      const PERSON = `(async () => { const { app } = await import("/v2/state.js"); const z = app.cam.z, at = r => [app.W / 2 + (r.hit.x - app.cam.x) * z, app.H / 2 + (r.hit.y - app.cam.y) * z]; const on = (x, y) => app.plates.some(q => x >= q.x - 4 && x <= q.x + q.w + 4 && y >= q.y - 4 && y <= q.y + q.h + 4); const all = app.world.robots.filter(r => r.hit && !r.moving); const rb = all.find(r => { const [x, y] = at(r); return x > 200 && x < 1200 && y > 150 && y < 700 && !on(x, y) && !all.some(o => o !== r && o.d > r.d && Math.hypot(o.hit.x - r.hit.x, o.hit.y - r.hit.y) < o.hit.r + r.hit.r); }); return JSON.stringify(rb ? at(rb) : null); })()`;
+      const r = {};
+      const plate = JSON.parse(await p.eval(PLATE));
+      if (plate) await click(plate[0], plate[1]);
+      await sleep(1300);
+      let a = await state();
+      r.room = a.room === "Kitchen" && a.dim === 1 && a.z > a.fit * 1.3;
+      await p.shot(join(OUT, "focus-room.png"));
+      await p.key("keyDown", "Escape", "Escape", { windowsVirtualKeyCode: 27 });
+      await p.key("keyUp", "Escape", "Escape", { windowsVirtualKeyCode: 27 });
+      await sleep(500);
+      a = await state();
+      r.left = a.room === null && a.dim === 0;
+      await p.eval(`__office.camera.fitView(true); 1`);
+      await sleep(900);
+      const person = JSON.parse(await p.eval(PERSON));
+      if (person) await click(person[0], person[1]);
+      await sleep(1300);
+      a = await state();
+      r.person = a.who && a.tracking;
+      await p.shot(join(OUT, "focus-person.png"));
+      await p.mouse("mousePressed", 500, 300, { buttons: 1, clickCount: 1 });
+      for (let k = 1; k <= 6; k++) {
+        await p.mouse("mouseMoved", 500 + k * 12, 300 + k * 6, { buttons: 1 });
+        await sleep(30);
+      }
+      await p.mouse("mouseReleased", 572, 336, { clickCount: 1 });
+      await sleep(300);
+      a = await state();
+      r.dragged = !a.who && !a.tracking;
+      report(
+        "looking closely: a room by its plate and Escape, a person by a click and a drag",
+        r.room && r.left && r.person && r.dragged && !p.errors.length,
         JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
       );
     });

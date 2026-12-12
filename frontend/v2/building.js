@@ -9,6 +9,7 @@ import { ZPX, ROBOT_H, CX, CY, setCentre, setStretch, px, depth } from "./projec
 import { order } from "./order.js";
 import { lightAt } from "./light.js";
 import { drawNames } from "./names.js";
+import { drawFocus, wayUnder } from "./focus.js";
 import {
   texNow,
   layTextures,
@@ -143,6 +144,7 @@ export function draw(t) {
     app.ctx.fillRect(0, 0, app.W, app.H);
     app.ctx.globalCompositeOperation = "source-over";
   }
+  drawFocus(); // a room or a person looked at closely: focus.js
   drawNames();
   if (bakedPx > BAKE_MAX) trimBaked();
 }
@@ -272,6 +274,7 @@ function drawBody(t, part = false) {
     rugs();
   }
   app.ctx.setTransform(k, 0, 0, k, e, f);
+  if (!part && !probing && layer !== 2) wayUnder(); // (the way of the person followed, on the floor: focus.js)
   // everything standing, back to front: the still shapes are sorted already, the people slip in between
   people.length = 0;
   flying.clear();
@@ -639,6 +642,7 @@ function drawLight(t) {
   app.base = [d * z, d * (app.W / 2 - cam.x * z), d * (app.H / 2 - cam.y * z)];
   app.ctx.setTransform(1, 0, 0, 1, 0, 0);
   app.ctx.clearRect(0, 0, app.cv.width, app.cv.height);
+  drawFocus();
   drawNames();
   if (bakedPx > BAKE_MAX) trimBaked();
 }

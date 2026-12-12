@@ -8,6 +8,7 @@ import { bakeK } from "./intro.js";
 import { PX, ZPX, ROBOT_H, VC, VS, px, depth } from "./projection.js";
 import { img, avatarOf, picture, sized } from "./pictures.js";
 import { LQ } from "./features.js";
+import { ringUnder } from "./focus.js";
 
 // ---------- drawing ----------
 const blot = (() => {
@@ -398,6 +399,7 @@ export function drawRobot(rb, t, q) {
     return;
   }
   // (a person sitting: the shadow under them on the seat, not on the floor below, where it lay apart from them on a bench)
+  ringUnder(rb, x, y); // (the person followed: a ring on the floor under them, focus.js)
   shadowAt(x, seated ? y - lift : y, (seated ? 0.3 : 0.38) * PX, 0.2);
   if (seated && rb.lap) screenGlow(app.ctx, rb.lap, t);
   blit(pic, meta, x, y - lift, h / meta.h, flip);
