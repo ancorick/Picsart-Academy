@@ -9,6 +9,7 @@ import { PX, ZPX, ROBOT_H, VC, VS, px, depth } from "./projection.js";
 import { img, avatarOf, picture, sized } from "./pictures.js";
 import { LQ } from "./features.js";
 import { ringUnder } from "./focus.js";
+import { sceneOf } from "./scenes.js";
 
 // ---------- drawing ----------
 const blot = (() => {
@@ -417,6 +418,7 @@ export function drawRobot(rb, t, q) {
       false,
     );
   }
+  sceneOf(rb, x, y, t); // (a small scene of theirs now and then: scenes.js)
   rb.hit = { x, y: y - h / 2, r: h / 2 };
 }
 

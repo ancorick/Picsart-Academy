@@ -32,6 +32,9 @@ export const FEATURES = {
   // both floors at once (both.js): the second lifted off the first, the whole of each seen, people on the stairs
   // between them; the "1+2" button, the key 3, or the wheel on out past the furthest zoom. false: gone
   both: true,
+  // small live scenes, calm and now and then (scenes.js): the cleaner sweeps, the technician repairs, two people
+  // standing near each other talk, a teacher at their lesson writes. false: gone
+  scenes: true,
 };
 
 // The light version, for slow devices: the floor is one picture, made once and only moved and scaled with the camera
