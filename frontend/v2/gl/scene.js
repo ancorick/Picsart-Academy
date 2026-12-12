@@ -65,14 +65,18 @@ export function rgbaOf(css) {
 // camera turns, its mode (aShade.y, bits; SHAPE below); aShade.z: its role (a vertex of the top: 1); aZ: the box's
 // foot and top; aWhere: the solid's middle, its laptop's number, its look (1 felt's grain over it, 2 marble).
 // (uLower: the first floor's part seen a storey down from the second, placed as building.js places it: fitted
-// east-west piece by piece, uFitFrom to uFitTo, moved by uUnder; vPart: where a point is in camera space, for CLIP)
+// east-west piece by piece, uFitFrom to uFitTo, moved by uUnder; vPart: where a point is in camera space, for CLIP.
+// uOther: the other floor whole, both floors at once (both.js), moved by uOther.xyz: under or over the one shown as
+// building.js's drawStorey puts it, a storey and the gap between them apart)
 export const PROJECT = /* glsl */ `
 uniform float uVC, uVS, uCX, uCY, uCamX, uCamY, uZoom, uW, uH, uBias, uLower;
 uniform vec3 uFitFrom, uFitTo, uUnder;
+uniform vec4 uOther;
 varying vec2 vPart;
 const float PX = 30.0, ZPX = 24.0, DK = 1.25, DR = 400.0;
 vec2 turnUV(vec2 n) { return vec2(n.x * uVC - n.y * uVS, n.x * uVS + n.y * uVC); }
 vec3 place(vec3 p) {
+  if (uOther.w > 0.5) return p + uOther.xyz;
   if (uLower < 0.5) return p;
   bool a = p.x <= uFitFrom.y;
   float x0 = a ? uFitFrom.x : uFitFrom.y, x1 = a ? uFitFrom.y : uFitFrom.z;
@@ -91,6 +95,25 @@ vec4 clipOf(vec2 xy, float d) {
 vec4 project(vec3 p) {
   vec3 c = camOf(p);
   return clipOf(c.xy, c.z);
+}`;
+// The first moments (intro.js): each thing growing into its place as popShape draws it, under a map of camera space
+// (drawUnder): a thing from the point under its middle, a wall up from the line of its foot. uPop, per thing by its
+// number (sid): r 0 standing as it is, 1 not there yet, 2 + its size now a thing (ba: the map's move), 4 + its height
+// now a wall (g its foot's slope, a the map's move up); uPopOn 0: nothing coming.
+export const POP = /* glsl */ `
+uniform sampler2D uPop;
+uniform vec2 uPopSize;
+uniform float uPopOn;
+bool popAt(inout vec2 xy, float sid) {
+  if (uPopOn < 0.5 || sid < 0.5) return true;
+  vec4 q = texture2D(uPop, (vec2(mod(sid, uPopSize.x), floor(sid / uPopSize.x)) + 0.5) / uPopSize);
+  if (q.r < 0.5) return true;
+  if (q.r < 1.5) return false;
+  if (q.r < 3.75) {
+    float v = q.r - 2.0;
+    xy = xy * v + q.ba;
+  } else xy.y = q.g * xy.x + (q.r - 4.0) * xy.y + q.a;
+  return true;
 }`;
 // Where a vertex of a face is now, as shapes.js draws it, and whether the face is there at all. Its mode (bits): 1 a
 // wall standing tall at the back (aN: its outward normals), 2 a cut-away part folding down (aFace: the way its front
@@ -206,6 +229,7 @@ varying vec2 vLook;
 varying vec2 vCam;
 ${PROJECT}
 ${SHAPE}
+${POP}
 void main() {
   float model = aShade.x, fade;
   vec3 p = position, n = normalize(aNormal);
@@ -245,6 +269,13 @@ void main() {
   vLook = vec2(mod(aWhere.w, 2.0) > 0.5 ? 1.0 : 0.0, mod(aWhere.w, 4.0) > 1.5 ? max(0.0, 0.95 - k) * 0.7 : -1.0);
   vec3 c = camOf(place(p));
   c.y -= hopUp(aWhere.w);
+  vec2 xy = c.xy;
+  if (!popAt(xy, floor(aWhere.w / 4.0))) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vColor = vec4(0.0);
+    return;
+  }
+  c.xy = xy;
   vCam = c.xy;
   gl_Position = clipOf(c.xy, c.z);
 }`;
@@ -333,6 +364,7 @@ uniform vec3 uTint;
 varying vec4 vColor;
 ${PROJECT}
 ${SHAPE}
+${POP}
 void main() {
   vec3 a = position, b = aB;
   float mode = aRoles.z, fa, fb;
@@ -352,9 +384,17 @@ void main() {
     return;
   }
   vec3 A = camOf(place(a)), B = camOf(place(b));
-  float up = hopUp(aWhere.w);
+  float up = hopUp(aWhere.w), sid = floor(aWhere.w / 4.0);
   A.y -= up;
   B.y -= up;
+  vec2 pa = A.xy, pb = B.xy;
+  if (!popAt(pa, sid) || !popAt(pb, sid)) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vColor = vec4(0.0);
+    return;
+  }
+  A.xy = pa;
+  B.xy = pb;
   vec2 sa = (A.xy - vec2(uCamX, uCamY)) * uZoom, sb = (B.xy - vec2(uCamX, uCamY)) * uZoom, d = sb - sa;
   float len = length(d), w = aEnd.w + aRoles.w * uZoom;
   vec2 dir = len > 1e-5 ? d / len : vec2(1.0, 0.0), across = vec2(-dir.y, dir.x);
@@ -406,6 +446,10 @@ export const U = {
   uMarble: { value: null },
   uGrainAt: { value: new THREE.Vector2() },
   uViewH: { value: 1 },
+  uPop: { value: null },
+  uPopSize: { value: new THREE.Vector2(1, 1) },
+  uPopOn: { value: 0 },
+  uOther: { value: new THREE.Vector4() },
 };
 const pattern = c => {
   const t = new THREE.CanvasTexture(c);
@@ -524,11 +568,21 @@ attribute vec3 aTip;
 attribute vec4 aLeaf;
 attribute float aKind;
 attribute vec3 aCol;
+attribute float aSid;
 uniform vec3 uTint;
 varying vec4 vColor;
 ${PROJECT}
+${POP}
 void main() {
   vec3 B = camOf(place(position)), T = camOf(place(aTip));
+  vec2 pb = B.xy, pt = T.xy;
+  if (!popAt(pb, aSid) || !popAt(pt, aSid)) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vColor = vec4(0.0);
+    return;
+  }
+  B.xy = pb;
+  T.xy = pt;
   vec2 d = T.xy - B.xy;
   float len = max(length(d), 1e-4), s = aLeaf.x, side = aLeaf.y, w = aLeaf.z, along;
   vec2 n = vec2(-d.y, d.x) / len, xy;
@@ -582,7 +636,7 @@ function lineBag() {
 // the number of the laptop being made (0: none)
 let AT = [0, 0],
   LAP = 0,
-  HOP = 0; // (its number in the wave of a lesson beginning, 0: never lifted: hopUp)
+  HOP = 0; // (its number among the floor's things, from 1: hopUp, popAt)
 /**
  * @typedef {{ L: any, c: number[], mask?: number, w?: number[], cap?: number, sides?: boolean, topMask?: number }} Line
  * @typedef {{ model?: number, mode?: number, top?: number[], add?: number, z?: number[], n?: number[], face?: number[],
@@ -1149,7 +1203,7 @@ function stopAt(stops, t) {
   return [0, 1, 2].map(i => (a[i] + (b[i] - a[i]) * f) / 255);
 }
 function leafBag() {
-  return { base: [], tip: [], leaf: [], kind: [], col: [], idx: [], n: 0 };
+  return { base: [], tip: [], leaf: [], kind: [], col: [], sid: [], idx: [], n: 0 };
 }
 const LEAF_N = 6;
 function leaf(L, kind, base, tip, l, M) {
@@ -1162,6 +1216,7 @@ function leaf(L, kind, base, tip, l, M) {
     L.leaf.push(s, side, w, kind === "spiky" ? l.bend : 0);
     L.kind.push(no);
     L.col.push(c[0], c[1], c[2]);
+    L.sid.push(HOP);
     L.n++;
   };
   if (no === 2) {
@@ -1328,8 +1383,8 @@ export function buildFloorMeshes(world) {
   // the laptops, numbered from 1 (their places in the laptops' texture: lapsOf)
   const lapList = [],
     lapId = l => l.glId || (lapList.push(l), (l.glId = lapList.length));
-  // the solids lifted in the wave of a lesson beginning (not the walls nor the panes, as building.js), numbered from 1,
-  // each by its middle (hopsOf)
+  // the solids, numbered from 1, each by its middle: lifted in the wave of a lesson beginning (not the walls nor the
+  // panes, as building.js: hopsOf), growing into their places in the first moments (popsOf)
   const hopList = [];
   const standIn = (kind, s) => {
     let fp;
@@ -1346,7 +1401,8 @@ export function buildFloorMeshes(world) {
   for (const s of world.solids) {
     counts[s.kind] = (counts[s.kind] || 0) + 1;
     AT = middleOf(s);
-    HOP = s.wall || s.kind === "pane" ? 0 : (hopList.push(AT), hopList.length);
+    hopList.push({ s, at: AT, hop: !(s.wall || s.kind === "pane") });
+    HOP = hopList.length;
     if (s.kind === "box") boxSolid(s, B);
     else if (s.kind === "table") {
       for (const l of s.legs || []) boxSolid(l, B);
@@ -1622,6 +1678,7 @@ export function buildFloorMeshes(world) {
     geo.setAttribute("aLeaf", new THREE.Float32BufferAttribute(leaves.leaf, 4));
     geo.setAttribute("aKind", new THREE.Float32BufferAttribute(leaves.kind, 1));
     geo.setAttribute("aCol", new THREE.Float32BufferAttribute(leaves.col, 3));
+    geo.setAttribute("aSid", new THREE.Float32BufferAttribute(leaves.sid, 1));
     geo.setIndex(leaves.idx);
     const mesh = new THREE.Mesh(geo, leafMat);
     mesh.frustumCulled = false;
@@ -1635,12 +1692,19 @@ export function buildFloorMeshes(world) {
     lapTex = new THREE.DataTexture(lapData, LW, LH, THREE.RGBAFormat);
   lapTex.magFilter = lapTex.minFilter = THREE.NearestFilter;
   lapTex.needsUpdate = true;
+  const popData = new Float32Array(LW * LH * 4),
+    // (THREE.FloatType's value: the trimmed build, three.min.js, does not export it)
+    popTex = new THREE.DataTexture(popData, LW, LH, THREE.RGBAFormat, 1015);
+  popTex.magFilter = popTex.minFilter = THREE.NearestFilter;
+  popTex.needsUpdate = true;
   return {
     group,
     counts,
     laps: { list: lapList, hops: hopList, data: lapData, tex: lapTex, size: [LW, LH], lifted: false },
+    pops: { data: popData, tex: popTex, on: false },
     vertices: opaque.n + clear.n + under.n + lid.n + lines.n + clearLines.n + floor.n + leaves.n,
     lower: null,
+    other: null,
   };
 }
 
@@ -1650,11 +1714,20 @@ const LOWER = {
   uLower: { value: 1 },
   uLaps: { value: null },
   uLapsSize: { value: new THREE.Vector2(1, 1) },
+  uPopOn: { value: 0 },
+};
+// (and those of the other floor whole, both floors at once: uOther, set by gl.js)
+const othered = new Map();
+export const OTHER = {
+  uOther: { value: new THREE.Vector4(0, 0, 0, 1) },
+  uLaps: { value: null },
+  uLapsSize: { value: new THREE.Vector2(1, 1) },
+  uPopOn: { value: 0 },
 };
 /**
  * The laptops of a floor as they are now (building.js's laptopsInUse marks them on), into its texture, and that
- * texture for the floor shown or (lower) the first floor's part seen from the second.
- * @param {any} built buildFloorMeshes's @param {boolean} lower
+ * texture for the floor shown, (lower) the first floor's part seen from the second, or (2) the other floor whole.
+ * @param {any} built buildFloorMeshes's @param {boolean | number} lower
  */
 export function lapsOf(built, lower) {
   const L = built.laps;
@@ -1667,7 +1740,7 @@ export function lapsOf(built, lower) {
     }
   });
   if (changed) L.tex.needsUpdate = true;
-  const u = lower ? LOWER : U;
+  const u = lower === 2 ? OTHER : lower ? LOWER : U;
   u.uLaps.value = L.tex;
   u.uLapsSize.value.set(L.size[0], L.size[1]);
 }
@@ -1680,10 +1753,60 @@ export function hopsOf(built, waving, lift) {
   const L = built.laps;
   if (!waving && !L.lifted) return;
   L.lifted = waving;
-  L.hops.forEach((at, k) => {
-    L.data[(k + 1) * 4 + 1] = waving ? Math.round(Math.max(0, Math.min(1, lift(at[0], at[1]) / 16)) * 255) : 0;
+  L.hops.forEach(({ at, hop }, k) => {
+    L.data[(k + 1) * 4 + 1] = waving && hop ? Math.round(Math.max(0, Math.min(1, lift(at[0], at[1]) / 16)) * 255) : 0;
   });
   L.tex.needsUpdate = true;
+}
+/**
+ * The things of the floor shown in the first moments (intro.js) as they are drawn now: pop(s, at) for a thing (its
+ * solid, its middle) [r, g, b, a] as POP reads them, null standing as it is; pop null: nothing coming (all standing).
+ * @param {any} built buildFloorMeshes's
+ * @param {((s: any, at: number[]) => number[] | null) | null} pop
+ */
+export function popsOf(built, pop) {
+  const P = built.pops,
+    L = built.laps;
+  U.uPop.value = P.tex;
+  U.uPopSize.value.set(L.size[0], L.size[1]);
+  U.uPopOn.value = pop ? 1 : 0;
+  if (!pop) {
+    if (P.on) {
+      P.data.fill(0);
+      P.tex.needsUpdate = true;
+      P.on = false;
+    }
+    return;
+  }
+  P.on = true;
+  L.hops.forEach(({ s, at }, k) => {
+    const q = pop(s, at);
+    if (q) P.data.set(q, (k + 1) * 4);
+    else P.data.fill(0, (k + 1) * 4, (k + 2) * 4);
+  });
+  P.tex.needsUpdate = true;
+}
+/**
+ * A floor's meshes again, as the other floor whole, both floors at once (the geometry shared; OTHER places it).
+ * @param {any} built  buildFloorMeshes's
+ */
+export function otherOf(built) {
+  if (built.other) return built.other;
+  const group = new THREE.Group();
+  for (const m of built.group.children) {
+    let mat = othered.get(m.material);
+    if (!mat) {
+      mat = m.material.clone();
+      mat.uniforms = { ...m.material.uniforms, ...OTHER };
+      othered.set(m.material, mat);
+    }
+    const mesh = new THREE.Mesh(m.geometry, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = m.renderOrder;
+    group.add(mesh);
+  }
+  built.other = group;
+  return group;
 }
 /**
  * The first floor's meshes again, as its part seen a storey down from the second (the geometry shared).

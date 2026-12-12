@@ -4,27 +4,42 @@
 // worked out. With each, as paint.js's drawRobot draws them: the ring under the one followed (focus.js), the soft
 // shadow, the screen of the laptop they sit at lit before them, the avatar's halo floating over the head, the small
 // scene of theirs now and then (gl/scenes.js); all of it lifted for a moment when they hop (taphop.js) or a lesson
-// begins round them (lessonwave.js), on the screen only, as building.js lifts them (their place in depth is kept).
+// begins round them (lessonwave.js), on the screen only, as building.js lifts them (their place in depth is kept); in
+// the map's first moments each grows from where they stand at their moment (intro.js, gl/intro.js).
 // Those on the flight between the floors too, as building.js shows them (flights.js).
 // (the map's modules are asked for at the address app.js has them at, with the deploy's stamp on it, read from this
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
 const V = new URL(import.meta.url).search;
-const [THREE, { app }, { PIECES }, Pics, { scootOn }, P, { U, PROJECT, CLIP }, { hopLift }, { waveLift }, F, C, Sc] =
-  await Promise.all([
-    import(`./three.min.js${V}`),
-    import(`../state.js${V}`),
-    import(`../../house-pieces.js${V}`),
-    import(`../pictures.js${V}`),
-    import(`../paint.js${V}`),
-    import(`../projection.js${V}`),
-    import(`./scene.js${V}`),
-    import(`../taphop.js${V}`),
-    import(`../lessonwave.js${V}`),
-    import(`../focus.js${V}`),
-    import(`../colour.js${V}`),
-    import(`./scenes.js${V}`),
-  ]);
+const [
+  THREE,
+  { app },
+  { PIECES },
+  Pics,
+  { scootOn },
+  P,
+  { U, PROJECT, CLIP },
+  { hopLift },
+  { waveLift },
+  F,
+  C,
+  Sc,
+  In,
+] = await Promise.all([
+  import(`./three.min.js${V}`),
+  import(`../state.js${V}`),
+  import(`../../house-pieces.js${V}`),
+  import(`../pictures.js${V}`),
+  import(`../paint.js${V}`),
+  import(`../projection.js${V}`),
+  import(`./scene.js${V}`),
+  import(`../taphop.js${V}`),
+  import(`../lessonwave.js${V}`),
+  import(`../focus.js${V}`),
+  import(`../colour.js${V}`),
+  import(`./scenes.js${V}`),
+  import(`./intro.js${V}`),
+]);
 const { ROBOT_H, PX, px } = P,
   { picture, quarterOf } = Pics,
   avatarOf = rb => Pics.avatarOf(rb); // (pictures.js sets it once the avatars are made: read off the module)
@@ -420,11 +435,12 @@ let added = null; // the scene the people are in
 /**
  * The people of the floor shown for this frame, and with the second floor shown those of the first floor's part
  * seen a storey down (`part`: is a point of the first floor in it); those on the flight between the floors where
- * building.js shows them. waving: a lesson's wave going (lessonwave.js waveTick).
+ * building.js shows them. waving: a lesson's wave going (lessonwave.js waveTick); coming: the first moments
+ * (intro.js introTick).
  * @param {any} scene the three.js scene @param {number} t seconds
- * @param {((i: number, j: number) => boolean) | null} part @param {boolean} waving
+ * @param {((i: number, j: number) => boolean) | null} part @param {boolean} waving @param {boolean} [coming]
  */
-export function drawPeople(scene, t, part, waving) {
+export function drawPeople(scene, t, part, waving, coming = false) {
   if (added !== scene) {
     scene.add(...marks, ...glows);
     added = scene;
@@ -464,7 +480,9 @@ export function drawPeople(scene, t, part, waving) {
       rb.at = px(rb.i, rb.j, rb.z);
       rb.scoot = rb.moving ? scootOn(wr.L, rb.i, rb.j) : null;
     }
-    const pose = poseOf(rb, t, q);
+    // (the first moments: each grows from where they stand, at their moment; seen a storey down they stand)
+    const pv = coming && !lower ? In.personNow(rb) : 1;
+    const pose = pv > 0 ? poseOf(rb, t, q) : null;
     if (!pose) {
       rb.hit = null;
       continue;
@@ -480,13 +498,14 @@ export function drawPeople(scene, t, part, waving) {
     seen.add(rb);
     const { pic, meta, h, lift, flip, seated, av } = pose,
       sc = h / meta.h,
-      left = -meta.anchor[0] * sc,
-      right = (meta.w - meta.anchor[0]) * sc,
-      top = -meta.anchor[1] * sc - lift,
-      bottom = (meta.h - meta.anchor[1]) * sc - lift;
+      left = -meta.anchor[0] * sc * pv,
+      right = (meta.w - meta.anchor[0]) * sc * pv,
+      top = (-meta.anchor[1] * sc - lift) * pv,
+      bottom = ((meta.h - meta.anchor[1]) * sc - lift) * pv;
     // lifted for a moment: hopping, or in the wave of a lesson beginning (not seen a storey down), as building.js
-    const hop = hopLift(rb),
-      up = (waving && !lower ? waveLift(rb.i, rb.j) : 0) + hop;
+    // (not in the first moments)
+    const hop = coming ? 0 : hopLift(rb),
+      up = (waving && !lower && !coming ? waveLift(rb.i, rb.j) : 0) + hop;
     const u = body.material.uniforms;
     u.uFoot.value.set(rb.i, rb.j, rb.z);
     if (flip) u.uRect.value.set(-right, top, -left, bottom);
@@ -510,7 +529,7 @@ export function drawPeople(scene, t, part, waving) {
         hy = -lift - (meta.anchor[1] - meta.halo[1] + bob) * sc - hm.anchor[1] * sc,
         hu = halo.material.uniforms;
       hu.uFoot.value.copy(u.uFoot.value);
-      hu.uRect.value.set(hx, hy, hx + hm.w * sc, hy + hm.h * sc);
+      hu.uRect.value.set(hx * pv, hy * pv, (hx + hm.w * sc) * pv, (hy + hm.h * sc) * pv);
       hu.uFlip.value = 0;
       hu.uMap.value = textureOf(him);
       hu.uLower.value = u.uLower.value;
@@ -527,17 +546,18 @@ export function drawPeople(scene, t, part, waving) {
         at,
         cx: 0,
         cy: 0,
-        rx: 17,
-        ry: 8.5,
+        rx: 17 * pv,
+        ry: 8.5 * pv,
         col: hueOf(rb).map(v => v / 255),
         kind: 1,
         a: 1,
-        lw: Math.max(1.5 / app.cam.z, 2.2),
+        lw: Math.max(1.5 / app.cam.z, 2.2) * pv,
         up: up - hop,
       });
     // (a person sitting: the shadow under them on the seat, not on the floor below, paint.js)
-    const rx = (seated ? 0.3 : 0.38) * PX;
-    to.push({ at, cx: 0, cy: seated ? -lift : 0, rx, ry: rx / 2, col: BLOT, kind: 0, a: 0.2, lw: 0, up });
+    const rx = (seated ? 0.3 : 0.38) * PX * pv;
+    to.push({ at, cx: 0, cy: seated ? -lift * pv : 0, rx, ry: rx / 2, col: BLOT, kind: 0, a: 0.2, lw: 0, up });
+    if (pv < 1) continue; // (growing: not yet at their laptop, nor in a scene of theirs)
     if (seated && rb.lap) {
       const glow = glowOf(rb.lap, t);
       if (glow) {

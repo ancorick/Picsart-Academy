@@ -6,9 +6,9 @@
 // crowd.js) and with the same projection as the 2D map (projection.js: a point of the floor to a point of the screen),
 // so the camera, the rooms' plates, the panels, the search, the clicks and the small map work as they are. The plates
 // and the names are drawn on the 2D canvas (#map), now clear, over the card's (#map-gl) under it.
-// The person followed and the room looked at (focus.js) and the lesson's wave (lessonwave.js) as the 2D map has them.
-// Not in the trial yet: the first moments (the floor built piece by piece), the floors changing with a fade, both
-// floors at once, the steps lighting up on the stairs.
+// The person followed and the room looked at (focus.js), the lesson's wave (lessonwave.js) and the first moments
+// (intro.js: the floor, the walls, the things, the stairs step by step, the people, the plates growing into their
+// places) as the 2D map has them. Not in the trial yet: the floors changing (built or faded), both floors at once.
 // (the map's modules are asked for at the address app.js has them at, with the deploy's stamp on it, read from this
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
@@ -27,6 +27,8 @@ const [
   { drawDrawn },
   { waveTick, waveLift },
   { drawFocus },
+  { introTick },
+  In,
 ] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
@@ -41,10 +43,12 @@ const [
   import(`./drawn.js${V}`),
   import(`../lessonwave.js${V}`),
   import(`../focus.js${V}`),
+  import(`../intro.js${V}`),
+  import(`./intro.js${V}`),
 ]);
 const { px } = P,
   { quarterOf, UNDER, FLIGHT } = Pics,
-  { U, buildFloorMeshes, lowerOf, rgbaOf, lapsOf, hopsOf } = S;
+  { U, buildFloorMeshes, lowerOf, rgbaOf, lapsOf, hopsOf, popsOf } = S;
 
 // (the trial draws the full map: the light version asked for by itself is set aside for it)
 if (LQ) {
@@ -53,7 +57,7 @@ if (LQ) {
   location.replace(url.href);
 }
 // (what the 2D map paints and the trial does not: off, so nothing waits for it)
-for (const k of ["floorFade", "floorBuild", "intro", "both", "stairSteps"]) FEATURES[k] = false;
+for (const k of ["floorFade", "floorBuild", "both"]) FEATURES[k] = false;
 
 let failed = false, // (no WebGL here: the page is being loaded anew without ?gl)
   renderer = null,
@@ -171,6 +175,9 @@ export function draw(t) {
   if (failed || (!renderer && !setup())) return;
   app.frameNo++;
   app.budget = 12; // (pictures.js: a few recoloured pictures a frame)
+  // the first moments, or a floor built (intro.js): each thing growing into its place (the plates and the snow read
+  // its clock too)
+  const coming = introTick();
   app.setTurn(app.cam.a);
   const W = app.W,
     H = app.H,
@@ -203,6 +210,7 @@ export function draw(t) {
   // a lesson begun on the floor shown: a wave along its room, its things and people hopping (lessonwave.js)
   const waving = waveTick();
   hopsOf(f, waving, waveLift);
+  popsOf(f, coming ? In.popOf : null);
   // (projection.js's turn now: read off the module, as it changes)
   U.uVC.value = P.VC;
   U.uVS.value = P.VS;
@@ -220,9 +228,9 @@ export function draw(t) {
   // (felt's grain laid from where the 2D map lays it: the corner of the camera's space, in device pixels)
   U.uGrainAt.value.set(dpr * (W / 2 - app.cam.x * app.cam.z), dpr * (H / 2 - app.cam.y * app.cam.z));
   U.uViewH.value = h;
-  G.drawGround();
-  drawPeople(scene, t, one ? inPartExactly : null, waving);
-  drawDrawn(scene, t, one ? inPart : null, waving);
+  G.drawGround(coming);
+  drawPeople(scene, t, one ? inPartExactly : null, waving, coming);
+  drawDrawn(scene, t, one ? inPart : null, waving, coming);
   renderer.render(scene, camera);
   // the 2D layer over it: clear, with the rooms' plates and the names
   const ctx = app.ctx;

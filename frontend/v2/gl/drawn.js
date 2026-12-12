@@ -5,11 +5,12 @@
 // an upright sheet facing the camera through the corner of its footprint nearest the camera (nothing of it is in front
 // of that), or, for the reception's walls, the wall's own plane. Pixel for pixel as the 2D map paints them: the sheet
 // is painted at the screen's own scale, a pixel of it to a pixel of the screen. Lifted for a moment in the wave of a
-// lesson beginning, on the screen only (lessonwave.js, as building.js lifts them); seen a storey down, cut to the
-// column over the first floor's part (scene.js's CLIP).
+// lesson beginning, on the screen only (lessonwave.js, as building.js lifts them); growing into their places in the
+// map's first moments (intro.js, gl/intro.js); seen a storey down, cut to the column over the first floor's part
+// (scene.js's CLIP).
 // (the map's modules at their own addresses, with the deploy's stamp read from this module's: gl.js)
 const V = new URL(import.meta.url).search;
-const [THREE, { app }, P, { paint, drawLive, drawSpriteShape }, B, S, { waveLift }] = await Promise.all([
+const [THREE, { app }, P, { paint, drawLive, drawSpriteShape }, B, S, { waveLift }, In] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
   import(`../projection.js${V}`),
@@ -17,6 +18,7 @@ const [THREE, { app }, P, { paint, drawLive, drawSpriteShape }, B, S, { waveLift
   import(`../building.js${V}`),
   import(`./scene.js${V}`),
   import(`../lessonwave.js${V}`),
+  import(`./intro.js${V}`),
 ]);
 const { PX, ZPX } = P,
   { U, CLIP } = S;
@@ -175,7 +177,7 @@ function onWall(ax, c, X, Y) {
 
 let was = "",
   shown = 0,
-  lifted = false; // (some lifted on the screen now: put back down once the wave is over)
+  lifted = false; // (some lifted or growing on the screen now: put back as they stand once it is over)
 const items = [];
 /** @type {{ it: any, sx: number, sy: number, X0: number, Y0: number, w: number, h: number }[]} */
 let placed = [];
@@ -241,17 +243,17 @@ function settle(it) {
 /**
  * The hand-drawn things for this frame: painted again when the camera moved (or something of them moves by itself).
  * @param {any} scene @param {number} t seconds @param {null | ((i: number, j: number) => boolean)} inPart
- * @param {boolean} waving a lesson's wave going (lessonwave.js)
+ * @param {boolean} waving a lesson's wave going (lessonwave.js) @param {boolean} [coming] the first moments (intro.js)
  */
-export function drawDrawn(scene, t, inPart, waving) {
+export function drawDrawn(scene, t, inPart, waving, coming = false) {
   if (!mesh.parent) scene.add(mesh);
   const key = [app.cam.x, app.cam.y, app.cam.z, app.cam.a, app.world.n, app.W, app.H, app.dpr].join();
   // (the steam, the plants swaying (life.js: not kept as pictures, bakeable false) and what is drawn afresh each frame,
   // painted every frame; the rest only when the camera moved)
   const moving = items.some(it => it.s.steam || it.sh.live || it.s.bakeable === false);
   if (key === was && !moving) {
-    // (the same pictures, some lifted by the wave or put back down)
-    if (waving || lifted) quads(waving);
+    // (the same pictures, some lifted by the wave or growing, or put back as they stand)
+    if (waving || coming || lifted) quads(waving, coming);
     return;
   }
   was = key;
@@ -283,7 +285,7 @@ export function drawDrawn(scene, t, inPart, waving) {
   gather(app.world, [0, 0], false, null);
   for (const it of items) settle(it);
   paintSheet(t);
-  quads(waving);
+  quads(waving, coming);
 }
 
 // each thing painted at its place on the sheet
@@ -359,8 +361,9 @@ function paintSheet(t) {
   }
   tex.needsUpdate = true;
 }
-// each thing's quad on the screen, lifted by the wave (camera pixels: on the screen only, its depth as it stands)
-function quads(waving) {
+// each thing's quad on the screen, lifted by the wave, growing in the first moments (on the screen only, its depth as
+// it stands)
+function quads(waving, coming) {
   const z = app.cam.z,
     dpr = app.dpr,
     k = dpr * z,
@@ -372,18 +375,33 @@ function quads(waving) {
   room(placed.length);
   placed.forEach((p, n) => {
     const it = p.it,
-      up = waving && !it.low && it.mid ? waveLift(it.mid[0], it.mid[1]) * k : 0;
+      up = waving && !coming && !it.low && it.mid ? waveLift(it.mid[0], it.mid[1]) * k : 0;
     if (up) lifted = true;
+    // (the first moments: the map of camera space intro.js draws it under now; a rider grows with its piece)
+    const sh = coming && !it.low ? In.shapeOf(it.host || it.s, it.host ? null : it.fp) : null,
+      m = sh ? In.thingNow(sh) : 1;
+    if (m !== 1) lifted = true;
     const corners = [
       [p.X0, p.Y0],
       [p.X0 + p.w, p.Y0],
       [p.X0 + p.w, p.Y0 + p.h],
       [p.X0, p.Y0 + p.h],
     ];
-    corners.forEach(([X, Y], m) => {
-      const o = n * 4 + m;
-      pos[o * 3] = (X / W) * 2 - 1;
-      pos[o * 3 + 1] = 1 - ((Y - up) / H) * 2;
+    corners.forEach(([X, Y], c) => {
+      const o = n * 4 + c;
+      let sx = X,
+        sy = Y - up;
+      if (m === null)
+        sx = sy = -1e4; // (not there yet)
+      else if (m !== 1) {
+        const [a, b, d, e2, f2] = m,
+          cx0 = (X - e) / k,
+          cy0 = (Y - f) / k;
+        sx = (a * cx0 + e2) * k + e;
+        sy = (b * cx0 + d * cy0 + f2) * k + f;
+      }
+      pos[o * 3] = (sx / W) * 2 - 1;
+      pos[o * 3 + 1] = 1 - (sy / H) * 2;
       pos[o * 3 + 2] = 0;
       uv[o * 2] = p.sx + (X - p.X0);
       uv[o * 2 + 1] = p.sy + (Y - p.Y0);
@@ -393,8 +411,8 @@ function quads(waving) {
       let d = it.wall ? onWall(it.wall.ax, it.wall.c, cx, cy) : null;
       if (d === null) d = onSheet(it.near, cy);
       dep[o] = d;
-      prt[o * 3] = cx;
-      prt[o * 3 + 1] = (Y - up - f) / k;
+      prt[o * 3] = (sx - e) / k;
+      prt[o * 3 + 1] = (sy - f) / k;
       prt[o * 3 + 2] = it.low ? 1 : 0;
     });
   });

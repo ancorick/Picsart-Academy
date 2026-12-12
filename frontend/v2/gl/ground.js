@@ -5,21 +5,33 @@
 // the second floor the first floor's part a storey down, cut to its column. It is view.js's ground (buildView), made here for the turn now: view.js makes it together with all the
 // shapes and their order, which the card does not need. Nothing on the floor stands in front of anything standing, so
 // it is all under the card's picture, as the 2D map paints it first. Painted again only when the camera, the floor, the
-// light, a picture or the way of the person followed changed.
+// light, a picture or the way of the person followed changed, and each frame of the first moments (intro.js: the floor
+// growing from its middle, what a wall or a thing casts on it coming with that wall or thing).
 // (the map's modules at their own addresses, with the deploy's stamp read from this module's: gl.js)
 const V = new URL(import.meta.url).search;
-const [{ app }, P, { paint, layTextures, drawSpriteShape, texNow }, Reception, { WINDOWS1, WINDOWS2 }, Pics, B, F, Fo] =
-  await Promise.all([
-    import(`../state.js${V}`),
-    import(`../projection.js${V}`),
-    import(`../paint.js${V}`),
-    import(`../reception.js${V}`),
-    import(`../windows.js${V}`),
-    import(`../pictures.js${V}`),
-    import(`../building.js${V}`),
-    import(`../features.js${V}`),
-    import(`../focus.js${V}`),
-  ]);
+const [
+  { app },
+  P,
+  { paint, layTextures, drawSpriteShape, texNow },
+  Reception,
+  { WINDOWS1, WINDOWS2 },
+  Pics,
+  B,
+  F,
+  Fo,
+  I,
+] = await Promise.all([
+  import(`../state.js${V}`),
+  import(`../projection.js${V}`),
+  import(`../paint.js${V}`),
+  import(`../reception.js${V}`),
+  import(`../windows.js${V}`),
+  import(`../pictures.js${V}`),
+  import(`../building.js${V}`),
+  import(`../features.js${V}`),
+  import(`../focus.js${V}`),
+  import(`../intro.js${V}`),
+]);
 const { PX, ZPX, px } = P,
   { UNDER, img, load, quarterOf } = Pics,
   { fitX, shiftOf, LOWER_PART } = B;
@@ -235,6 +247,8 @@ function rimNow(w, low) {
 // a sofa's shadow on the floor (sofa.js), made once and turned with the floor (apart for the first floor's part seen
 // from the second: spread east-west there)
 const sofaShadows = [new Map(), new Map()];
+// (a thing's middle on the floor, by its shape's footprint: what it casts comes with it, intro.js)
+const middles = new WeakMap();
 function sofaShadow(s) {
   const kept = sofaShadows[app.lowerMode ? 1 : 0];
   let r = kept.get(s);
@@ -310,7 +324,11 @@ function groundOf(w) {
         g.addColorStop(0, "rgba(45,30,18,.36)");
         g.addColorStop(0.2, "rgba(60,40,20,.16)");
         g.addColorStop(1, "rgba(60,40,20,0)");
-        ground.push({ path: app.pathOf([A, B2_, B2, A2].map(p2 => px(p2[0], p2[1]))), fill: g });
+        ground.push({
+          path: app.pathOf([A, B2_, B2, A2].map(p2 => px(p2[0], p2[1]))),
+          fill: g,
+          pop: ["wall", (A[0] + B2_[0]) / 2, (A[1] + B2_[1]) / 2],
+        });
       }
     }
   }
@@ -343,8 +361,9 @@ function groundOf(w) {
       grey.addColorStop(0.5, "rgba(128,128,128,.6)");
       grey.addColorStop(1, "rgba(128,128,128,0)");
       ground.push({
-        draw(c) {
-          const sun = app.lightNow().sun;
+        pop: ["wall", (x0 + x1) / 2, y0], // (the window's wall)
+        draw(c, fade = 1) {
+          const sun = app.lightNow().sun * fade;
           if (sun < 0.02) return;
           c.globalAlpha = sun;
           c.globalCompositeOperation = "saturation";
@@ -359,9 +378,25 @@ function groundOf(w) {
       });
     }
   }
+  // (what a thing casts comes with it in the first moments: its middle, view.js: the sofa's shadow)
+  const withThing = (parts, s) => {
+    let mid = middles.get(s);
+    if (mid === undefined) {
+      mid = null;
+      try {
+        const fp = app.solidShape(s).fp;
+        if (fp) mid = [(fp[0] + fp[1]) / 2, (fp[2] + fp[3]) / 2];
+      } catch {
+        mid = null;
+      }
+      middles.set(s, mid);
+    }
+    return mid ? parts.map(q => ({ ...q, pop: ["thing", mid[0], mid[1]] })) : parts;
+  };
   for (const s of w.solids)
-    if (s.kind === "sofa" && !(app.lowerMode ? s.mainOnly : s.lowerOnly)) ground.push(...sofaShadow(s));
+    if (s.kind === "sofa" && !(app.lowerMode ? s.mainOnly : s.lowerOnly)) ground.push(...withThing(sofaShadow(s), s));
   const rec = w.solids.find(s => s.kind === "recwall");
+  // (the reception's platform comes with the floor, as view.js lays it: no pop)
   if (rec) ground.push(...Reception.ground(rec.R, px, PX));
   for (const t of ["tex-floor-oak", "tex-kitchen-tile"]) load(t);
   const rugs = [],
@@ -429,7 +464,7 @@ export function setupGround(glcv) {
 }
 
 // one floor's ground, painted at the camera now (and the projection set for floor w)
-function paintFloor(w, part) {
+function paintFloor(w, part, coming = false) {
   const z = app.cam.z,
     dpr = app.dpr,
     k = dpr * z,
@@ -459,13 +494,24 @@ function paintFloor(w, part) {
     g.save();
     g.clip(column);
   }
-  paint(ground, g);
-  for (const s of rugs) drawSpriteShape(s);
+  if (coming) {
+    // (the first moments: the floor from its middle, what is cast on it coming with what casts it, building.js)
+    I.popFloor(() => I.popGround(ground, parts => paint(parts, g)));
+    I.popFloor(() => {
+      for (const s of rugs) drawSpriteShape(s);
+    }, true);
+  } else {
+    paint(ground, g);
+    for (const s of rugs) drawSpriteShape(s);
+  }
   if (part) g.restore();
 }
 
-/** The ground for this frame (painted again only when something on it changed). */
-export function drawGround() {
+/**
+ * The ground for this frame (painted again only when something on it changed).
+ * @param {boolean} [coming] the first moments going (intro.js): painted anew each frame
+ */
+export function drawGround(coming = false) {
   if (!cv) return;
   const W = app.W,
     H = app.H,
@@ -496,8 +542,8 @@ export function drawGround() {
       Pics.fresh,
       way,
     ].join("|");
-  if (key === was) return;
-  was = key;
+  if (key === was && !coming) return;
+  was = coming ? "" : key;
   const keep = { world: app.world, x: app.cam.x, y: app.cam.y, base: app.base, target: app.target };
   // (paint.js and the sprites paint on app.ctx: this canvas for a while)
   app.target = { cv, ctx: g, W, H, dpr };
@@ -526,7 +572,7 @@ export function drawGround() {
         app.setTurn(app.cam.a);
       }
     }
-    paintFloor(app.world, false);
+    paintFloor(app.world, false, coming);
     // the way the person followed is walking, dotted on the floor, under all that stands on it (building.js)
     const [k, e, f] = app.base;
     g.setTransform(k, 0, 0, k, e, f);
