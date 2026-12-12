@@ -2043,7 +2043,7 @@ body:has(.minimap.on) .hello {
 }
 .night .house-admin :is(input, select, textarea):focus,
 .night .timebox input[type="date"]:focus {
-  box-shadow: 0 0 0 3px rgb(129 140 248 / 0.25);
+  box-shadow: 0 0 0 2px #a5b4fc;
 }
 .night :is(.ha-body, .lg-body, .ha-list) {
   scrollbar-color: rgb(148 163 184 / 0.35) transparent;

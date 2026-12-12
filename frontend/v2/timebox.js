@@ -46,8 +46,11 @@ function showMoment() {
 // open before. Escape shuts the time box, then the logs (the admin panel takes it first, to deselect).
 
 const shutTime = () => {
+  // (the focus inside it, by Escape or its ×: back on its button, not lost to the page)
+  const back = timeBox.contains(document.activeElement);
   timeBox.hidden = true;
   timeBtn.setAttribute("aria-expanded", "false");
+  if (back) timeBtn.focus();
 };
 let shutAdmin;
 
@@ -75,10 +78,7 @@ export function setupTimeBox() {
     }
   });
 
-  timeBox.querySelector(".tb-close").addEventListener("click", () => {
-    timeBox.hidden = true;
-    timeBtn.setAttribute("aria-expanded", "false");
-  });
+  timeBox.querySelector(".tb-close").addEventListener("click", shutTime);
 
   tbSlider.addEventListener("input", () => pickMoment(tbDate.value || dayOf(new Date()), +tbSlider.value));
 

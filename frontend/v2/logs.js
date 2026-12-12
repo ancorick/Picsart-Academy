@@ -349,8 +349,13 @@ export function createLogs(src) {
     shown = tab === "feed" ? events.length : -1;
   }
   function toggle(open = el.hidden) {
+    // (shut with the focus inside it, by Escape or its ×: the focus back on the button that opens it, or on the "more"
+    // button where that one sits in its shut menu on a phone, not lost to the page)
+    const back = !open && el.contains(document.activeElement);
     el.hidden = !open;
     if (button) button.setAttribute("aria-expanded", String(open));
+    if (back && button)
+      (button.getClientRects().length ? button : document.getElementById("more-btn") || button).focus();
     clearInterval(timer);
     if (open) {
       shown = -1;

@@ -75,7 +75,11 @@ addEventListener("pointerdown", e => {
     toggle(false);
 });
 addEventListener("keydown", e => {
-  if (e.key === "Escape" && !card.hidden) toggle(false);
+  if (e.key !== "Escape" || card.hidden) return;
+  // (the focus inside the card: back on its button, not lost to the page)
+  const back = card.contains(document.activeElement);
+  toggle(false);
+  if (back) btn.focus();
 });
 // (a panel's button pressed from the keyboard, no pointer down: the card shuts all the same)
 addEventListener("click", e => {
