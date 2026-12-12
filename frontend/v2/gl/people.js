@@ -1,12 +1,13 @@
 // The WebGL trial (?gl, gl.js): the people, v1's pictures as paint.js chooses them (the pose by what the person does,
 // which way they look after the camera's turn), each a picture standing upright on the floor where the person stands,
 // facing the screen: the depth buffer then hides what is behind a desk or a wall as it is in the room, with no order
-// worked out. A soft shadow under each. The halo, the laptop's glow and the small scenes are not in the trial.
+// worked out. A soft shadow under each, the screen of the laptop they sit at lit before them. The halo and the small
+// scenes are not in the trial.
 // (the map's modules are asked for at the address app.js has them at, with the deploy's stamp on it, read from this
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
 const V = new URL(import.meta.url).search;
-const [THREE, { app }, { PIECES }, Pics, { scootOn }, { ROBOT_H, px }, { U, PROJECT }] = await Promise.all([
+const [THREE, { app }, { PIECES }, Pics, { scootOn }, P, { U, PROJECT }] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
   import(`../../house-pieces.js${V}`),
@@ -15,7 +16,8 @@ const [THREE, { app }, { PIECES }, Pics, { scootOn }, { ROBOT_H, px }, { U, PROJ
   import(`../projection.js${V}`),
   import(`./scene.js${V}`),
 ]);
-const { picture, quarterOf } = Pics,
+const { ROBOT_H, px } = P,
+  { picture, quarterOf } = Pics,
   avatarOf = rb => Pics.avatarOf(rb); // (pictures.js sets it once the avatars are made: read off the module)
 
 // (paint.js's: a person sitting with their back to the camera who has no picture of that takes one like them)
@@ -218,6 +220,90 @@ let shadowCap = 0,
   shadowPos = new Float32Array(0),
   shadowUv = new Float32Array(0);
 
+// The screens of the laptops lit for the people sitting at them (life.js's screenGlow): a pale blue over the screen's
+// face while it looks at the camera, breathing, now and then brighter for a moment (the picture on it changing). One
+// mesh for the floor shown, one for the first floor's part seen from the second; made anew each frame.
+const GLOW_VS = /* glsl */ `
+attribute float aA;
+varying float vA;
+${PROJECT}
+void main() {
+  vA = aA;
+  gl_Position = project(place(position));
+}`;
+const GLOW_FS = /* glsl */ `
+uniform vec3 uTint;
+varying float vA;
+void main() {
+  gl_FragColor = vec4(vec3(170.0, 210.0, 255.0) / 255.0 * uTint, vA);
+}`;
+const SCREEN = "#3e5c84"; // (laptop.js's screen)
+function glowMesh(lower) {
+  const mesh = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    new THREE.ShaderMaterial({
+      uniforms: { ...U, uLower: { value: lower ? 1 : 0 } },
+      vertexShader: GLOW_VS,
+      fragmentShader: GLOW_FS,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  mesh.userData = { cap: 0, pos: new Float32Array(0), a: new Float32Array(0) };
+  return mesh;
+}
+const glows = [glowMesh(false), glowMesh(true)];
+/**
+ * A lit screen's quad and how lit, or null (its back to the camera, or no screen of its own).
+ * @param {any} l the laptop @param {number} t seconds
+ */
+function glowOf(l, t) {
+  if (l.screen === undefined) l.screen = (l.parts || []).find(q => q.role === "front" && q.c === SCREEN) || null;
+  const p = l.screen;
+  if (!p || !p.facing) return null;
+  const [x0, y0, x1, y1, z0, z1] = p.b,
+    n = p.facing;
+  if (n[0] * P.VC - n[1] * P.VS + (n[0] * P.VS + n[1] * P.VC) <= 0) return null;
+  // (a hair off the face, towards the camera)
+  const e = 0.004;
+  const pts = n[1]
+    ? [x0, x1, x1, x0].map((x, k) => [x, (n[1] > 0 ? y1 : y0) + n[1] * e, k < 2 ? z0 : z1])
+    : [y0, y1, y1, y0].map((y, k) => [(n[0] > 0 ? x1 : x0) + n[0] * e, y, k < 2 ? z0 : z1]);
+  const ph = (l.at[0] * 7.1 + l.at[1] * 3.7) % 6.28;
+  let a = 0.4 + 0.12 * Math.sin(t * 1.7 + ph);
+  if (Math.sin(t * 0.9 + ph * 3) > 0.985) a += 0.25;
+  return { pts, a };
+}
+/** @param {any} mesh @param {{ pts: number[][], a: number }[]} list */
+function fillGlow(mesh, list) {
+  const d = mesh.userData,
+    g = mesh.geometry;
+  if (list.length > d.cap) {
+    d.cap = Math.ceil(list.length * 1.5) + 4;
+    d.pos = new Float32Array(d.cap * 12);
+    d.a = new Float32Array(d.cap * 4);
+    const idx = [];
+    for (let k = 0; k < d.cap; k++) idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
+    g.setAttribute("position", new THREE.BufferAttribute(d.pos, 3));
+    g.setAttribute("aA", new THREE.BufferAttribute(d.a, 1));
+    g.setIndex(idx);
+  }
+  list.forEach(({ pts, a }, k) =>
+    pts.forEach((q, m) => {
+      d.pos.set(q, (k * 4 + m) * 3);
+      d.a[k * 4 + m] = a;
+    }),
+  );
+  if (d.cap) {
+    g.attributes.position.needsUpdate = true;
+    g.attributes.aA.needsUpdate = true;
+  }
+  g.setDrawRange(0, list.length * 6);
+}
+
 const meshes = new Map(); // person -> mesh
 let added = null; // the scene the people are in
 
@@ -229,13 +315,14 @@ let added = null; // the scene the people are in
  */
 export function drawPeople(scene, t, part) {
   if (added !== scene) {
-    scene.add(shadows);
+    scene.add(shadows, ...glows);
     added = scene;
   }
   const w = app.world,
     q = quarterOf(app.cam.a),
     seen = new Set(),
-    feet = [];
+    feet = [],
+    lit = [[], []]; // (the lit screens: of the floor shown, of the part seen a storey down)
   const one = part && app.worlds.get(1),
     all = one ? [...w.robots.map(rb => [rb, w]), ...one.robots.map(rb => [rb, one])] : w.robots.map(rb => [rb, w]);
   for (const [rb, wr] of all) {
@@ -276,7 +363,13 @@ export function drawPeople(scene, t, part) {
     const [x, y] = rb.at;
     rb.hit = lower ? null : { x, y: y - h / 2, r: h / 2 };
     if (!lower) feet.push([rb.i, rb.j, rb.z + (seated ? 0.72 : 0.02), seated ? 0.32 : 0.4]);
+    if (seated && rb.lap) {
+      const glow = glowOf(rb.lap, t);
+      if (glow) lit[lower ? 1 : 0].push(glow);
+    }
   }
+  fillGlow(glows[0], lit[0]);
+  fillGlow(glows[1], lit[1]);
   for (const [rb, mesh] of meshes) if (!seen.has(rb)) mesh.visible = false;
   // the shadows
   if (feet.length > shadowCap) {

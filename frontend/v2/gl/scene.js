@@ -38,7 +38,6 @@ const STAND_IN = {
   vase: [210, 205, 196],
   recwall: [230, 228, 224],
   recend: [230, 228, 224],
-  rider: [86, 140, 80],
 };
 
 // any colour the canvas knows, as [r, g, b, a] (0..255, a 0..1)
@@ -64,7 +63,7 @@ export function rgbaOf(css) {
 // 0 as shapes.js lights a box's sides, 1 as stairs.js lights a piece's faces, 2 its colour as it is, 3 a bean bag,
 // 4 the sofa's velvet, 5 as a piece's face turned another way, aN.xyz), and, for what rises, sinks or goes as the
 // camera turns, its mode (aShade.y, bits; SHAPE below); aShade.z: its role (a vertex of the top: 1); aZ: the box's
-// foot and top; aLook: 1 felt's grain over it, 2 marble.
+// foot and top; aWhere: the solid's middle, its laptop's number, its look (1 felt's grain over it, 2 marble).
 // (uLower: the first floor's part seen a storey down from the second, placed as building.js places it: fitted
 // east-west piece by piece, uFitFrom to uFitTo, moved by uUnder; vPart: where a point is in camera space, for CLIP)
 export const PROJECT = /* glsl */ `
@@ -167,6 +166,14 @@ bool mine(vec2 at) {
   float tol = 0.24;
   return uLower < 0.5 || (at.x > uPart.x - tol && at.x < uPart.z + tol && at.y > uPart.y - tol && at.y < uPart.w + tol);
 }
+// (a laptop, by its number: there only while someone sits at it, its place in uLaps lit; building.js's laptopsInUse)
+uniform sampler2D uLaps;
+uniform vec2 uLapsSize;
+bool lapOff(float id) {
+  if (id < 0.5) return false;
+  vec2 at = vec2(mod(id, uLapsSize.x), floor(id / uLapsSize.x));
+  return texture2D(uLaps, (at + 0.5) / uLapsSize).r < 0.5;
+}
 // a face turned away from the camera is not drawn, as the 2D map leaves it out (but glass in a piece)
 bool turnedAway(vec3 n, float mode) {
   vec2 t = turnUV(n.xy);
@@ -180,8 +187,8 @@ attribute vec2 aZ;
 attribute vec4 aN;
 attribute vec2 aFace;
 attribute vec3 aRaise;
-attribute float aLook;
-attribute vec2 aAt;
+// (aWhere: the solid's middle, its laptop's number (0: none), its look (1 grain, 2 marble))
+attribute vec4 aWhere;
 uniform vec3 uTint;
 varying vec4 vColor;
 // x: felt's grain over it (1), y: marble's shade over its stone (-1: not marble)
@@ -192,7 +199,7 @@ ${SHAPE}
 void main() {
   float model = aShade.x, fade;
   vec3 p = position, n = normalize(aNormal);
-  if (!mine(aAt) || !shape(p, aShade.y, aShade.z, aZ, aN, aFace, aRaise, fade) || turnedAway(n, aShade.y)) {
+  if (!mine(aWhere.xy) || lapOff(aWhere.z) || !shape(p, aShade.y, aShade.z, aZ, aN, aFace, aRaise, fade) || turnedAway(n, aShade.y)) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     vColor = vec4(0.0);
     return;
@@ -225,7 +232,7 @@ void main() {
     }
   }
   vColor = vec4(clamp(aColor.rgb * k + add, 0.0, 1.0) * uTint, aColor.a * fade);
-  vLook = vec2(mod(aLook, 2.0) > 0.5 ? 1.0 : 0.0, aLook > 1.5 ? max(0.0, 0.95 - k) * 0.7 : -1.0);
+  vLook = vec2(mod(aWhere.w, 2.0) > 0.5 ? 1.0 : 0.0, aWhere.w > 1.5 ? max(0.0, 0.95 - k) * 0.7 : -1.0);
   vec3 c = camOf(place(p));
   vCam = c.xy;
   gl_Position = clipOf(c.xy, c.z);
@@ -293,26 +300,24 @@ void main() {
   gl_FragColor = c;
 }`;
 // The lines the 2D map strokes along edges (a wall's top, glass, a board's edge, marble's, a roof's seams): each a
-// strip on the screen along its edge, as wide as the 2D map's stroke (aWidth: CSS pixels and camera pixels at zoom 1),
-// its ends where its face's corners are now (SHAPE, each its role), there while its face is (turned to the camera,
-// aNormal; none: always). aEnd: along it (0, 1), across (-1, 1), stretched by half its width at both ends (1: the
-// corners of an outline closed). A wall's top edge against another wall (aNb: its normals, aNbZ: how it is told, 1
+// strip on the screen along its edge, as wide as the 2D map's stroke (aEnd.w CSS pixels and aRoles.w camera pixels at
+// zoom 1), its ends where its face's corners are now (SHAPE, their roles aRoles.xy, its mode aRoles.z; aZF its face's
+// foot and top, and which way it looks), there while its face is (turned to the camera, aNormal; none: always). aEnd:
+// along it (0, 1), across (-1, 1), stretched by half its width at both ends (1: the corners of an outline closed). A wall's top edge against another wall (aNb: its normals, aNbZ: how it is told, 1
 // shown while the other is lower, 2 while not as high (a corner's square), its top if it does not rise or -1, and 1 if
 // of another colour): shapes.js's linkWalls and joins. A hair nearer than its face.
 const LINE_VS = /* glsl */ `
 attribute vec3 aB;
-attribute vec3 aEnd;
-attribute vec3 aRoles;
-attribute vec2 aZ;
+attribute vec4 aEnd;
+attribute vec4 aRoles;
+attribute vec4 aZF;
 attribute vec4 aN;
-attribute vec2 aFace;
 attribute vec3 aRaise;
 attribute vec3 aNormal;
 attribute vec4 aEdge;
-attribute vec2 aWidth;
 attribute vec4 aNb;
 attribute vec3 aNbZ;
-attribute vec2 aAt;
+attribute vec3 aWhere;
 uniform vec3 uTint;
 varying vec4 vColor;
 ${PROJECT}
@@ -320,8 +325,8 @@ ${SHAPE}
 void main() {
   vec3 a = position, b = aB;
   float mode = aRoles.z, fa, fb;
-  bool there = mine(aAt) && shape(a, mode, aRoles.x, aZ, aN, aFace, aRaise, fa) &&
-    shape(b, mode, aRoles.y, aZ, aN, aFace, aRaise, fb);
+  bool there = mine(aWhere.xy) && !lapOff(aWhere.z) && shape(a, mode, aRoles.x, aZF.xy, aN, aZF.zw, aRaise, fa) &&
+    shape(b, mode, aRoles.y, aZF.xy, aN, aZF.zw, aRaise, fb);
   if (dot(aNormal, aNormal) > 0.0 && turnedAway(normalize(aNormal), mode)) there = false;
   if (there && aNbZ.x > 0.5) {
     float nb = aNbZ.y >= 0.0 ? aNbZ.y : wallZ(aNb);
@@ -337,7 +342,7 @@ void main() {
   }
   vec3 A = camOf(place(a)), B = camOf(place(b));
   vec2 sa = (A.xy - vec2(uCamX, uCamY)) * uZoom, sb = (B.xy - vec2(uCamX, uCamY)) * uZoom, d = sb - sa;
-  float len = length(d), w = aWidth.x + aWidth.y * uZoom;
+  float len = length(d), w = aEnd.w + aRoles.w * uZoom;
   vec2 dir = len > 1e-5 ? d / len : vec2(1.0, 0.0), across = vec2(-dir.y, dir.x);
   vec2 s = mix(sa, sb, aEnd.x) + across * aEnd.y * w * 0.5 + dir * (aEnd.x * 2.0 - 1.0) * aEnd.z * w * 0.5;
   vColor = vec4(aEdge.rgb * uTint, aEdge.a * mix(fa, fb, aEnd.x));
@@ -381,6 +386,8 @@ export const U = {
   uUnder: { value: new THREE.Vector3() },
   uPart: { value: new THREE.Vector4() },
   uColumn: { value: new THREE.Vector4() },
+  uLaps: { value: null },
+  uLapsSize: { value: new THREE.Vector2(1, 1) },
   uGrain: { value: null },
   uMarble: { value: null },
   uGrainAt: { value: new THREE.Vector2() },
@@ -534,7 +541,7 @@ const leafMat = new THREE.ShaderMaterial({
 
 // ---------- the geometry, gathered in plain arrays and made into buffers once ----------
 function bag() {
-  return { pos: [], nrm: [], col: [], shd: [], zz: [], nn: [], ff: [], rr: [], lk: [], at: [], idx: [], n: 0 };
+  return { pos: [], nrm: [], col: [], shd: [], zz: [], nn: [], ff: [], rr: [], wh: [], idx: [], n: 0 };
 }
 /**
  * The lines' bag: a strip of 4 vertices each (LINE_VS).
@@ -545,22 +552,22 @@ function lineBag() {
     b: [],
     end: [],
     roles: [],
-    zz: [],
+    zf: [],
     nn: [],
-    ff: [],
     rr: [],
     nrm: [],
     col: [],
-    w: [],
     nb: [],
     nbz: [],
-    at: [],
+    wh: [],
     idx: [],
     n: 0,
   };
 }
-// the middle of the solid being made (seen a storey down, what stands in the first floor's part: SOLID_VS's mine)
-let AT = [0, 0];
+// the middle of the solid being made (seen a storey down, what stands in the first floor's part: SOLID_VS's mine), and
+// the number of the laptop being made (0: none)
+let AT = [0, 0],
+  LAP = 0;
 /**
  * @typedef {{ L: any, c: number[], mask?: number, w?: number[], cap?: number, sides?: boolean, topMask?: number }} Line
  * @typedef {{ model?: number, mode?: number, top?: number[], add?: number, z?: number[], n?: number[], face?: number[],
@@ -581,8 +588,7 @@ function poly(g, pts, nrm, c, o) {
     g.nn.push(...(o.n || [0, 0, 0, 0]));
     g.ff.push(...(o.face || [0, 0]));
     g.rr.push(...(o.raise || [0, 0, 0]));
-    g.lk.push(o.look || 0);
-    g.at.push(AT[0], AT[1]);
+    g.wh.push(AT[0], AT[1], LAP, o.look || 0);
   });
   for (let k = 1; k + 1 < pts.length; k++) g.idx.push(base, base + k, base + k + 1);
   g.n += pts.length;
@@ -606,18 +612,16 @@ function segment(L, a, b, ra, rb, nrm, o, c, w, cap, nb) {
   ]) {
     L.pos.push(a[0], a[1], a[2]);
     L.b.push(b[0], b[1], b[2]);
-    L.end.push(t, side, cap);
-    L.roles.push(ra, rb, o.mode || 0);
-    L.zz.push(...(o.z || [0, 0]));
+    L.end.push(t, side, cap, w[0]);
+    L.roles.push(ra, rb, o.mode || 0, w[1]);
+    L.zf.push(...(o.z || [0, 0]), ...(o.face || [0, 0]));
     L.nn.push(...(o.n || [0, 0, 0, 0]));
-    L.ff.push(...(o.face || [0, 0]));
     L.rr.push(...(o.raise || [0, 0, 0]));
     L.nrm.push(...(nrm || [0, 0, 0]));
     L.col.push(c[0], c[1], c[2], c[3]);
-    L.w.push(w[0], w[1]);
     L.nb.push(...(nb ? nb.n : [0, 0, 0, 0]));
     L.nbz.push(...(nb ? nb.z : [0, -1, 0]));
-    L.at.push(AT[0], AT[1]);
+    L.wh.push(AT[0], AT[1], LAP);
   }
   L.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   L.n += 4;
@@ -1298,6 +1302,9 @@ export function buildFloorMeshes(world) {
     floor = { pos: [], idx: [], n: 0 };
   const counts = {};
   const M = app.M;
+  // the laptops, numbered from 1 (their places in the laptops' texture: lapsOf)
+  const lapList = [],
+    lapId = l => l.glId || (lapList.push(l), (l.glId = lapList.length));
   const standIn = (kind, s) => {
     let fp;
     try {
@@ -1318,7 +1325,8 @@ export function buildFloorMeshes(world) {
       for (const l of s.legs || []) boxSolid(l, B);
       boxSolid(s.top, B);
       for (const d of s.divs || []) boxSolid(d, B);
-      for (const { l } of s.laps || [])
+      for (const { l } of s.laps || []) {
+        LAP = lapId(l);
         for (const p of l.parts) {
           if (p.facing) {
             // (a laptop's screen: only while it looks at the camera, else the lid hides it)
@@ -1326,16 +1334,16 @@ export function buildFloorMeshes(world) {
             box(opaque, p.b, c, { model: 0, topC: cssOf(p.c, 1.04), mode: 8, face: p.facing });
           } else boxSolid(p, B);
         }
+        LAP = 0;
+      }
     } else if (s.kind === "mesh" && s.boxes) {
       // (one hung on a wall that rises and sinks: there while the wall stands up to its top, shapes.js)
       const onWall = /** @type {Look} */ (
         s.onWall && s.fp ? { mode: 32, n: [s.onWall[0], s.onWall[1], 0, 0], z: [0, s.fp[5]] } : {}
       );
       for (const it of s.boxes) {
-        if (it.rider) {
-          box(opaque, it.b, k255(STAND_IN.rider), { model: 1, ...onWall });
-          continue;
-        }
+        if (it.rider) continue; // (a plant drawn in code among the boxes: drawn.js)
+        LAP = it.lap ? lapId(it.lap) : 0;
         const c = k255(it.rgb || [150, 150, 150]);
         box(opaque, it.b, c, {
           model: 1,
@@ -1346,6 +1354,7 @@ export function buildFloorMeshes(world) {
           ...onWall,
         });
       }
+      LAP = 0;
     } else if (s.kind === "mesh" && s.faces) {
       const onWall = /** @type {Look} */ (
         s.onWall && s.fp ? { mode: 32, n: [s.onWall[0], s.onWall[1], 0, 0], z: [0, s.fp[5]] } : {}
@@ -1533,8 +1542,7 @@ export function buildFloorMeshes(world) {
     geo.setAttribute("aN", new THREE.Float32BufferAttribute(g.nn, 4));
     geo.setAttribute("aFace", new THREE.Float32BufferAttribute(g.ff, 2));
     geo.setAttribute("aRaise", new THREE.Float32BufferAttribute(g.rr, 3));
-    geo.setAttribute("aLook", new THREE.Float32BufferAttribute(g.lk, 1));
-    geo.setAttribute("aAt", new THREE.Float32BufferAttribute(g.at, 2));
+    geo.setAttribute("aWhere", new THREE.Float32BufferAttribute(g.wh, 4));
     geo.setIndex(g.idx);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
@@ -1547,18 +1555,16 @@ export function buildFloorMeshes(world) {
     for (const [name, arr, k] of [
       ["position", L.pos, 3],
       ["aB", L.b, 3],
-      ["aEnd", L.end, 3],
-      ["aRoles", L.roles, 3],
-      ["aZ", L.zz, 2],
+      ["aEnd", L.end, 4],
+      ["aRoles", L.roles, 4],
+      ["aZF", L.zf, 4],
       ["aN", L.nn, 4],
-      ["aFace", L.ff, 2],
       ["aRaise", L.rr, 3],
       ["aNormal", L.nrm, 3],
       ["aEdge", L.col, 4],
-      ["aWidth", L.w, 2],
       ["aNb", L.nb, 4],
       ["aNbZ", L.nbz, 3],
-      ["aAt", L.at, 2],
+      ["aWhere", L.wh, 3],
     ])
       geo.setAttribute(name, new THREE.Float32BufferAttribute(arr, /** @type {number} */ (k)));
     geo.setIndex(L.idx);
@@ -1595,9 +1601,16 @@ export function buildFloorMeshes(world) {
     mesh.renderOrder = 2;
     group.add(mesh);
   }
+  const LW = 256,
+    LH = Math.ceil((lapList.length + 1) / LW),
+    lapData = new Uint8Array(LW * LH * 4),
+    lapTex = new THREE.DataTexture(lapData, LW, LH, THREE.RGBAFormat);
+  lapTex.magFilter = lapTex.minFilter = THREE.NearestFilter;
+  lapTex.needsUpdate = true;
   return {
     group,
     counts,
+    laps: { list: lapList, data: lapData, tex: lapTex, size: [LW, LH] },
     vertices: opaque.n + clear.n + under.n + lid.n + lines.n + clearLines.n + floor.n + leaves.n,
     lower: null,
   };
@@ -1605,7 +1618,31 @@ export function buildFloorMeshes(world) {
 
 // the materials of the first floor's part seen from the second: as the others, with uLower on
 const lowered = new Map();
-const LOWER = { uLower: { value: 1 } };
+const LOWER = {
+  uLower: { value: 1 },
+  uLaps: { value: null },
+  uLapsSize: { value: new THREE.Vector2(1, 1) },
+};
+/**
+ * The laptops of a floor as they are now (building.js's laptopsInUse marks them on), into its texture, and that
+ * texture for the floor shown or (lower) the first floor's part seen from the second.
+ * @param {any} built buildFloorMeshes's @param {boolean} lower
+ */
+export function lapsOf(built, lower) {
+  const L = built.laps;
+  let changed = false;
+  L.list.forEach((l, k) => {
+    const v = l.on ? 255 : 0;
+    if (L.data[(k + 1) * 4] !== v) {
+      L.data[(k + 1) * 4] = v;
+      changed = true;
+    }
+  });
+  if (changed) L.tex.needsUpdate = true;
+  const u = lower ? LOWER : U;
+  u.uLaps.value = L.tex;
+  u.uLapsSize.value.set(L.size[0], L.size[1]);
+}
 /**
  * The first floor's meshes again, as its part seen a storey down from the second (the geometry shared).
  * @param {any} built  buildFloorMeshes's

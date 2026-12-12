@@ -213,8 +213,9 @@ function settle(it) {
 export function drawDrawn(scene, t, inPart) {
   if (!mesh.parent) scene.add(mesh);
   const key = [app.cam.x, app.cam.y, app.cam.z, app.cam.a, app.world.n, app.W, app.H, app.dpr].join();
-  // (the steam, and what is drawn afresh each frame, painted every frame; the rest only when the camera moved)
-  const moving = items.some(it => it.s.steam || it.sh.live);
+  // (the steam, the plants swaying (life.js: not kept as pictures, bakeable false) and what is drawn afresh each frame,
+  // painted every frame; the rest only when the camera moved)
+  const moving = items.some(it => it.s.steam || it.sh.live || it.s.bakeable === false);
   if (key === was && !moving) return;
   was = key;
   items.length = 0;

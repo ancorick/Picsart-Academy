@@ -30,7 +30,7 @@ const [THREE, { app }, { FEATURES, LQ }, P, Pics, { LOWER_PART }, { drawNames },
   ]);
 const { px } = P,
   { quarterOf, UNDER, FLIGHT } = Pics,
-  { U, buildFloorMeshes, lowerOf, rgbaOf } = S;
+  { U, buildFloorMeshes, lowerOf, rgbaOf, lapsOf } = S;
 
 // (the trial draws the full map: the light version asked for by itself is set aside for it)
 if (LQ) {
@@ -39,8 +39,7 @@ if (LQ) {
   location.replace(url.href);
 }
 // (what the 2D map paints and the trial does not: off, so nothing waits for it)
-for (const k of ["floorFade", "floorBuild", "intro", "both", "lessonWave", "scenes", "life", "stairSteps"])
-  FEATURES[k] = false;
+for (const k of ["floorFade", "floorBuild", "intro", "both", "lessonWave", "scenes", "stairSteps"]) FEATURES[k] = false;
 
 let failed = false, // (no WebGL here: the page is being loaded anew without ?gl)
   renderer = null,
@@ -127,6 +126,32 @@ function setup() {
   return true;
 }
 
+// A laptop is open in front of a person sitting at it and gone from the empty places, as building.js's laptopsInUse
+// has it (looked at a few times a second): the laptops' `on`, and each person's `lap`, the one they sit at.
+function laptopsInUse(world, now) {
+  if (now - world.lapsAt < 110) return;
+  world.lapsAt = now;
+  for (const list of world.laptops.values()) for (const l of list) l.on = false;
+  for (const rb of world.robots) {
+    rb.lap = null;
+    if (rb.moving || rb.out || !rb.sitAt) continue;
+    const ci = Math.floor(rb.i),
+      cj = Math.floor(rb.j);
+    for (let a = ci - 1; a <= ci + 1; a++)
+      for (let b = cj - 1; b <= cj + 1; b++)
+        for (const l of world.laptops.get(`${a}|${b}`) || []) {
+          const dx = rb.i - l.at[0],
+            dy = rb.j - l.at[1],
+            ux = l.user[0] - l.at[0],
+            uy = l.user[1] - l.at[1];
+          if (dx * dx + dy * dy < 0.95 * 0.95 && dx * ux + dy * uy > 0.1) {
+            l.on = true;
+            rb.lap = l;
+          }
+        }
+  }
+}
+
 /** A frame, in place of building.js's draw. @param {number} t seconds */
 export function draw(t) {
   if (failed || (!renderer && !setup())) return;
@@ -152,6 +177,14 @@ export function draw(t) {
     if (under) scene.remove(under);
     if (low) scene.add(low);
     under = low;
+  }
+  // the laptops open where someone sits
+  const ms = performance.now();
+  laptopsInUse(app.world, ms);
+  lapsOf(f, false);
+  if (one) {
+    laptopsInUse(one, ms);
+    lapsOf(meshesOf(one), true);
   }
   // (projection.js's turn now: read off the module, as it changes)
   U.uVC.value = P.VC;
