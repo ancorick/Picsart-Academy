@@ -449,7 +449,8 @@ export const U = {
   uPop: { value: null },
   uPopSize: { value: new THREE.Vector2(1, 1) },
   uPopOn: { value: 0 },
-  uOther: { value: new THREE.Vector4() },
+  // (w 0: placed as it is; a Vector4's own w is 1, which would take every floor for the other one: place())
+  uOther: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 const pattern = c => {
   const t = new THREE.CanvasTexture(c);
