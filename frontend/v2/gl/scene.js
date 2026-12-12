@@ -110,9 +110,11 @@ float frontness(vec2 f) {
 }
 bool bit(float m, float b) { return mod(floor(m / b), 2.0) > 0.5; }
 void main() {
-  float model = aShade.x, mode = aShade.y;
+  // (32: hung on a wall that rises and sinks, aN.xy its outward normal: there while the wall stands up to aZ.y, the
+  // thing's top, as shapes.js shows what is onWall; its place is its own)
+  float model = aShade.x, mode = mod(aShade.y, 32.0);
   vec3 p = position;
-  bool gone = false, raised = uLower > 0.5 && aRaise.z > 0.5;
+  bool gone = aShade.y > 31.5 && rise(aN.xy) < aZ.y - 0.01, raised = uLower > 0.5 && aRaise.z > 0.5;
   if (mode > 0.5 || raised) {
     float z1 = aZ.y;
     if (raised) z1 = aRaise.z > 1.5 ? uBackH : rise(aRaise.xy);
@@ -276,7 +278,7 @@ const SIDES = [
 /**
  * A box (no bottom): its top and the four sides (but those `cut`, where two pieces of one long box meet).
  * @param {any} g @param {number[]} b [x0, y0, x1, y1, z0, z1] @param {number[]} c rgba 0..1, the sides' colour
- * @param {{ model?: number, topC?: number[], mode?: number, cut?: number, add?: number, n?: number[], face?: number[], raise?: number[] }} o
+ * @param {{ model?: number, topC?: number[], mode?: number, cut?: number, add?: number, n?: number[], face?: number[], raise?: number[], z?: number[] }} o
  */
 function box(g, b, c, o = {}) {
   const [x0, y0, x1, y1, z0, z1] = b,
@@ -286,7 +288,7 @@ function box(g, b, c, o = {}) {
       [x1, y1],
       [x0, y1],
     ];
-  const common = { mode: o.mode || 0, add: o.add || 0, z: [z0, z1], n: o.n, face: o.face, raise: o.raise };
+  const common = { mode: o.mode || 0, add: o.add || 0, z: o.z || [z0, z1], n: o.n, face: o.face, raise: o.raise };
   // the top: lit as it is in the 2D map, which does not change with the turn
   poly(
     g,
@@ -347,6 +349,117 @@ function boxSolid(s, opaque, clear) {
   });
 }
 
+// What decal.js hangs on a wall (the windows, the posters, the bricks, the shelves: a few hundred thin boxes each), read
+// back out of its own drawing, so it is made of the same boxes in the same colours. Its build() is given a projection
+// that numbers the points asked of it (a point's number for its x on the "screen", the square of it for y: never one
+// map of the wall's plane, so decal.js draws face by face) and a canvas that keeps the outlines it fills; the camera
+// is turned so the decal's front is lit at a hair over 1: the colours come out as they are. A face into the room
+// alone is a flat thing; one followed by a top is a thick one (decal.js paints its front, its top, its end), made a
+// box. null where the drawing is not of that kind (then it is not drawn).
+const DECAL_LIT = ((1.0001 - 0.55) / 0.55) * (Math.hypot(0.45, -0.55, 1) / 0.45);
+class Outlines {
+  constructor() {
+    this.polys = [];
+    this.cur = null;
+  }
+  moveTo(x) {
+    this.cur = [x];
+    this.polys.push(this.cur);
+  }
+  lineTo(x) {
+    if (this.cur) this.cur.push(x);
+  }
+  closePath() {}
+}
+function decalPieces(s) {
+  const n = s.onWall,
+    fx = -n[0],
+    fy = -n[1],
+    pts = [];
+  const px = (x, y, z = 0) => {
+    pts.push([x, y, z]);
+    const i = pts.length - 1;
+    return [i, i * i + 0.5];
+  };
+  const filled = [];
+  let cur = null,
+    bad = false;
+  const g = {
+    fillStyle: "",
+    beginPath() {
+      cur = new Outlines();
+    },
+    moveTo(x) {
+      cur.moveTo(x);
+    },
+    lineTo(x) {
+      cur.lineTo(x);
+    },
+    closePath() {},
+    fill(p) {
+      const o = p || cur;
+      if (!(o instanceof Outlines) || typeof g.fillStyle !== "string") bad = true;
+      else for (const q of o.polys) filled.push({ ids: q, c: g.fillStyle });
+    },
+    save() {},
+    restore() {},
+    transform() {
+      bad = true;
+    },
+    setTransform() {},
+  };
+  const keep = globalThis.Path2D;
+  try {
+    globalThis.Path2D = /** @type {any} */ (Outlines);
+    const V = {
+      px,
+      depth: () => 0,
+      VC: fx ? DECAL_LIT / fx : 0,
+      VS: fx ? 0 : -DECAL_LIT / fy,
+      PX: 30,
+      ZPX: 24,
+    };
+    const sh = s.build(V);
+    for (const part of sh.parts || []) part.draw(g);
+  } catch {
+    bad = true;
+  } finally {
+    globalThis.Path2D = keep;
+  }
+  if (bad) return null;
+  const out = [];
+  for (const { ids, c } of filled) {
+    if (ids.length < 3) continue;
+    const P = ids.map(i => pts[i]);
+    if (P.some(p => !p)) return null;
+    // the face's normal (Newell's), to tell the front, the top and the end apart
+    let nx = 0,
+      ny = 0,
+      nz = 0;
+    for (let k = 0; k < P.length; k++) {
+      const a = P[k],
+        b = P[(k + 1) % P.length];
+      nx += (a[1] - b[1]) * (a[2] + b[2]);
+      ny += (a[2] - b[2]) * (a[0] + b[0]);
+      nz += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    const len = Math.hypot(nx, ny, nz) || 1;
+    nx /= len;
+    ny /= len;
+    nz /= len;
+    const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c);
+    if (Math.abs(nz) > 0.9) {
+      // a top: of the thick thing whose front was the face before it
+      const last = out[out.length - 1];
+      if (last && !last.top) last.top = P;
+      continue;
+    }
+    if (Math.abs(nx * fx + ny * fy) > 0.9 && m) out.push({ P, rgb: [+m[1], +m[2], +m[3]], top: null });
+    // (an end: the box made of the front and the top has both)
+  }
+  return out;
+}
+
 /**
  * A floor made into meshes: { group, counts, vertices }.
  * @param {any} world  floor.js's floor
@@ -386,19 +499,28 @@ export function buildFloorMeshes(world) {
           } else boxSolid(p, opaque, clear);
         }
     } else if (s.kind === "mesh" && s.boxes) {
+      // (one hung on a wall that rises and sinks: there while the wall stands up to its top, shapes.js)
+      const onWall = s.onWall && s.fp ? { mode: 32, n: [s.onWall[0], s.onWall[1], 0, 0], z: [0, s.fp[5]] } : {};
       for (const it of s.boxes) {
         if (it.rider) {
-          box(opaque, it.b, k255(STAND_IN.rider), { model: 1 });
+          box(opaque, it.b, k255(STAND_IN.rider), { model: 1, ...onWall });
           continue;
         }
         const c = k255(it.rgb || [150, 150, 150]);
-        box(opaque, it.b, c, { model: 1, topC: k255(it.rgb || [150, 150, 150], 0.9785), add: (it.add || 0) / 255 });
+        box(opaque, it.b, c, {
+          model: 1,
+          topC: k255(it.rgb || [150, 150, 150], 0.9785),
+          add: (it.add || 0) / 255,
+          ...onWall,
+        });
       }
     } else if (s.kind === "mesh" && s.faces) {
+      const onWall = s.onWall && s.fp ? { mode: 32, n: [s.onWall[0], s.onWall[1], 0, 0], z: [0, s.fp[5]] } : {};
       for (const f of s.faces) {
         const rgb = f.rgb || COL[f.mat] || [150, 150, 150];
-        if (f.mat === "glass" || f.alpha) poly(clear, f.pts, f.n, k255(rgb, 1, f.alpha || 0.35), { model: 2 });
-        else poly(opaque, f.pts, f.n, k255(rgb), { model: 1, add: (f.add || 0) / 255 });
+        if (f.mat === "glass" || f.alpha)
+          poly(clear, f.pts, f.n, k255(rgb, 1, f.alpha || 0.35), { model: 2, ...onWall });
+        else poly(opaque, f.pts, f.n, k255(rgb), { model: 1, add: (f.add || 0) / 255, ...onWall });
       }
     } else if (s.kind === "pane") {
       // a pane of glass along x (ax 1) or y, on the line c, from lo to hi; a door in a rising wall no higher than it
@@ -465,8 +587,33 @@ export function buildFloorMeshes(world) {
             { model: 1 },
           );
         }
+    } else if (s.kind === "custom" && s.onWall && s.bakeable) {
+      // what decal.js hangs on a wall: its flat things on the wall's face, its thick ones boxes, there while the wall
+      // stands up to the top of it all
+      const pieces = decalPieces(s);
+      if (!pieces) {
+        counts.lost = (counts.lost || 0) + 1;
+        continue;
+      }
+      const wall = { model: 1, mode: 32, n: [s.onWall[0], s.onWall[1], 0, 0], z: [0, s.fp[5]] };
+      for (const it of pieces) {
+        const c = k255(it.rgb);
+        if (!it.top) {
+          poly(opaque, it.P, [-s.onWall[0], -s.onWall[1], 0], c, wall);
+          continue;
+        }
+        const xs = it.top.map(p => p[0]),
+          ys = it.top.map(p => p[1]),
+          zs = it.P.map(p => p[2]);
+        box(
+          opaque,
+          [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), Math.min(...zs), Math.max(...zs)],
+          c,
+          wall,
+        );
+      }
     } else if (s.kind === "custom" && s.onWall) {
-      // (what hangs on the walls, the windows among it: drawn on the walls' faces in 2D, not in the trial)
+      // (a thing drawn by hand on a wall, not decal.js's: drawn.js)
     } else standIn(s.kind, s);
   }
   // the floor of each room
