@@ -10,6 +10,7 @@
 //      - a link to a room (?room=) opens on its floor with the camera on it; the panel of the lessons is there;
 //      - looking closely (focus.js): a click on a room's plate takes the camera to the room and dims the rest, Escape
 //        lets it go; a click on a person sets the camera on them, a drag lets them go;
+//      - the search (search.js): Ctrl+K finds a room of the other floor and the camera goes there; the glass by the hour;
 //      - both floors at once (both.js): the key 3 parts them, each whole on the screen; a click on a floor goes to it;
 //      - pictures of both floors and of a phone's screen in tools/check-out/ (to look at; not kept in git).
 // Chrome: found where it usually is, or given by CHROME=<path>. The page asks the schedule service on localhost:3001
@@ -321,6 +322,38 @@ async function browserChecks() {
       report(
         "both floors at once: the key 3 parts them whole on the screen, a click on a floor and Escape go back",
         r.apart && r.second && r.back && !p.errors.length,
+        JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
+      );
+    });
+    // the search (search.js): Ctrl+K, a room of the other floor typed, Enter: the camera on it; the glass dark at night
+    await page(base, "1600,900", async p => {
+      await p.ready();
+      await p.eval(`__office.setFloor(1); __office.camera.fitView(true); 1`);
+      await sleep(1200);
+      const r = {};
+      await p.key("keyDown", "k", "KeyK", { windowsVirtualKeyCode: 75, modifiers: 2 });
+      await p.key("keyUp", "k", "KeyK", { windowsVirtualKeyCode: 75, modifiers: 2 });
+      await sleep(300);
+      r.open = await p.eval(
+        `!document.querySelector(".search").hidden && document.activeElement === document.querySelector(".search input")`,
+      );
+      r.found = await p.eval(
+        `(() => { const f = document.querySelector(".search input"); f.value = "turing"; f.dispatchEvent(new Event("input")); return document.querySelector(".sr-list li").textContent.startsWith("Alan Turing"); })()`,
+      );
+      await p.key("keyDown", "Enter", "Enter", { windowsVirtualKeyCode: 13 });
+      await p.key("keyUp", "Enter", "Enter", { windowsVirtualKeyCode: 13 });
+      await sleep(1500);
+      r.went = JSON.parse(
+        await p.eval(
+          `(async () => { const f = await import("/v2/focus.js"); return JSON.stringify(f.focusedRoom() === "Alan Turing" && __office.world.n === 2 && document.querySelector(".search").hidden); })()`,
+        ),
+      );
+      r.night = await p.eval(
+        `(async () => { const { app } = await import("/v2/state.js"); app.pickedAt = new Date("2026-12-11T22:30:00+04:00"); await new Promise(r => setTimeout(r, 3500)); const night = document.documentElement.classList.contains("night"); app.pickedAt = new Date("2026-12-11T12:00:00+04:00"); await new Promise(r => setTimeout(r, 3500)); return night && !document.documentElement.classList.contains("night"); })()`,
+      );
+      report(
+        "the search: Ctrl+K, a room of the other floor found and flown to; the glass dark at night",
+        r.open && r.found && r.went && r.night && !p.errors.length,
         JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
       );
     });

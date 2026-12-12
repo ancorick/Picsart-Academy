@@ -123,6 +123,20 @@ body {
 .hud button[hidden] {
   display: none;
 }
+/* (the search and both floors: on the buttons' row on a computer, in the "more" menu on a phone, where the row has no
+   room for them) */
+.hud .m-only {
+  display: none;
+}
+@media (max-width: 600px) {
+  .hud .group > [data-act="search"],
+  .hud .group > [data-floor="both"] {
+    display: none;
+  }
+  .hud .m-only:not([hidden]) {
+    display: inline-flex;
+  }
+}
 .group.icons button {
   padding: 0 8px;
   font-size: 15px;
@@ -1646,5 +1660,229 @@ body:has(.minimap.on) .hello {
   .hello {
     transition: opacity 0.2s;
     transform: none;
+  }
+}
+
+/* ---------- the search (search.js): a card at the top of the screen, Ctrl+K ----------
+   Of the panels' family: pale glass, a field with the glass icon, the rows a dot of their colour, the name, what it is. */
+.hud .ic {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.search {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: min(14vh, 120px);
+  background: rgb(8 16 38 / 0.28);
+}
+.search[hidden] {
+  display: none;
+}
+.sr-card {
+  width: min(520px, calc(100vw - 24px));
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.95);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.7),
+    0 22px 50px rgba(8, 16, 38, 0.42),
+    0 2px 6px rgba(8, 16, 38, 0.16);
+  color: var(--ink);
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .search:not([hidden]) .sr-card {
+    animation: pop 0.16s ease-out;
+  }
+}
+.sr-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 54px;
+  border-bottom: 1px solid var(--line);
+}
+.sr-field svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.sr-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 16px/1 var(--font);
+}
+.sr-field input::placeholder {
+  color: var(--muted);
+}
+.sr-field kbd {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--wash);
+  color: var(--soft);
+  font: 600 11px/18px var(--font);
+}
+.sr-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: min(60vh, 420px);
+  overflow: auto;
+}
+.sr-list li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.sr-list li::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot, #818cf8);
+  box-shadow: 0 0 0 1px rgb(40 48 70 / 0.18);
+}
+.sr-list li[aria-selected="true"] {
+  background: var(--wash);
+}
+.sr-list b {
+  font-weight: 600;
+  font-size: 14px;
+}
+.sr-list span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sr-list li.sr-none {
+  display: block;
+  color: var(--muted);
+  cursor: default;
+}
+
+/* ---------- the glass by the hour (dusk.js): dark at night ----------
+   The same panes, their glass dark and their words pale while the map shows night; the colours change over a second.
+   The panels' own colours (--ink, --line, ...) are set anew inside them, so what they hold follows. */
+/* (only where nothing else of theirs moves: the card of the first visit, the settings' button and the phone's sheet
+   have transitions of their own) */
+.group,
+.tip,
+.sr-card,
+.settings {
+  transition:
+    background-color 0.9s,
+    color 0.9s,
+    box-shadow 0.9s;
+}
+.night :is(.group, .tip, .now, .hello, .sr-card, .settings, .more) {
+  --ink: #e8ecf4;
+  --soft: #b9c2d3;
+  --muted: #8f9ab0;
+  --line: rgb(148 163 184 / 0.2);
+  --wash: rgb(148 163 184 / 0.14);
+  --live: #4ade80;
+  --live-bg: rgb(34 197 94 / 0.16);
+  background: rgb(18 26 46 / 0.84);
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 1px rgb(148 163 184 / 0.2),
+    0 10px 28px rgba(0, 0, 0, 0.45),
+    0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.night .now.open {
+  background: rgb(18 26 46 / 0.9);
+}
+.night .settings-btn {
+  background: rgb(18 26 46 / 0.84);
+  color: #cfd6e4;
+  box-shadow:
+    inset 0 0 0 1px rgb(148 163 184 / 0.2),
+    0 8px 22px rgba(0, 0, 0, 0.45);
+}
+.night .settings-btn:hover,
+.night .settings-btn[aria-expanded="true"] {
+  background: rgb(30 41 66 / 0.95);
+}
+.night .st-list button {
+  background: transparent;
+  border-color: rgb(148 163 184 / 0.22);
+  color: var(--ink);
+}
+.night .st-list button:hover {
+  background: rgb(148 163 184 / 0.12);
+}
+.night .st-list button[aria-checked="true"] {
+  border-color: #818cf8;
+  background: rgb(99 102 241 / 0.22);
+}
+.night :is(.st-list button small, .st-note) {
+  color: #9aa5bb;
+}
+.night .hud button,
+.night .hud a {
+  color: #c4ccdc;
+}
+.night .hud button:hover,
+.night .hud a:hover {
+  color: #f1f4f9;
+}
+.night .tip span,
+.night .hl-foot {
+  color: #9aa5bb;
+}
+.night .hello kbd,
+.night .hl-x:hover {
+  background: rgb(148 163 184 / 0.16);
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.3);
+  color: #e8ecf4;
+}
+.night .nw-fl {
+  color: #c7d2fe;
+}
+.night .nw-who {
+  color: #fbbf24;
+}
+.night .nw-link:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.night .nw-live {
+  box-shadow: 0 0 0 3px rgb(34 197 94 / 0.22);
+}
+.night .nw-row.on::after {
+  background: linear-gradient(90deg, #22c55e var(--done, 0%), rgb(148 163 184 / 0.25) var(--done, 0%));
+}
+.night .nw-body {
+  scrollbar-color: rgb(148 163 184 / 0.35) transparent;
+}
+.night .search {
+  background: rgb(0 0 0 / 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  .group,
+  .tip,
+  .sr-card,
+  .settings {
+    transition: none;
   }
 }

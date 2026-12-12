@@ -28,6 +28,8 @@ import { startIntro } from "./intro.js";
 import { hudIn } from "./hudin.js";
 import { sayHello } from "./hello.js";
 import { bothBox, bothShown, endBoth } from "./both.js";
+import { setupSearch } from "./search.js";
+import { duskTick } from "./dusk.js";
 import { building, keepFrame, beginBuild, drawLeft } from "./floorbuild.js";
 import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
 import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding, inPart } from "./building.js";
@@ -295,6 +297,7 @@ function frame(now) {
   fadeOver(cv, ctx, sky, now); // a floor changing: floorfade.js
   drawLeft(ctx, cam, W, H, dpr); // (or built: the frame of the floor left going, floorbuild.js)
   drawMinimap(); // the small map in the corner: minimap.js
+  duskTick(lightNow().sun); // the panels' glass dark at night: dusk.js
   if (boot) {
     bootStep(now);
     if (!boot) {
@@ -386,6 +389,7 @@ function setFloor(n) {
 setupInput(); // the buttons, the keys, the pointer (drag, pinch, wheel) and the hover tip: input.js
 setupAdmin(); // the admin panel: admin.js
 setupMinimap(); // the small map in the corner: minimap.js
+setupSearch(); // Ctrl+K: a room or a person found, the camera taken there: search.js
 // (the light version is not turned: no buttons for it)
 function lightHud() {
   const group = /** @type {HTMLElement} */ (document.querySelector("[data-act=left]").closest(".group"));

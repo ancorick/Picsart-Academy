@@ -18,7 +18,7 @@ const TIME = 760, // ms the floors take to part or to come together
   calm = matchMedia("(prefers-reduced-motion: reduce)"),
   ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 // (its button is in the page, hidden where there is no such thing)
-if (BOTH) document.querySelector('[data-floor="both"]')?.removeAttribute("hidden");
+if (BOTH) for (const b of document.querySelectorAll('[data-floor="both"]')) b.removeAttribute("hidden");
 let on = false, // the two floors asked for
   e = 0, // how far apart they are, 0 (one floor shown as ever) .. 1
   style = 2, // 2: the second floor rises off the first; 1: it comes down from over the screen (and back the same way)

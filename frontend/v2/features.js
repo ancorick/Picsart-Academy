@@ -35,6 +35,10 @@ export const FEATURES = {
   // small live scenes, calm and now and then (scenes.js): the cleaner sweeps, the technician repairs, two people
   // standing near each other talk, a teacher at their lesson writes. false: gone
   scenes: true,
+  // the search (search.js): Ctrl+K or the button with the glass, a room or a person found and the camera taken there
+  search: true,
+  // the panels and the buttons in dark glass at night, pale by day, as the hour shown (dusk.js)
+  nightGlass: true,
 };
 
 // The light version, for slow devices: the floor is one picture, made once and only moved and scaled with the camera
@@ -109,7 +113,8 @@ export const LQ = (() => {
   return found || nav.deviceMemory <= 2 || nav.hardwareConcurrency <= 2;
 })();
 // (the light version keeps what costs its frames nothing: the small map, the roofs and the rim, which are in its one
-// picture of the floor, the first visit's card and a room or a person looked at closely)
+// picture of the floor, the first visit's card, a room or a person looked at closely, the search and the glass by the
+// hour)
 if (LQ)
   for (const k of Object.keys(FEATURES))
-    if (!["minimap", "roofs", "floorRim", "hello", "focus"].includes(k)) FEATURES[k] = false;
+    if (!["minimap", "roofs", "floorRim", "hello", "focus", "search", "nightGlass"].includes(k)) FEATURES[k] = false;

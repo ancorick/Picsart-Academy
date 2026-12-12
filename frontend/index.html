@@ -35,9 +35,12 @@
     <button type="button" class="wide" data-act="in" aria-label="Приблизить">+</button>
   </div>
   <div class="group panels">
+    <button type="button" data-act="search" title="Поиск: комната или человек (Ctrl K)" aria-label="Поиск" hidden><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg></button>
     <button type="button" class="dot" data-act="time" id="time-btn" aria-expanded="false" aria-controls="timebox" title="Выбрать день и время: кто на каких занятиях">Сейчас</button>
     <button type="button" class="more-btn" id="more-btn" aria-expanded="false" aria-controls="more-menu" aria-label="Ещё: логи, админ, управление">⋯</button>
     <div class="more" id="more-menu">
+      <button type="button" class="dot m-only" data-act="search" hidden>Поиск</button>
+      <button type="button" class="dot m-only" data-floor="both" aria-selected="false" hidden>Оба этажа</button>
       <button type="button" class="dot" data-act="logs" id="logs-btn" aria-controls="logs" title="Логи: занятость комнат, расписание дня, кто куда вышел и вошёл">Логи</button>
       <button type="button" class="dot" data-act="admin" title="Админ-панель: редактор карты">Админ</button>
       <a class="dot" href="admin/" title="Люди, курсы, посещаемость, аккаунты">Управление</a>

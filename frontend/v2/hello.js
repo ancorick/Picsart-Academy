@@ -38,6 +38,7 @@ const ROWS = [
   // (both floors at once, both.js: not in the light version)
   ...(FEATURES.both ? /** @type {[string[], string][]} */ ([[["3"], "оба этажа сразу"]]) : []),
   [["F"], "весь этаж"],
+  ...(FEATURES.search ? /** @type {[string[], string][]} */ ([[["Ctrl", "K"], "поиск"]]) : []),
 ];
 
 /** The map built and its buttons come: the card, a little after them, on a first visit. */
