@@ -60,8 +60,10 @@ const meshesOf = w => {
   }
   return f;
 };
-// a point of the first floor (tiles) in its part seen from the second, with some room round it (building.js)
-let inPart = null;
+// a point of the first floor (tiles) in its part seen from the second, with some room round it for a thing's middle and
+// none for a person, as building.js chooses them
+let inPart = null,
+  inPartExactly = null;
 
 function setup() {
   glcv = document.createElement("canvas");
@@ -109,11 +111,19 @@ function setup() {
   U.uFitTo.value.set(5.1 * M, (FLIGHT.x0 - UNDER[0]) * M, (24.9 - UNDER[0]) * M);
   U.uUnder.value.set(UNDER[0] * M, UNDER[1] * M, -app.BACK_H);
   U.uPart.value.set(x0, y0, x1, y1);
+  // (the column over it on the screen: the part placed as the shader places it)
+  U.uColumn.value.set(
+    U.uFitTo.value.x + U.uUnder.value.x,
+    y0 + U.uUnder.value.y,
+    U.uFitTo.value.z + U.uUnder.value.x,
+    y1 + U.uUnder.value.y,
+  );
   inPart = (i, j) => i > x0 - tol && i < x1 + tol && j > y0 - tol && j < y1 + tol;
+  inPartExactly = (i, j) => i > x0 && i < x1 && j > y0 && j < y1;
   // (both floors at once is not in the trial: its button hidden)
   const both = /** @type {HTMLElement | null} */ (document.querySelector('[data-floor="both"]'));
   if (both) both.style.setProperty("display", "none", "important");
-  globalThis.__gl = { renderer, scene, floors };
+  globalThis.__gl = { renderer, scene, camera, floors };
   return true;
 }
 
@@ -157,8 +167,11 @@ export function draw(t) {
   const tint = app.lightNow().tint,
     tv = tint ? rgbaOf(tint) : [255, 255, 255];
   U.uTint.value.set(tv[0] / 255, tv[1] / 255, tv[2] / 255);
+  // (felt's grain laid from where the 2D map lays it: the corner of the camera's space, in device pixels)
+  U.uGrainAt.value.set(dpr * (W / 2 - app.cam.x * app.cam.z), dpr * (H / 2 - app.cam.y * app.cam.z));
+  U.uViewH.value = h;
   G.drawGround();
-  drawPeople(scene, t, one ? inPart : null);
+  drawPeople(scene, t, one ? inPartExactly : null);
   drawDrawn(scene, t, one ? inPart : null);
   renderer.render(scene, camera);
   // the 2D layer over it: clear, with the rooms' plates and the names

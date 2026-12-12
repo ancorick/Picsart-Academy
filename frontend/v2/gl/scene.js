@@ -8,7 +8,11 @@
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
 const V = new URL(import.meta.url).search;
-const [THREE, { app }] = await Promise.all([import(`./three.min.js${V}`), import(`../state.js${V}`)]);
+const [THREE, { app }, { FONT }] = await Promise.all([
+  import(`./three.min.js${V}`),
+  import(`../state.js${V}`),
+  import(`../glass.js${V}`),
+]);
 
 // (stairs.js's materials, for its faces that name one)
 const COL = {
@@ -57,13 +61,12 @@ export function rgbaOf(css) {
 }
 
 // The vertex shader of the solids. A vertex carries its face's normal and base colour, how it is lit (aShade.x:
-// 0 as shapes.js lights a box's sides, 1 as stairs.js lights a piece's faces, 2 its colour as it is), and, for what
-// rises, sinks or goes as the camera turns (aShade.y, bits): 1 a wall standing tall at the back (aN: its outward
-// normals), 2 a cut-away part folding down (aFace: the way its front looks), 4 no higher than aZ.y, 8 there only
-// while it looks at the camera (a laptop's screen), 16 gone while turned quite away (a closed room's lid); aShade.z:
-// a vertex of the top; aZ: the box's foot and top.
+// 0 as shapes.js lights a box's sides, 1 as stairs.js lights a piece's faces, 2 its colour as it is, 3 a bean bag,
+// 4 the sofa's velvet, 5 as a piece's face turned another way, aN.xyz), and, for what rises, sinks or goes as the
+// camera turns, its mode (aShade.y, bits; SHAPE below); aShade.z: its role (a vertex of the top: 1); aZ: the box's
+// foot and top; aLook: 1 felt's grain over it, 2 marble.
 // (uLower: the first floor's part seen a storey down from the second, placed as building.js places it: fitted
-// east-west piece by piece, uFitFrom to uFitTo, moved by uUnder, and cut to uPart, the part in the first floor's plan)
+// east-west piece by piece, uFitFrom to uFitTo, moved by uUnder; vPart: where a point is in camera space, for CLIP)
 export const PROJECT = /* glsl */ `
 uniform float uVC, uVS, uCX, uCY, uCamX, uCamY, uZoom, uW, uH, uBias, uLower;
 uniform vec3 uFitFrom, uFitTo, uUnder;
@@ -71,7 +74,6 @@ varying vec2 vPart;
 const float PX = 30.0, ZPX = 24.0, DK = 1.25, DR = 400.0;
 vec2 turnUV(vec2 n) { return vec2(n.x * uVC - n.y * uVS, n.x * uVS + n.y * uVC); }
 vec3 place(vec3 p) {
-  vPart = p.xy;
   if (uLower < 0.5) return p;
   bool a = p.x <= uFitFrom.y;
   float x0 = a ? uFitFrom.x : uFitFrom.y, x1 = a ? uFitFrom.y : uFitFrom.z;
@@ -84,26 +86,27 @@ vec3 camOf(vec3 p) {
   return vec3((t.x - t.y) * PX, (t.x + t.y) * PX * 0.5 - p.z * ZPX, t.x + t.y + DK * p.z);
 }
 vec4 clipOf(vec2 xy, float d) {
+  vPart = xy;
   return vec4((xy.x - uCamX) * uZoom * 2.0 / uW, -(xy.y - uCamY) * uZoom * 2.0 / uH, -d / DR - uBias, 1.0);
 }
 vec4 project(vec3 p) {
   vec3 c = camOf(p);
   return clipOf(c.xy, c.z);
 }`;
-const SOLID_VS = /* glsl */ `
-attribute vec3 aNormal;
-attribute vec4 aColor;
-attribute vec4 aShade;
-attribute vec2 aZ;
-attribute vec4 aN;
-attribute vec2 aFace;
+// Where a vertex of a face is now, as shapes.js draws it, and whether the face is there at all. Its mode (bits): 1 a
+// wall standing tall at the back (aN: its outward normals), 2 a cut-away part folding down (aFace: the way its front
+// looks), 4 no higher than aZ.y, 8 there only while it looks at the camera (a laptop's screen), 16 fading as it turns
+// away, gone when quite away (a booth's roof), 32 hung on a wall that rises and sinks, aN.xy its outward normal: there
+// while the wall stands up to aZ.y, the thing's top (its place its own), 64 a part of a pane of glass (glass.js: below),
+// 128 drawn from both sides (glass in a piece). The role: 1 a vertex of the top, 0 of the foot.
+// A pane (64): its top zTop as the wall it stands in rises (aN.xy its normal, none: aN.z) no higher than aN.z, its top
+// rail aN.w high while zTop is aFace.x or more; a part's role: 1 its top no higher than zTop (aZ its own foot and top),
+// 2 a post up to the top rail, 3 the top rail, 4 a letter there while zTop is up to its top (aZ.y); and +.5 a vertex of
+// its top.
 // (a wall round the void, seen a storey down from the second floor: it stands up to the second floor while at the
 // back, aRaise.xy its outward side, or always, aRaise.z 2; building.js's lowerMode)
-attribute vec3 aRaise;
+const SHAPE = /* glsl */ `
 uniform float uWallH, uBackH, uFoldTo;
-uniform vec3 uTint;
-varying vec4 vColor;
-${PROJECT}
 float rise(vec2 n) {
   vec2 t = turnUV(n);
   float k = clamp(-(t.x + t.y) / 0.7, 0.0, 1.0);
@@ -114,36 +117,87 @@ float frontness(vec2 f) {
   float k = clamp((t.x + t.y + 0.3) / 0.6, 0.0, 1.0);
   return k * k * (3.0 - 2.0 * k);
 }
-bool bit(float m, float b) { return mod(floor(m / b), 2.0) > 0.5; }
-void main() {
-  // (32: hung on a wall that rises and sinks, aN.xy its outward normal: there while the wall stands up to aZ.y, the
-  // thing's top, as shapes.js shows what is onWall; its place is its own)
-  float model = aShade.x, mode = mod(aShade.y, 32.0);
-  vec3 p = position;
-  bool gone = aShade.y > 31.5 && rise(aN.xy) < aZ.y - 0.01, raised = uLower > 0.5 && aRaise.z > 0.5;
-  if (mode > 0.5 || raised) {
-    float z1 = aZ.y;
-    if (raised) z1 = aRaise.z > 1.5 ? uBackH : rise(aRaise.xy);
-    else if (bit(mode, 1.0)) {
-      float r = rise(aN.xy);
-      if (aN.z != 0.0 || aN.w != 0.0) r = max(r, rise(aN.zw));
-      z1 = bit(mode, 4.0) ? min(r, aZ.y) : r;
+bool bit(float m, float b) { return mod(floor(m / b + 0.01), 2.0) > 0.5; }
+// a wall's top now (n.zw: the other wall of a corner, as high as the higher)
+float wallZ(vec4 n) {
+  float r = rise(n.xy);
+  if (n.z != 0.0 || n.w != 0.0) r = max(r, rise(n.zw));
+  return r;
+}
+bool shape(inout vec3 p, float mode, float role, vec2 zz, vec4 nn, vec2 face, vec3 raise, out float fade) {
+  fade = 1.0;
+  if (bit(mode, 32.0) && rise(nn.xy) < zz.y - 0.01) return false;
+  if (bit(mode, 64.0)) {
+    float zTop = nn.z;
+    if (nn.x != 0.0 || nn.y != 0.0) zTop = min(rise(nn.xy), nn.z);
+    bool rail = nn.w > 0.0 && zTop >= face.x;
+    float top = rail ? zTop - nn.w : zTop, T = floor(role + 0.01), lo = zz.x, hi;
+    if (T > 3.5) return zz.y <= zTop + 1e-4;
+    if (T < 1.5) hi = min(zz.y, zTop);
+    else if (T < 2.5) hi = top;
+    else {
+      if (!rail) return false;
+      lo = top;
+      hi = zTop;
     }
-    if (bit(mode, 2.0) && z1 > uFoldTo) z1 = uFoldTo + (z1 - uFoldTo) * frontness(aFace);
-    if (bit(mode, 8.0) && frontness(aFace) < 0.5) gone = true;
-    if (bit(mode, 16.0) && frontness(aFace) < 0.02) gone = true;
-    if (z1 <= aZ.x + 0.01) gone = true;
-    p.z = aShade.z > 0.5 ? z1 : aZ.x;
+    if (hi <= lo + 1e-4) return false;
+    p.z = role - T > 0.25 ? hi : lo;
+    return true;
   }
-  vec3 n = normalize(aNormal);
+  float m = mod(mode, 32.0);
+  bool raised = uLower > 0.5 && raise.z > 0.5;
+  if (m > 0.5 || raised) {
+    float z1 = zz.y;
+    if (raised) z1 = raise.z > 1.5 ? uBackH : rise(raise.xy);
+    else if (bit(m, 1.0)) z1 = bit(m, 4.0) ? min(wallZ(nn), zz.y) : wallZ(nn);
+    if (bit(m, 2.0) && z1 > uFoldTo) z1 = uFoldTo + (z1 - uFoldTo) * frontness(face);
+    if (bit(m, 8.0) && frontness(face) < 0.5) return false;
+    if (bit(m, 16.0)) {
+      fade = frontness(face);
+      if (fade < 0.02) return false;
+    }
+    if (z1 <= zz.x + 0.01) return false;
+    p.z = role > 0.5 ? z1 : zz.x;
+  }
+  return true;
+}
+// (seen a storey down: only what stands in the first floor's part, by its middle, as building.js chooses it)
+uniform vec4 uPart;
+bool mine(vec2 at) {
+  float tol = 0.24;
+  return uLower < 0.5 || (at.x > uPart.x - tol && at.x < uPart.z + tol && at.y > uPart.y - tol && at.y < uPart.w + tol);
+}
+// a face turned away from the camera is not drawn, as the 2D map leaves it out (but glass in a piece)
+bool turnedAway(vec3 n, float mode) {
   vec2 t = turnUV(n.xy);
-  // (the faces turned away from the camera are not drawn, as the 2D map leaves them out)
-  if (t.x + t.y + DK * n.z <= 1e-4) gone = true;
-  if (gone) {
+  return !bit(mode, 128.0) && t.x + t.y + DK * n.z <= 1e-4;
+}`;
+const SOLID_VS = /* glsl */ `
+attribute vec3 aNormal;
+attribute vec4 aColor;
+attribute vec4 aShade;
+attribute vec2 aZ;
+attribute vec4 aN;
+attribute vec2 aFace;
+attribute vec3 aRaise;
+attribute float aLook;
+attribute vec2 aAt;
+uniform vec3 uTint;
+varying vec4 vColor;
+// x: felt's grain over it (1), y: marble's shade over its stone (-1: not marble)
+varying vec2 vLook;
+varying vec2 vCam;
+${PROJECT}
+${SHAPE}
+void main() {
+  float model = aShade.x, fade;
+  vec3 p = position, n = normalize(aNormal);
+  if (!mine(aAt) || !shape(p, aShade.y, aShade.z, aZ, aN, aFace, aRaise, fade) || turnedAway(n, aShade.y)) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     vColor = vec4(0.0);
     return;
   }
+  vec2 t = turnUV(n.xy);
   float k = 1.0, add = aShade.w, lit = max(0.0, (t.x * 0.45 - t.y * 0.55 + n.z) / 1.2263);
   if (model < 0.5) {
     float l = length(t);
@@ -155,6 +209,11 @@ void main() {
     // (a bean bag, proxima.js: its shade at the floor and its folds in aShade.w, in steps of a twelfth)
     k = floor((0.58 + 0.5 * lit) * aShade.w * 12.0 + 0.5) / 12.0;
     add = 0.0;
+  } else if (model > 4.5) {
+    // (lit as if turned another way, aN.xyz: stairs.js's ln, felt pleats too shallow to cull or sort apart)
+    vec3 ln = normalize(aN.xyz);
+    vec2 tl = turnUV(ln.xy);
+    k = 0.55 + 0.55 * max(0.0, (tl.x * 0.45 - tl.y * 0.55 + ln.z) / 1.2263);
   } else {
     // (the hall sofa's velvet, sofa.js: a sheen where it turns away, its quilting's puff in aShade.w; -1 no sheen)
     k = 0.5 + 0.6 * lit;
@@ -165,16 +224,40 @@ void main() {
       add = 34.0 / 255.0 * pow(1.0 - clamp(facing, 0.0, 1.0), 3.0);
     }
   }
-  vColor = vec4(clamp(aColor.rgb * k + add, 0.0, 1.0) * uTint, aColor.a);
-  gl_Position = project(place(p));
+  vColor = vec4(clamp(aColor.rgb * k + add, 0.0, 1.0) * uTint, aColor.a * fade);
+  vLook = vec2(mod(aLook, 2.0) > 0.5 ? 1.0 : 0.0, aLook > 1.5 ? max(0.0, 0.95 - k) * 0.7 : -1.0);
+  vec3 c = camOf(place(p));
+  vCam = c.xy;
+  gl_Position = clipOf(c.xy, c.z);
 }`;
-// (the first floor's part: nothing past it)
+// (the first floor's part seen a storey down: nothing past the column over it on the screen, as building.js clips it:
+// a point of the screen is in it if under it, somewhere from the part's floor a storey down up to the shown floor,
+// lies the part (uColumn, placed); vPart its place in camera space)
 export const CLIP = /* glsl */ `
-uniform float uLower;
-uniform vec4 uPart;
+uniform float uLower, uVC, uVS, uCX, uCY, uBackH;
+uniform vec4 uColumn;
 varying vec2 vPart;
+vec2 planOf(float a, float b) {
+  vec2 t = vec2(a + b, b - a) * 0.5;
+  return vec2(uCX, uCY) + vec2(t.x * uVC + t.y * uVS, -t.x * uVS + t.y * uVC);
+}
 bool outside() {
-  return uLower > 0.5 && (vPart.x < uPart.x || vPart.x > uPart.z || vPart.y < uPart.y || vPart.y > uPart.w);
+  if (uLower < 0.5) return false;
+  float a = vPart.x / 30.0;
+  vec2 p0 = planOf(a, (vPart.y - uBackH * 24.0) / 15.0), d = planOf(a, vPart.y / 15.0) - p0;
+  float s0 = 0.0, s1 = 1.0;
+  for (int k = 0; k < 2; k++) {
+    float pk = k == 0 ? p0.x : p0.y, dk = k == 0 ? d.x : d.y, lo = k == 0 ? uColumn.x : uColumn.y,
+      hi = k == 0 ? uColumn.z : uColumn.w;
+    if (abs(dk) < 1e-6) {
+      if (pk < lo || pk > hi) return true;
+    } else {
+      float ta = (lo - pk) / dk, tb = (hi - pk) / dk;
+      s0 = max(s0, min(ta, tb));
+      s1 = min(s1, max(ta, tb));
+    }
+  }
+  return s0 > s1;
 }`;
 const PLAIN_FS = /* glsl */ `
 varying vec4 vColor;
@@ -182,6 +265,84 @@ ${CLIP}
 void main() {
   if (outside()) discard;
   gl_FragColor = vColor;
+}`;
+// The solids' fragments: felt's grain (paint.js's speckle, a device pixel a dot, laid from the corner of the camera's
+// space as the 2D map lays it, uGrainAt) and marble (stairs.js's stone in camera space, its pattern at 0.3, darker as
+// the face turns from the light).
+const SOLID_FS = /* glsl */ `
+uniform sampler2D uGrain, uMarble;
+uniform vec2 uGrainAt;
+uniform float uViewH;
+uniform vec3 uTint;
+varying vec4 vColor;
+varying vec2 vLook;
+varying vec2 vCam;
+${CLIP}
+void main() {
+  if (outside()) discard;
+  vec4 c = vColor;
+  if (vLook.y > -0.5) {
+    vec3 stone = texture2D(uMarble, vCam / 48.0).rgb * uTint;
+    c.rgb = mix(stone, vec3(20.0, 22.0, 26.0) / 255.0 * uTint, vLook.y);
+  }
+  if (vLook.x > 0.5) {
+    vec2 at = mod(floor(vec2(gl_FragCoord.x, uViewH - gl_FragCoord.y) - uGrainAt), 96.0);
+    vec4 g = texture2D(uGrain, (at + 0.5) / 96.0);
+    c.rgb = mix(c.rgb, g.rgb * uTint, g.a);
+  }
+  gl_FragColor = c;
+}`;
+// The lines the 2D map strokes along edges (a wall's top, glass, a board's edge, marble's, a roof's seams): each a
+// strip on the screen along its edge, as wide as the 2D map's stroke (aWidth: CSS pixels and camera pixels at zoom 1),
+// its ends where its face's corners are now (SHAPE, each its role), there while its face is (turned to the camera,
+// aNormal; none: always). aEnd: along it (0, 1), across (-1, 1), stretched by half its width at both ends (1: the
+// corners of an outline closed). A wall's top edge against another wall (aNb: its normals, aNbZ: how it is told, 1
+// shown while the other is lower, 2 while not as high (a corner's square), its top if it does not rise or -1, and 1 if
+// of another colour): shapes.js's linkWalls and joins. A hair nearer than its face.
+const LINE_VS = /* glsl */ `
+attribute vec3 aB;
+attribute vec3 aEnd;
+attribute vec3 aRoles;
+attribute vec2 aZ;
+attribute vec4 aN;
+attribute vec2 aFace;
+attribute vec3 aRaise;
+attribute vec3 aNormal;
+attribute vec4 aEdge;
+attribute vec2 aWidth;
+attribute vec4 aNb;
+attribute vec3 aNbZ;
+attribute vec2 aAt;
+uniform vec3 uTint;
+varying vec4 vColor;
+${PROJECT}
+${SHAPE}
+void main() {
+  vec3 a = position, b = aB;
+  float mode = aRoles.z, fa, fb;
+  bool there = mine(aAt) && shape(a, mode, aRoles.x, aZ, aN, aFace, aRaise, fa) &&
+    shape(b, mode, aRoles.y, aZ, aN, aFace, aRaise, fb);
+  if (dot(aNormal, aNormal) > 0.0 && turnedAway(normalize(aNormal), mode)) there = false;
+  if (there && aNbZ.x > 0.5) {
+    float nb = aNbZ.y >= 0.0 ? aNbZ.y : wallZ(aNb);
+    bool hid = aNbZ.x < 1.5 ? nb >= a.z - 0.01 && !(aNbZ.z > 0.5 && nb < a.z + 0.01) : abs(nb - a.z) < 0.01;
+    // (seen a storey down: a wall's joins drawn, its neighbours' tops not followed)
+    if (uLower > 0.5) hid = aNbZ.x < 1.5;
+    if (hid) there = false;
+  }
+  if (!there) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vColor = vec4(0.0);
+    return;
+  }
+  vec3 A = camOf(place(a)), B = camOf(place(b));
+  vec2 sa = (A.xy - vec2(uCamX, uCamY)) * uZoom, sb = (B.xy - vec2(uCamX, uCamY)) * uZoom, d = sb - sa;
+  float len = length(d), w = aWidth.x + aWidth.y * uZoom;
+  vec2 dir = len > 1e-5 ? d / len : vec2(1.0, 0.0), across = vec2(-dir.y, dir.x);
+  vec2 s = mix(sa, sb, aEnd.x) + across * aEnd.y * w * 0.5 + dir * (aEnd.x * 2.0 - 1.0) * aEnd.z * w * 0.5;
+  vColor = vec4(aEdge.rgb * uTint, aEdge.a * mix(fa, fb, aEnd.x));
+  vPart = s / uZoom + vec2(uCamX, uCamY);
+  gl_Position = vec4(s.x * 2.0 / uW, -s.y * 2.0 / uH, -(mix(A.z, B.z, aEnd.x) + 0.02) / DR - uBias, 1.0);
 }`;
 
 // The floor: painted with all that lies on it by ground.js, on a canvas under this one; here only its place in depth,
@@ -219,16 +380,105 @@ export const U = {
   uFitTo: { value: new THREE.Vector3(0, 1, 2) },
   uUnder: { value: new THREE.Vector3() },
   uPart: { value: new THREE.Vector4() },
+  uColumn: { value: new THREE.Vector4() },
+  uGrain: { value: null },
+  uMarble: { value: null },
+  uGrainAt: { value: new THREE.Vector2() },
+  uViewH: { value: 1 },
 };
+const pattern = c => {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.flipY = false; // (its rows from the top, as the screen's)
+  return t;
+};
+// (paint.js's felt speckle, the same dots: 96 x 96, a device pixel each)
+U.uGrain.value = pattern(
+  (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 96;
+    const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
+    let sd = 977;
+    const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 1400; k++) {
+      g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.05 + r() * 0.08})` : `rgba(255,255,255,${0.04 + r() * 0.07})`;
+      g.fillRect(Math.floor(r() * 96), Math.floor(r() * 96), 1, 1);
+    }
+    return c;
+  })(),
+);
+// (stairs.js's marble, the same stone: soft clouds, grey veins, speckles on pale grey, 160 x 160 camera pixels)
+U.uMarble.value = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 160;
+  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
+  g.fillStyle = "#cfd0ce";
+  g.fillRect(0, 0, 160, 160);
+  let sd = 4111;
+  const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 70; k++) {
+    const x = r() * 160,
+      y = r() * 160,
+      rad = 6 + r() * 22,
+      gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    const tone = r() < 0.5 ? "150,152,150" : "232,232,230";
+    gr.addColorStop(0, `rgba(${tone},${0.18 + r() * 0.2})`);
+    gr.addColorStop(1, `rgba(${tone},0)`);
+    g.fillStyle = gr;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  g.lineCap = "round";
+  for (let k = 0; k < 9; k++) {
+    let x = r() * 160,
+      y = r() * 160;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let n = 0; n < 6; n++) {
+      x += (r() - 0.5) * 50;
+      y += (r() - 0.3) * 30;
+      g.lineTo(x, y);
+    }
+    g.strokeStyle = `rgba(120,122,122,${0.25 + r() * 0.3})`;
+    g.lineWidth = 0.6 + r() * 1.4;
+    g.stroke();
+  }
+  for (let k = 0; k < 500; k++) {
+    g.fillStyle = `rgba(110,112,112,${r() * 0.35})`;
+    g.fillRect(r() * 160, r() * 160, 1 + r() * 1.5, 1 + r());
+  }
+  const t = pattern(c);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  return t;
+})();
 const solidMat = new THREE.ShaderMaterial({
   uniforms: U,
   vertexShader: SOLID_VS,
-  fragmentShader: PLAIN_FS,
+  fragmentShader: SOLID_FS,
   side: THREE.DoubleSide,
 });
 const clearMat = new THREE.ShaderMaterial({
   uniforms: U,
   vertexShader: SOLID_VS,
+  fragmentShader: SOLID_FS,
+  side: THREE.DoubleSide,
+  transparent: true,
+  depthWrite: false,
+});
+// (a booth's roof, fading as it turns away: over what is in the booth, and in depth over what is past it)
+const lidMat = new THREE.ShaderMaterial({
+  uniforms: U,
+  vertexShader: SOLID_VS,
+  fragmentShader: SOLID_FS,
+  side: THREE.DoubleSide,
+  transparent: true,
+});
+const lineMat = new THREE.ShaderMaterial({
+  uniforms: U,
+  vertexShader: LINE_VS,
   fragmentShader: PLAIN_FS,
   side: THREE.DoubleSide,
   transparent: true,
@@ -284,12 +534,41 @@ const leafMat = new THREE.ShaderMaterial({
 
 // ---------- the geometry, gathered in plain arrays and made into buffers once ----------
 function bag() {
-  return { pos: [], nrm: [], col: [], shd: [], zz: [], nn: [], ff: [], rr: [], idx: [], n: 0 };
+  return { pos: [], nrm: [], col: [], shd: [], zz: [], nn: [], ff: [], rr: [], lk: [], at: [], idx: [], n: 0 };
 }
 /**
+ * The lines' bag: a strip of 4 vertices each (LINE_VS).
+ */
+function lineBag() {
+  return {
+    pos: [],
+    b: [],
+    end: [],
+    roles: [],
+    zz: [],
+    nn: [],
+    ff: [],
+    rr: [],
+    nrm: [],
+    col: [],
+    w: [],
+    nb: [],
+    nbz: [],
+    at: [],
+    idx: [],
+    n: 0,
+  };
+}
+// the middle of the solid being made (seen a storey down, what stands in the first floor's part: SOLID_VS's mine)
+let AT = [0, 0];
+/**
+ * @typedef {{ L: any, c: number[], mask?: number, w?: number[], cap?: number, sides?: boolean, topMask?: number }} Line
+ * @typedef {{ model?: number, mode?: number, top?: number[], add?: number, z?: number[], n?: number[], face?: number[],
+ *   raise?: number[], look?: number, line?: Line, T?: number }} Look
+ */
+/**
  * A flat polygon (3 or more points, in order round it), all of one face.
- * @param {any} g the bag @param {number[][]} pts @param {number[]} nrm @param {number[]} c rgba 0..1
- * @param {{ model?: number, mode?: number, top?: number[], add?: number, z?: number[], n?: number[], face?: number[], raise?: number[] }} o
+ * @param {any} g the bag @param {number[][]} pts @param {number[]} nrm @param {number[]} c rgba 0..1 @param {Look} o
  */
 function poly(g, pts, nrm, c, o) {
   const base = g.n;
@@ -302,9 +581,69 @@ function poly(g, pts, nrm, c, o) {
     g.nn.push(...(o.n || [0, 0, 0, 0]));
     g.ff.push(...(o.face || [0, 0]));
     g.rr.push(...(o.raise || [0, 0, 0]));
+    g.lk.push(o.look || 0);
+    g.at.push(AT[0], AT[1]);
   });
   for (let k = 1; k + 1 < pts.length; k++) g.idx.push(base, base + k, base + k + 1);
   g.n += pts.length;
+  if (o.line) outline(o.line, pts, nrm, o);
+}
+/**
+ * A line from a to b (the roles of their corners as poly's), of a face with normal nrm (null: there always) and of the
+ * shape o; c rgba 0..1, w its width [CSS pixels, camera pixels], cap 1: stretched by half its width at both ends; nb a
+ * wall against it ({ n, z }: LINE_VS's aNb, aNbZ).
+ * @param {any} L @param {number[]} a @param {number[]} b @param {number} ra @param {number} rb
+ * @param {number[] | null} nrm @param {Look} o @param {number[]} c @param {number[]} w @param {number} cap
+ * @param {{ n: number[], z: number[] } | null} nb
+ */
+function segment(L, a, b, ra, rb, nrm, o, c, w, cap, nb) {
+  const base = L.n;
+  for (const [t, side] of [
+    [0, -1],
+    [1, -1],
+    [1, 1],
+    [0, 1],
+  ]) {
+    L.pos.push(a[0], a[1], a[2]);
+    L.b.push(b[0], b[1], b[2]);
+    L.end.push(t, side, cap);
+    L.roles.push(ra, rb, o.mode || 0);
+    L.zz.push(...(o.z || [0, 0]));
+    L.nn.push(...(o.n || [0, 0, 0, 0]));
+    L.ff.push(...(o.face || [0, 0]));
+    L.rr.push(...(o.raise || [0, 0, 0]));
+    L.nrm.push(...(nrm || [0, 0, 0]));
+    L.col.push(c[0], c[1], c[2], c[3]);
+    L.w.push(w[0], w[1]);
+    L.nb.push(...(nb ? nb.n : [0, 0, 0, 0]));
+    L.nbz.push(...(nb ? nb.z : [0, -1, 0]));
+    L.at.push(AT[0], AT[1]);
+  }
+  L.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  L.n += 4;
+}
+/**
+ * A face's outline, as the 2D map strokes it: its edges (mask: bit k the edge from point k; all), a CSS pixel wide.
+ * @param {Line} line @param {number[][]} pts @param {number[] | null} nrm @param {Look} o
+ */
+function outline(line, pts, nrm, o) {
+  const N = pts.length,
+    mask = line.mask ?? -1;
+  for (let k = 0; k < N; k++)
+    if (mask & (1 << (k % 31)))
+      segment(
+        line.L,
+        pts[k],
+        pts[(k + 1) % N],
+        o.top ? o.top[k] : 0,
+        o.top ? o.top[(k + 1) % N] : 0,
+        nrm,
+        o,
+        line.c,
+        line.w || [1, 0],
+        line.cap ?? 1,
+        null,
+      );
 }
 const SIDES = [
   [0, -1],
@@ -313,9 +652,10 @@ const SIDES = [
   [-1, 0],
 ];
 /**
- * A box (no bottom): its top and the four sides (but those `cut`, where two pieces of one long box meet).
+ * A box (no bottom): its top and the four sides (but those `cut`, where two pieces of one long box meet). With a line:
+ * its top's edges (topMask, all) and, `sides`, each side's.
  * @param {any} g @param {number[]} b [x0, y0, x1, y1, z0, z1] @param {number[]} c rgba 0..1, the sides' colour
- * @param {{ model?: number, topC?: number[], mode?: number, cut?: number, add?: number, n?: number[], face?: number[], raise?: number[], z?: number[] }} o
+ * @param {Look & { topC?: number[], cut?: number }} o
  */
 function box(g, b, c, o = {}) {
   const [x0, y0, x1, y1, z0, z1] = b,
@@ -325,14 +665,30 @@ function box(g, b, c, o = {}) {
       [x1, y1],
       [x0, y1],
     ];
-  const common = { mode: o.mode || 0, add: o.add || 0, z: o.z || [z0, z1], n: o.n, face: o.face, raise: o.raise };
+  // (the roles of a foot's and a top's corners: a pane's parts have their own, SHAPE)
+  const [r0, r1] = o.T ? [o.T, o.T + 0.5] : [0, 1];
+  const common = {
+    mode: o.mode || 0,
+    add: o.add || 0,
+    z: o.z || [z0, z1],
+    n: o.n,
+    face: o.face,
+    raise: o.raise,
+    look: o.look || 0,
+  };
+  const line = o.line;
   // the top: lit as it is in the 2D map, which does not change with the turn
   poly(
     g,
     corners.map(p => [p[0], p[1], z1]),
     [0, 0, 1],
     o.topC || c,
-    { ...common, model: o.topC ? 2 : (o.model ?? 0), top: [1, 1, 1, 1] },
+    {
+      ...common,
+      model: o.topC ? 2 : (o.model ?? 0),
+      top: [r1, r1, r1, r1],
+      line: line && (line.topMask ?? 15) ? { ...line, mask: line.topMask ?? 15 } : undefined,
+    },
   );
   for (let k = 0; k < 4; k++) {
     if (o.cut && o.cut & (1 << k)) continue;
@@ -348,7 +704,12 @@ function box(g, b, c, o = {}) {
       ],
       [SIDES[k][0], SIDES[k][1], 0],
       c,
-      { ...common, model: o.model ?? 0, top: [0, 0, 1, 1] },
+      {
+        ...common,
+        model: o.model ?? 0,
+        top: [r0, r0, r1, r1],
+        line: line && line.sides ? { ...line, mask: 15 } : undefined,
+      },
     );
   }
 }
@@ -358,12 +719,116 @@ const cssOf = (css, k = 1) => {
   const v = rgbaOf(css);
   return k255(v, k, v[3]);
 };
+/** a colour as rgba 0..1 with its alpha times a */
+const lineOf = (css, a = 1) => {
+  const v = cssOf(css);
+  v[3] *= a;
+  return v;
+};
+
+// the lines shapes.js strokes: round a wall's top, along glass's edges
+const WALL_LINE = "rgba(80,90,110,.35)",
+  GLASS_LINE = "rgba(120,190,215,.9)";
+/**
+ * A wall that stands against this one, as LINE_VS is told of it: kind 1 the line shown while it is lower (linkWalls),
+ * 2 while it is not as high (joins).
+ * @param {any} t the other wall (null: a wall WALL_H high) @param {number} kind @param {boolean} [other] of another colour
+ */
+const nbOf = (t, kind, other = false) => {
+  const rises = t && t.wall && t.n && !t.tall;
+  return {
+    n: rises ? [t.n[0], t.n[1], t.n2 ? t.n2[0] : 0, t.n2 ? t.n2[1] : 0] : [0, 0, 0, 0],
+    z: [kind, rises ? -1 : !t ? app.WALL_H : t.tall ? app.BACK_H : t.b[5], other ? 1 : 0],
+  };
+};
+/**
+ * The line round a wall's top, as shapes.js strokes it: not where two pieces of one wall meet (cut), and along a side
+ * with walls against it (linkWalls' adj) in stretches, each there while the wall against it is lower (or of another
+ * colour and not higher); a corner's square (joins) not towards a wall as high as it now.
+ * @param {any} s @param {number[]} b @param {any} L @param {Look} common @param {number[]} c
+ */
+function wallTopLines(s, b, L, common, c) {
+  const [x0, y0, x1, y1, z0, z1] = b,
+    at = (k, u) => (k === 0 ? [u, y0, z1] : k === 1 ? [x1, u, z1] : k === 2 ? [u, y1, z1] : [x0, u, z1]),
+    line = (k, p, q, nb) => segment(L, at(k, p), at(k, q), 1, 1, null, common, c, [1, 0], 1, nb);
+  for (let k = 0; k < 4; k++) {
+    const lo = k % 2 ? y0 : x0,
+      hi = k % 2 ? y1 : x1,
+      list = s.adj && s.adj[k] && s.adj[k].length ? s.adj[k] : null;
+    if (list) {
+      // (the stretches sideRuns makes)
+      const marks = [lo, hi];
+      for (const n of list) {
+        if (n.a > lo + 0.02 && n.a < hi - 0.02) marks.push(n.a);
+        if (n.b > lo + 0.02 && n.b < hi - 0.02) marks.push(n.b);
+      }
+      marks.sort((p, q) => p - q);
+      for (let i = 0; i + 1 < marks.length; i++) {
+        const p = marks[i],
+          q = marks[i + 1],
+          m = (p + q) / 2;
+        if (q - p < 1e-4) continue;
+        const n = list.find(n => n.a <= m && m <= n.b && n.s.b[4] <= z0 + 0.01);
+        line(k, p, q, n ? nbOf(n.s, 1, n.line) : null);
+      }
+    } else if (s.joins && !s.adj) {
+      const j = s.joins.find(([bit]) => bit === 1 << k);
+      line(k, lo, hi, j ? nbOf(j[1] ? { wall: true, n: j[1], b } : null, 2) : null);
+    } else if (!(s.cut & (1 << k))) line(k, lo, hi, null);
+  }
+}
+/**
+ * A closed room's lid as roof.js draws it: a field of slate inset by the flashing, its standing seams across its
+ * shorter side (each a pale line and its dark shade), the field's edge.
+ * @param {number[]} b @param {any} B the bags
+ */
+function roofOn(b, B) {
+  const M = app.M,
+    [x0, y0, x1, y1, , z] = b,
+    rim = Math.min(0.16 * M, (x1 - x0) / 6, (y1 - y0) / 6),
+    a = x0 + rim,
+    bb = y0 + rim,
+    c = x1 - rim,
+    d = y1 - rim,
+    zf = z + 0.002,
+    lw = 0.04 * M * 30,
+    o = {};
+  const field = [
+    [a, bb, zf],
+    [c, bb, zf],
+    [c, d, zf],
+    [a, d, zf],
+  ];
+  poly(B.opaque, field, [0, 0, 1], cssOf("#6f7989"), { model: 2 });
+  const alongX = c - a >= d - bb,
+    len = alongX ? c - a : d - bb,
+    n = Math.max(2, Math.round(len / (0.62 * M))),
+    off = 0.045 * M,
+    seam = (w, css) =>
+      segment(
+        B.lines,
+        alongX ? [w, bb, zf] : [a, w, zf],
+        alongX ? [w, d, zf] : [c, w, zf],
+        0,
+        0,
+        null,
+        o,
+        cssOf(css),
+        [0, lw],
+        0,
+        null,
+      );
+  for (let k = 1; k < n; k++) seam((alongX ? a : bb) + (len * k) / n + off, "rgba(22, 30, 48, .3)");
+  for (let k = 1; k < n; k++) seam((alongX ? a : bb) + (len * k) / n, "rgba(255, 255, 255, .34)");
+  outline({ L: B.lines, c: cssOf("rgba(22, 30, 48, .35)"), w: [0, lw * 0.8] }, field, null, o);
+}
 
 /**
- * A box solid of the floor (shapes.js boxShape): walls rising at the back, cut-away parts folding, glass.
- * @param {any} s @param {any} opaque @param {any} clear
+ * A box solid of the floor (shapes.js boxShape): walls rising at the back, cut-away parts folding, a booth's roof
+ * fading, glass and its edges, the line round a wall's top, felt's grain, a closed room's roof.
+ * @param {any} s @param {any} B the bags
  */
-function boxSolid(s, opaque, clear) {
+function boxSolid(s, B) {
   const b = s.b.slice();
   let mode = 0;
   if (s.tall) b[5] = app.BACK_H;
@@ -371,11 +836,12 @@ function boxSolid(s, opaque, clear) {
   if (s.fold === "roof") mode |= 16;
   else if (s.fold) mode |= 2;
   const glass = !!s.glass,
+    alpha = glass ? 0.38 : 1,
     c = cssOf(s.c, 1);
-  if (glass) c[3] = 0.38;
+  c[3] = alpha;
   const topC = cssOf(s.c, s.wall ? 0.92 : 1.04);
-  if (glass) topC[3] = 0.38;
-  box(glass ? clear : opaque, b, c, {
+  topC[3] = alpha;
+  const o = {
     model: 0,
     topC,
     mode,
@@ -383,7 +849,134 @@ function boxSolid(s, opaque, clear) {
     n: s.n ? [s.n[0], s.n[1], s.n2 ? s.n2[0] : 0, s.n2 ? s.n2[1] : 0] : undefined,
     face: s.facing,
     raise: s.raise ? [s.raise[0], s.raise[1], s.raiseAlways ? 2 : 1] : undefined,
+    look: s.grain ? 1 : 0,
+  };
+  // (glass: each side's edges, and its top's but where two pieces meet; a wall's top: its own line, below)
+  if (glass)
+    o.line = {
+      L: B.clearLines,
+      c: lineOf(GLASS_LINE, alpha),
+      sides: true,
+      topMask: s.wall ? 0 : ~(s.cut || 0) & 15,
+    };
+  box(glass ? B.clear : s.fold === "roof" ? B.lid : B.opaque, b, c, o);
+  if (s.wall)
+    wallTopLines(
+      s,
+      b,
+      glass ? B.clearLines : B.lines,
+      { mode, z: [b[4], b[5]], n: o.n, raise: o.raise },
+      lineOf(WALL_LINE, alpha),
+    );
+  if (s.roof) roofOn(b, B);
+}
+
+/**
+ * A pane of glass (glass.js) as shapes.js's paneShape draws it, the same from both sides: the clear glass edged in pale
+ * blue, the frosted bands in it (their face to the camera, half see-through), its black rails and posts (the top rail
+ * and the posts following the top as the wall it stands in rises), a door's handle on both faces, the lettering on both
+ * faces (each laid out to read left to right on the screen from its side).
+ * @param {any} s @param {any} B the bags
+ */
+function paneOf(s, B) {
+  const { ax, c, lo, hi } = s,
+    M = app.M,
+    h = s.t / 2,
+    e = 0.005 * M,
+    FRAME = cssOf("#1b1b1e"),
+    z0 = s.z0 || 0;
+  const nrm = ax === 1 ? [0, 1] : [1, 0];
+  // (SHAPE's pane: the wall's normal, the top no higher than, the top rail and from how high it is there)
+  const n = [s.n ? s.n[0] : 0, s.n ? s.n[1] : 0, s.n ? s.zMax || 1e6 : s.z1, s.topRail || 0],
+    face = [s.topFrom || 0, 0];
+  const at = (u, w, z) => (ax === 1 ? [u, c + w, z] : [c + w, u, z]);
+  const slab = (g, T, u0, u1, z0, z1, w0, w1, col, o = {}) => {
+    if (u1 <= u0 + 1e-6) return;
+    const a = at(u0, w0, z0),
+      b = at(u1, w1, z1);
+    box(g, [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), z0, z1], col, {
+      model: 0,
+      topC: [col[0] * 1.04, col[1] * 1.04, col[2] * 1.04, col[3]],
+      mode: 64,
+      n,
+      face,
+      z: [z0, z1],
+      T,
+      ...o,
+    });
+  };
+  for (const side of [-1, 1])
+    for (const d of s.handles) {
+      const a = side * (h + 0.012 * M),
+        b = side * (h + 0.05 * M);
+      slab(B.opaque, 1, d.u - 0.0125 * M, d.u + 0.0125 * M, d.z0, d.z1, Math.min(a, b), Math.max(a, b), FRAME);
+    }
+  // the glass, the bands in it (their face to the camera only, as light from either side: 0.97)
+  const glass = cssOf(s.tint);
+  glass[3] = s.alpha;
+  slab(B.clear, 1, lo, hi, z0, 1e6, -h, h, glass, {
+    line: { L: B.clearLines, c: lineOf(GLASS_LINE, s.alpha), sides: true, topMask: 15 },
   });
+  for (const b of s.bands) {
+    const u0 = b.u0 === null ? lo : b.u0,
+      u1 = b.u1 === null ? hi : b.u1,
+      col = k255(b.c, 0.97, b.a || 0.76);
+    for (const side of [-1, 1]) {
+      const w = side * h,
+        p = [at(u0, w, b.z0), at(u1, w, b.z0), at(u1, w, b.z1), at(u0, w, b.z1)];
+      poly(B.clear, p, [nrm[0] * side, nrm[1] * side, 0], col, {
+        model: 2,
+        mode: 64,
+        n,
+        face,
+        z: [b.z0, b.z1],
+        top: [1, 1, 1.5, 1.5],
+        look: b.grain ? 1 : 0,
+      });
+    }
+  }
+  // the frame: the bottom rail, the rails across, the top rail, the posts, the ends
+  const fw0 = -(h + e),
+    fw1 = h + e,
+    zb = z0 + s.bottom;
+  if (s.bottom) slab(B.opaque, 1, lo, hi, z0, zb, fw0, fw1, FRAME);
+  for (const [a, b] of s.rails) slab(B.opaque, 1, lo, hi, a, b, fw0, fw1, FRAME);
+  if (s.topRail) slab(B.opaque, 3, lo, hi, 0, 1, fw0 - s.topW, fw1 + s.topW, FRAME);
+  for (const [a, b, col] of s.posts) slab(B.opaque, 2, a, b, zb, 1, fw0, fw1, col ? k255(col) : FRAME);
+  if (s.ends) {
+    slab(B.opaque, 2, lo, lo + s.ends, zb, 1, fw0, fw1, FRAME);
+    slab(B.opaque, 2, hi - s.ends, hi, zb, 1, fw0, fw1, FRAME);
+  }
+  // the lettering, on both faces: on each the way along the line that goes right on the screen while it is seen
+  for (const side of [-1, 1]) {
+    const ltr = ax === 1 ? side : -side,
+      wt = side * (h + e + 0.002 * M),
+      fn = [nrm[0] * side, nrm[1] * side, 0];
+    for (const t of s.texts) {
+      const cols = [...t.text].length * 6 - 1,
+        len = cols * t.q,
+        left = t.align === "left" ? (ltr > 0 ? t.u0 : t.u1) : (t.u0 + t.u1) / 2 - (ltr * len) / 2,
+        col = typeof t.c === "string" ? cssOf(t.c) : k255(t.c || [246, 248, 248]),
+        o = { model: 2, mode: 64, n, face, z: [0, t.top], top: [4, 4, 4, 4] };
+      const xAt = k => left + ltr * k * t.q,
+        cell = (k0, k1, za, zb) => {
+          const ua = Math.min(xAt(k0), xAt(k1)),
+            ub = Math.max(xAt(k0), xAt(k1));
+          poly(B.opaque, [at(ua, wt, za), at(ub, wt, za), at(ub, wt, zb), at(ua, wt, zb)], fn, col, o);
+        };
+      [...t.text].forEach((ch, i) =>
+        (FONT[ch] || FONT[" "]).forEach((row, r) =>
+          [...row].forEach((v, k) => {
+            if (v === "1") cell(i * 6 + k, i * 6 + k + 1, t.top - (r + 1) * t.qz, t.top - r * t.qz);
+          }),
+        ),
+      );
+      for (const [k, z, sz] of t.dots) {
+        const d = sz / t.q / 2;
+        cell(k - d, k + d, z - sz / 2, z + sz / 2);
+      }
+    }
+  }
 }
 
 // What decal.js hangs on a wall (the windows, the posters, the bricks, the shelves: a few hundred thin boxes each), read
@@ -681,9 +1274,25 @@ function bagPieces(s) {
  * A floor made into meshes: { group, counts, vertices }.
  * @param {any} world  floor.js's floor
  */
+/**
+ * A solid's middle on the floor, as building.js reads it off its shape's footprint.
+ * @param {any} s
+ */
+function middleOf(s) {
+  const fp = s.fp;
+  if (fp) return [(fp[0] + fp[1]) / 2, (fp[2] + fp[3]) / 2];
+  const b = s.b || (s.top && s.top.b);
+  if (b) return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+  if (s.kind === "pane") return s.ax === 1 ? [(s.lo + s.hi) / 2, s.c] : [s.c, (s.lo + s.hi) / 2];
+  return s.at ? [s.at[0], s.at[1]] : [0, 0];
+}
 export function buildFloorMeshes(world) {
   const opaque = bag(),
     clear = bag(),
+    lid = bag(), // (the booths' roofs, fading as they turn away)
+    lines = lineBag(),
+    clearLines = lineBag(), // (along glass: over it)
+    B = { opaque, clear, lid, lines, clearLines },
     under = bag(), // (what lies on the floor, drawn by hand: a bean bag's shadow)
     leaves = leafBag(),
     floor = { pos: [], idx: [], n: 0 };
@@ -703,22 +1312,25 @@ export function buildFloorMeshes(world) {
   };
   for (const s of world.solids) {
     counts[s.kind] = (counts[s.kind] || 0) + 1;
-    if (s.kind === "box") boxSolid(s, opaque, clear);
+    AT = middleOf(s);
+    if (s.kind === "box") boxSolid(s, B);
     else if (s.kind === "table") {
-      for (const l of s.legs || []) boxSolid(l, opaque, clear);
-      boxSolid(s.top, opaque, clear);
-      for (const d of s.divs || []) boxSolid(d, opaque, clear);
+      for (const l of s.legs || []) boxSolid(l, B);
+      boxSolid(s.top, B);
+      for (const d of s.divs || []) boxSolid(d, B);
       for (const { l } of s.laps || [])
         for (const p of l.parts) {
           if (p.facing) {
             // (a laptop's screen: only while it looks at the camera, else the lid hides it)
             const c = cssOf(p.c);
             box(opaque, p.b, c, { model: 0, topC: cssOf(p.c, 1.04), mode: 8, face: p.facing });
-          } else boxSolid(p, opaque, clear);
+          } else boxSolid(p, B);
         }
     } else if (s.kind === "mesh" && s.boxes) {
       // (one hung on a wall that rises and sinks: there while the wall stands up to its top, shapes.js)
-      const onWall = s.onWall && s.fp ? { mode: 32, n: [s.onWall[0], s.onWall[1], 0, 0], z: [0, s.fp[5]] } : {};
+      const onWall = /** @type {Look} */ (
+        s.onWall && s.fp ? { mode: 32, n: [s.onWall[0], s.onWall[1], 0, 0], z: [0, s.fp[5]] } : {}
+      );
       for (const it of s.boxes) {
         if (it.rider) {
           box(opaque, it.b, k255(STAND_IN.rider), { model: 1, ...onWall });
@@ -729,28 +1341,50 @@ export function buildFloorMeshes(world) {
           model: 1,
           topC: k255(it.rgb || [150, 150, 150], 0.9785),
           add: (it.add || 0) / 255,
+          look: it.grain ? 1 : 0,
+          line: it.edge ? { L: lines, c: cssOf(it.edge), sides: true } : undefined,
           ...onWall,
         });
       }
     } else if (s.kind === "mesh" && s.faces) {
-      const onWall = s.onWall && s.fp ? { mode: 32, n: [s.onWall[0], s.onWall[1], 0, 0], z: [0, s.fp[5]] } : {};
+      const onWall = /** @type {Look} */ (
+        s.onWall && s.fp ? { mode: 32, n: [s.onWall[0], s.onWall[1], 0, 0], z: [0, s.fp[5]] } : {}
+      );
+      // (stairs.js's faces: marble its stone, edged; glass pale, edged, from both sides while see-through; the others
+      // their colour lit, a face lit as if turned another way (ln), felt's grain, an edge line of their own)
       for (const f of s.faces) {
-        const rgb = f.rgb || COL[f.mat] || [150, 150, 150];
-        if (f.mat === "glass" || f.alpha)
-          poly(clear, f.pts, f.n, k255(rgb, 1, f.alpha || 0.35), { model: 2, ...onWall });
-        else poly(opaque, f.pts, f.n, k255(rgb), { model: 1, add: (f.add || 0) / 255, ...onWall });
+        const both = f.alpha ? 128 : 0,
+          mode = (onWall.mode || 0) | both;
+        if (f.mat === "marble")
+          poly(opaque, f.pts, f.n, k255(COL.marble), {
+            ...onWall,
+            model: 1,
+            look: 2,
+            line: { L: lines, c: cssOf("rgba(80,82,84,.35)") },
+          });
+        else if (f.mat === "glass") {
+          const a = f.alpha ?? 1;
+          poly(a < 1 ? clear : opaque, f.pts, f.n, k255(COL.glass, 1, a), {
+            ...onWall,
+            model: 2,
+            mode,
+            line: { L: a < 1 ? clearLines : lines, c: lineOf("rgba(150,190,205,.9)", a) },
+          });
+        } else {
+          const ln = f.ln && !s.onWall;
+          poly(opaque, f.pts, f.n, k255(f.rgb || COL[f.mat] || [150, 150, 150]), {
+            ...onWall,
+            model: ln ? 5 : 1,
+            mode,
+            add: (f.add || 0) / 255,
+            look: f.grain ? 1 : 0,
+            n: ln ? [f.ln[0], f.ln[1], f.ln[2], 0] : onWall.n,
+            line: typeof f.edge === "string" ? { L: lines, c: cssOf(f.edge) } : undefined,
+          });
+        }
       }
-    } else if (s.kind === "pane") {
-      // a pane of glass along x (ax 1) or y, on the line c, from lo to hi; a door in a rising wall no higher than it
-      const h = s.t / 2,
-        z0 = s.z0 || 0,
-        b = s.ax === 1 ? [s.lo, s.c - h, s.hi, s.c + h, z0, s.z1] : [s.c - h, s.lo, s.c + h, s.hi, z0, s.z1];
-      const c = k255([190, 226, 238], 1, 0.36);
-      if (s.n) {
-        b[5] = s.zMax || 1e6;
-        box(clear, b, c, { model: 0, topC: c, mode: 1 | 4, n: [s.n[0], s.n[1], 0, 0] });
-      } else box(clear, b, c, { model: 0, topC: c });
-    } else if (s.kind === "cyl") {
+    } else if (s.kind === "pane") paneOf(s, B);
+    else if (s.kind === "cyl") {
       const [x, y] = s.at,
         N = 14,
         c = cssOf(s.c),
@@ -899,8 +1533,36 @@ export function buildFloorMeshes(world) {
     geo.setAttribute("aN", new THREE.Float32BufferAttribute(g.nn, 4));
     geo.setAttribute("aFace", new THREE.Float32BufferAttribute(g.ff, 2));
     geo.setAttribute("aRaise", new THREE.Float32BufferAttribute(g.rr, 3));
+    geo.setAttribute("aLook", new THREE.Float32BufferAttribute(g.lk, 1));
+    geo.setAttribute("aAt", new THREE.Float32BufferAttribute(g.at, 2));
     geo.setIndex(g.idx);
     const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;
+    group.add(mesh);
+  };
+  const addLines = (L, order) => {
+    if (!L.n) return;
+    const geo = new THREE.BufferGeometry();
+    for (const [name, arr, k] of [
+      ["position", L.pos, 3],
+      ["aB", L.b, 3],
+      ["aEnd", L.end, 3],
+      ["aRoles", L.roles, 3],
+      ["aZ", L.zz, 2],
+      ["aN", L.nn, 4],
+      ["aFace", L.ff, 2],
+      ["aRaise", L.rr, 3],
+      ["aNormal", L.nrm, 3],
+      ["aEdge", L.col, 4],
+      ["aWidth", L.w, 2],
+      ["aNb", L.nb, 4],
+      ["aNbZ", L.nbz, 3],
+      ["aAt", L.at, 2],
+    ])
+      geo.setAttribute(name, new THREE.Float32BufferAttribute(arr, /** @type {number} */ (k)));
+    geo.setIndex(L.idx);
+    const mesh = new THREE.Mesh(geo, lineMat);
     mesh.frustumCulled = false;
     mesh.renderOrder = order;
     group.add(mesh);
@@ -916,7 +1578,10 @@ export function buildFloorMeshes(world) {
   }
   add(under, clearMat, 1);
   add(opaque, solidMat, 2);
+  addLines(lines, 3);
+  add(lid, lidMat, 9);
   add(clear, clearMat, 10);
+  addLines(clearLines, 11);
   if (leaves.n) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(leaves.base, 3));
@@ -933,7 +1598,7 @@ export function buildFloorMeshes(world) {
   return {
     group,
     counts,
-    vertices: opaque.n + clear.n + under.n + floor.n + leaves.n,
+    vertices: opaque.n + clear.n + under.n + lid.n + lines.n + clearLines.n + floor.n + leaves.n,
     lower: null,
   };
 }
