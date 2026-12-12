@@ -936,11 +936,17 @@ function boxSolid(s, B) {
   c[3] = alpha;
   const topC = cssOf(s.c, s.wall ? 0.92 : 1.04);
   topC[3] = alpha;
+  // A side with walls against it (linkWalls' adj) is there as shapes.js draws it, from the top of what stands against it
+  // up, whatever `cut` says: here the whole side, the part inside the wall against it hidden by depth. (`cut` left it
+  // out for good: a wall risen over its neighbour showed a hole in place of its end, the tall stretch of Ada Lovelace's
+  // east wall by the flight over the low one, and what stood behind it showed through.)
+  let cut = s.cut || 0;
+  if (s.adj) for (let k = 0; k < 4; k++) if (s.adj[k] && s.adj[k].length) cut &= ~(1 << k);
   const o = {
     model: 0,
     topC,
     mode,
-    cut: s.cut,
+    cut,
     n: s.n ? [s.n[0], s.n[1], s.n2 ? s.n2[0] : 0, s.n2 ? s.n2[1] : 0] : undefined,
     face: s.facing,
     raise: s.raise ? [s.raise[0], s.raise[1], s.raiseAlways ? 2 : 1] : undefined,
