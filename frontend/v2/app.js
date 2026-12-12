@@ -71,7 +71,7 @@ share({
   dpr: () => (target ? target.dpr : dpr),
   editing: [() => editing, v => (editing = v)],
   // (both.js: the frame on the screen kept, the next ones coming in over it)
-  fadeFrame: () => () => startFade(cv, null),
+  fadeFrame: () => () => startFade(GL ? GL.frame(true, true) : cv, null), // GL: the trial's frame whole
   ellipsePath: () => ellipsePath,
   EXITS: () => EXITS,
   fitView: () => fitView,
@@ -341,7 +341,7 @@ function frame(now) {
   // (the next quarters' pictures, ahead: view.js; GL: not)
   if (!GL_ASKED && !boot && cam.a === cam.aTo && !pendingCustom) bakeSome(2);
   drawEditing();
-  fadeOver(cv, ctx, sky, now); // a floor changing: floorfade.js
+  fadeOver(GL ? GL.frame() : cv, ctx, sky, now); // a floor changing: floorfade.js (GL: the trial's frame whole)
   drawLeft(ctx, cam, W, H, dpr); // (or built: the frame of the floor left going, floorbuild.js)
   drawMinimap(); // the small map in the corner: minimap.js
   if (boot) {
@@ -406,9 +406,9 @@ function setFloor(n) {
   endBoth(); // (both floors at once: one again, both.js)
   // (the frame of the floor left, for the change to the other, and where the first floor is in it: floorfade.js)
   const changing = world && world.n !== n,
-    built = changing && building() && keepFrame(cv), // a floor built, not faded into: floorbuild.js
+    built = changing && building() && keepFrame(GL ? GL.frame(true) : cv), // a floor built, not faded into: floorbuild.js (GL: the trial's frame whole)
     marksWere = changing ? floorOneMarks() : null;
-  if (changing && !built) startFade(cv, marksWere);
+  if (changing && !built) startFade(GL ? GL.frame(true, true) : cv, marksWere); // GL: the trial's frame whole
   // an open admin panel goes over to the other floor's
   const wasOpen = world && adminOpen();
   if (wasOpen) editors[world.n].toggle(false);

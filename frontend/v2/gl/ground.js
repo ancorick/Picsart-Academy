@@ -462,6 +462,8 @@ export function setupGround(glcv) {
   glcv.before(cv);
   g = cv.getContext("2d", { alpha: false });
 }
+/** (gl.js's frame: the ground's canvas, under the rest of the frame) */
+export const groundCanvas = () => cv;
 
 // one floor's ground, painted at the camera now (and the projection set for floor w)
 function paintFloor(w, part, coming = false) {

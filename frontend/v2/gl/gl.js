@@ -8,7 +8,8 @@
 // and the names are drawn on the 2D canvas (#map), now clear, over the card's (#map-gl) under it.
 // The person followed and the room looked at (focus.js), the lesson's wave (lessonwave.js) and the first moments
 // (intro.js: the floor, the walls, the things, the stairs step by step, the people, the plates growing into their
-// places) as the 2D map has them. Not in the trial yet: the floors changing (built or faded), both floors at once.
+// places) as the 2D map has them, and so a floor built on a change of floors (floorbuild.js; or the frames faded,
+// floorfade.js), the frame left kept whole (frame). Not in the trial yet: both floors at once.
 // (the map's modules are asked for at the address app.js has them at, with the deploy's stamp on it, read from this
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
@@ -57,7 +58,7 @@ if (LQ) {
   location.replace(url.href);
 }
 // (what the 2D map paints and the trial does not: off, so nothing waits for it)
-for (const k of ["floorFade", "floorBuild", "both"]) FEATURES[k] = false;
+for (const k of ["both"]) FEATURES[k] = false;
 
 let failed = false, // (no WebGL here: the page is being loaded anew without ?gl)
   renderer = null,
@@ -247,6 +248,37 @@ export function draw(t) {
   app.base = [dpr * z, dpr * (W / 2 - app.cam.x * z), dpr * (H / 2 - app.cam.y * z)];
   drawFocus(); // (a room or a person looked at closely: focus.js, as building.js draws it)
   drawNames();
+}
+
+// The frame as it is on the screen made one picture: the ground's canvas, the card's over it, the 2D layer over them.
+// What floorfade.js and floorbuild.js keep of the floor left (and both.js of the frame before), and what floorfade.js
+// lays over it while the floors change. `again`: asked between frames (a floor's button, a key), the card's picture is
+// drawn anew first, as it was (its canvas is not kept once shown). `fades`: the frames to fade from it (floorfade.js),
+// which then asks for each frame a while: made only then, else the 2D layer is given, which floorfade.js leaves alone.
+let whole = null,
+  wantedTill = 0;
+/** @param {boolean} [again] @param {boolean} [fades] */
+export function frame(again = false, fades = false) {
+  if (failed || !renderer) return app.cv;
+  const ms = performance.now();
+  if (fades) wantedTill = ms + 1000;
+  else if (!again && ms > wantedTill) return app.cv;
+  const w = app.cv.width,
+    h = app.cv.height;
+  whole = whole || document.createElement("canvas");
+  if (whole.width !== w || whole.height !== h) {
+    whole.width = w;
+    whole.height = h;
+  }
+  if (again) renderer.render(scene, camera);
+  const g = whole.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const ground = G.groundCanvas();
+  if (ground && ground.width) g.drawImage(ground, 0, 0, w, h);
+  g.drawImage(glcv, 0, 0, w, h);
+  g.drawImage(app.cv, 0, 0);
+  return whole;
 }
 
 // The footprints of a floor's things at a turn (shapes.js's fp), the shapes' only part focus.js reads (the outline
