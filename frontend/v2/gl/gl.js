@@ -14,8 +14,8 @@
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
 const V = new URL(import.meta.url).search;
-const [THREE, { app }, { FEATURES, LQ }, P, Pics, { LOWER_PART }, { drawNames }, S, { drawPeople }] = await Promise.all(
-  [
+const [THREE, { app }, { FEATURES, LQ }, P, Pics, { LOWER_PART }, { drawNames }, S, { drawPeople }, G] =
+  await Promise.all([
     import(`./three.min.js${V}`),
     import(`../state.js${V}`),
     import(`../features.js${V}`),
@@ -25,11 +25,11 @@ const [THREE, { app }, { FEATURES, LQ }, P, Pics, { LOWER_PART }, { drawNames },
     import(`../names.js${V}`),
     import(`./scene.js${V}`),
     import(`./people.js${V}`),
-  ],
-);
+    import(`./ground.js${V}`),
+  ]);
 const { px } = P,
-  { quarterOf, load, img, UNDER, FLIGHT } = Pics,
-  { U, floorU, buildFloorMeshes, lowerOf, rgbaOf } = S;
+  { quarterOf, UNDER, FLIGHT } = Pics,
+  { U, buildFloorMeshes, lowerOf, rgbaOf } = S;
 
 // (the trial draws the full map: the light version asked for by itself is set aside for it)
 if (LQ) {
@@ -76,7 +76,12 @@ function setup() {
   });
   app.cv.before(glcv);
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: glcv, antialias: true, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({
+      canvas: glcv,
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
   } catch (e) {
     // (no WebGL here: the page as it always is)
     console.error("[gl] no WebGL:", e);
@@ -87,8 +92,9 @@ function setup() {
     return false;
   }
   renderer.setPixelRatio(1);
-  // (three.js keeps a colour in linear light and gives it back as sRGB when it clears: the sky as written)
-  renderer.setClearColor(new THREE.Color(app.sky));
+  // (clear: the sky and the floor are on ground.js's canvas under this one)
+  renderer.setClearColor(0x000000, 0);
+  G.setupGround(glcv);
   camera = new THREE.Camera();
   scene = new THREE.Scene();
   U.uWallH.value = app.WALL_H;
@@ -106,28 +112,8 @@ function setup() {
   // (both floors at once is not in the trial: its button hidden)
   const both = /** @type {HTMLElement | null} */ (document.querySelector('[data-floor="both"]'));
   if (both) both.style.setProperty("display", "none", "important");
-  load("tex-floor-oak");
-  load("tex-kitchen-tile");
   globalThis.__gl = { renderer, scene, floors };
   return true;
-}
-
-// the floor's boards and the kitchen's tiles, once they are here
-function floorTextures() {
-  const set = (name, k, key) => {
-    if (floorU.uHas.value[k] || !img[name]) return;
-    const tex = new THREE.Texture(img[name]);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.generateMipmaps = true;
-    tex.needsUpdate = true;
-    floorU[key].value = tex;
-    floorU.uHas.value[k] = 1;
-    // (as the 2D map lays them: about one picture's pixel to a pixel of the screen at zoom 1, some 42 of them a tile)
-    floorU.uRepeat.value[k] = img[name].width / 42;
-  };
-  set("tex-floor-oak", "x", "uOak");
-  set("tex-kitchen-tile", "y", "uTile");
 }
 
 /** A frame, in place of building.js's draw. @param {number} t seconds */
@@ -170,7 +156,7 @@ export function draw(t) {
   const tint = app.lightNow().tint,
     tv = tint ? rgbaOf(tint) : [255, 255, 255];
   U.uTint.value.set(tv[0] / 255, tv[1] / 255, tv[2] / 255);
-  floorTextures();
+  G.drawGround();
   drawPeople(scene, t, one ? inPart : null);
   renderer.render(scene, camera);
   // the 2D layer over it: clear, with the rooms' plates and the names

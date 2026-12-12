@@ -297,7 +297,8 @@ export function drawPeople(scene, t, part) {
       [-1, 1],
     ];
     pts.forEach(([a, b], m) => {
-      shadowPos.set([i + a * r, j + b * r, z], (k * 4 + m) * 3);
+      // (a hair over the floor, which is in the depth buffer: gl/scene.js)
+      shadowPos.set([i + a * r, j + b * r, z + 0.02], (k * 4 + m) * 3);
       shadowUv.set([a, b], (k * 4 + m) * 2);
     });
   });

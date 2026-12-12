@@ -164,35 +164,18 @@ void main() {
   gl_FragColor = vColor;
 }`;
 
-// The floor: v1's oak boards (tiles in a kitchen) laid along the floor, with the room's wash of colour over them
+// The floor: painted with all that lies on it by ground.js, on a canvas under this one; here only its place in depth,
+// so what stands under it (the first floor's part seen from the second, a storey down) is hidden where it is
 const FLOOR_VS = /* glsl */ `
-attribute vec4 aTint;
-attribute float aTex;
-uniform vec3 uTint;
-varying vec4 vTint;
-varying vec2 vAt;
-varying float vTex;
 ${PROJECT}
 void main() {
-  vTint = aTint;
-  vAt = position.xy;
-  vTex = aTex;
   gl_Position = project(place(position));
 }`;
 const FLOOR_FS = /* glsl */ `
-uniform sampler2D uOak, uTile;
-uniform vec2 uHas, uRepeat;
-uniform vec3 uTint, uBare;
-varying vec4 vTint;
-varying vec2 vAt;
-varying float vTex;
 ${CLIP}
 void main() {
   if (outside()) discard;
-  vec3 base = uBare;
-  if (vTex < 0.5 && uHas.x > 0.5) base = texture2D(uOak, vAt / uRepeat.x).rgb;
-  if (vTex > 0.5 && uHas.y > 0.5) base = texture2D(uTile, vAt / uRepeat.y).rgb;
-  gl_FragColor = vec4(mix(base, vTint.rgb, vTint.a) * uTint, 1.0);
+  gl_FragColor = vec4(0.0);
 }`;
 
 /** The uniforms every material of the trial shares (gl.js sets them each frame). */
@@ -231,18 +214,12 @@ const clearMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
 });
-export const floorU = {
-  uOak: { value: null },
-  uTile: { value: null },
-  uHas: { value: new THREE.Vector2(0, 0) },
-  uRepeat: { value: new THREE.Vector2(6, 3) },
-  uBare: { value: new THREE.Vector3(0.47, 0.38, 0.29) },
-};
 const floorMat = new THREE.ShaderMaterial({
-  uniforms: { ...U, ...floorU },
+  uniforms: U,
   vertexShader: FLOOR_VS,
   fragmentShader: FLOOR_FS,
   side: THREE.DoubleSide,
+  colorWrite: false,
 });
 
 // ---------- the geometry, gathered in plain arrays and made into buffers once ----------
@@ -467,8 +444,7 @@ function decalPieces(s) {
 export function buildFloorMeshes(world) {
   const opaque = bag(),
     clear = bag(),
-    flats = bag(),
-    floor = { pos: [], tint: [], tex: [], idx: [], n: 0 };
+    floor = { pos: [], idx: [], n: 0 };
   const counts = {};
   const M = app.M;
   const standIn = (kind, s) => {
@@ -616,57 +592,19 @@ export function buildFloorMeshes(world) {
       // (a thing drawn by hand on a wall, not decal.js's: drawn.js)
     } else standIn(s.kind, s);
   }
-  // the floor of each room
+  // the floor of each room (its place in depth: ground.js paints it)
   for (const r of world.L.rooms) {
     if (r.hole || !(r.w > 0) || !(r.d > 0)) continue;
-    const tint = r.tint ? rgbaOf(r.tint) : [0, 0, 0, 0],
-      t = [tint[0] / 255, tint[1] / 255, tint[2] / 255, tint[3]];
-    const base = floor.n,
-      pts = [
-        [r.i0, r.j0],
-        [r.i0 + r.w, r.j0],
-        [r.i0 + r.w, r.j0 + r.d],
-        [r.i0, r.j0 + r.d],
-      ];
-    // (rooms nested in others lie a hair over them)
-    const z = r.nested ? 0.002 : 0;
-    for (const p of pts) {
-      floor.pos.push(p[0], p[1], z);
-      floor.tint.push(...t);
-      floor.tex.push(r.kitchen ? 1 : 0);
-    }
+    const base = floor.n;
+    for (const p of [
+      [r.i0, r.j0],
+      [r.i0 + r.w, r.j0],
+      [r.i0 + r.w, r.j0 + r.d],
+      [r.i0, r.j0 + r.d],
+    ])
+      floor.pos.push(p[0], p[1], 0);
     floor.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     floor.n += 4;
-  }
-  // what lies flat on the floor: rugs, carpets, round mats
-  for (const f of world.flats) {
-    if (f.sprite || !f.b) continue;
-    const [x0, y0, x1, y1] = f.b,
-      c = cssOf(f.c);
-    if (f.round) {
-      const N = 28,
-        cx = (x0 + x1) / 2,
-        cy = (y0 + y1) / 2,
-        r = (x1 - x0) / 2,
-        ring = [];
-      for (let k = 0; k < N; k++) {
-        const a = (k / N) * Math.PI * 2;
-        ring.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0.01]);
-      }
-      poly(flats, ring, [0, 0, 1], c, { model: 2 });
-    } else
-      poly(
-        flats,
-        [
-          [x0, y0, 0.01],
-          [x1, y0, 0.01],
-          [x1, y1, 0.01],
-          [x0, y1, 0.01],
-        ],
-        [0, 0, 1],
-        c,
-        { model: 2 },
-      );
   }
   const group = new THREE.Group();
   const add = (g, mat, order) => {
@@ -689,18 +627,15 @@ export function buildFloorMeshes(world) {
   if (floor.n) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(floor.pos, 3));
-    geo.setAttribute("aTint", new THREE.Float32BufferAttribute(floor.tint, 4));
-    geo.setAttribute("aTex", new THREE.Float32BufferAttribute(floor.tex, 1));
     geo.setIndex(floor.idx);
     const mesh = new THREE.Mesh(geo, floorMat);
     mesh.frustumCulled = false;
     mesh.renderOrder = 0;
     group.add(mesh);
   }
-  add(flats, clearMat, 1);
   add(opaque, solidMat, 2);
   add(clear, clearMat, 10);
-  return { group, counts, vertices: opaque.n + clear.n + flats.n + floor.n, lower: null };
+  return { group, counts, vertices: opaque.n + clear.n + floor.n, lower: null };
 }
 
 // the materials of the first floor's part seen from the second: as the others, with uLower on
