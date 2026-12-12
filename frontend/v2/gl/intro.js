@@ -4,7 +4,47 @@
 // (scene.js's popAt, people.js, drawn.js). So each comes as in the 2D map, at its moment, the stairs step by step.
 // (the map's modules at their own addresses, with the deploy's stamp read from this module's: gl.js)
 const V = new URL(import.meta.url).search;
-const [{ app }, I] = await Promise.all([import(`../state.js${V}`), import(`../intro.js${V}`)]);
+const [{ app }, I, P, B] = await Promise.all([
+  import(`../state.js${V}`),
+  import(`../intro.js${V}`),
+  import(`../projection.js${V}`),
+  import(`../building.js${V}`),
+]);
+
+// The first floor's part seen from the second (building.js drawStorey): it comes piece by piece too in the first
+// moments (intro.js introLower), each thing as intro.js has it in that part's own camera space, which lies T off the
+// shown floor's: the map asked there is carried over to the shown floor's (thingNow).
+let T = [0, 0];
+/** The first moments of the first floor's part come too (not a floor built over it on a change of floors). */
+export const lowerToo = () => I.introLower();
+/**
+ * `ask` with the projection, the floor and the camera set as drawStorey sets them for the first floor's part.
+ * @template R @param {() => R} ask @returns {R}
+ */
+export function asLower(ask) {
+  const one = app.worlds.get(1),
+    keep = { world: app.world, x: app.cam.x, y: app.cam.y },
+    [sx, sy] = B.shiftOf(one),
+    dy = B.STOREY * P.ZPX;
+  T = [sx, sy + dy];
+  app.cam.x -= sx;
+  app.cam.y -= sy + dy;
+  app.world = one;
+  app.lowerMode = true;
+  P.setStretch(B.STRETCH);
+  app.setTurn(app.cam.a);
+  try {
+    return ask();
+  } finally {
+    T = [0, 0];
+    app.lowerMode = false;
+    P.setStretch(null);
+    app.world = keep.world;
+    app.cam.x = keep.x;
+    app.cam.y = keep.y;
+    app.setTurn(app.cam.a);
+  }
+}
 
 // the map drawUnder set last ([a, b, c, d, e, f], as setTransform's), null: none since asked
 let got = null;
@@ -37,12 +77,14 @@ function mapOf(ask) {
   return out;
 }
 
-// a thing as intro.js reads it (a shape: its footprint and its solid), one each, kept while the page lasts
-const shapes = new WeakMap();
+// a thing as intro.js reads it (a shape: its footprint and its solid), one each, kept while the page lasts (one for
+// the floor shown, one for the first floor's part: its footprint stretched there)
+const shapes = [new WeakMap(), new WeakMap()];
 /** @param {any} s a solid @param {number[] | null} [fp] its footprint, if known */
 export function shapeOf(s, fp = null) {
-  let sh = shapes.get(s);
-  if (sh) return sh;
+  const kept = shapes[app.lowerMode ? 1 : 0];
+  let sh = kept.get(s);
+  if (sh !== undefined) return sh;
   if (!fp)
     try {
       const made = app.solidShape(s);
@@ -51,7 +93,7 @@ export function shapeOf(s, fp = null) {
       fp = null;
     }
   sh = fp ? { fp, src: s } : null;
-  shapes.set(s, sh);
+  kept.set(s, sh);
   return sh;
 }
 
@@ -62,7 +104,12 @@ export function shapeOf(s, fp = null) {
  */
 export function thingNow(sh) {
   const m = mapOf(draw => I.popShape(sh, draw));
-  return m === null || m === 1 ? m : [m[0], m[1], m[3], m[4], m[5]];
+  if (m === null || m === 1) return m;
+  // (in the first floor's part, X = x + T on the shown floor: X' = a X + e + Tx (1 - a), Y' = b X + d Y + f - b Tx +
+  // Ty (1 - d))
+  const [a, b, , d, e, f] = m,
+    [tx, ty] = T;
+  return [a, b, d, e + tx * (1 - a), f - b * tx + ty * (1 - d)];
 }
 /**
  * The same for scene.js's popsOf: [r, g, b, a] as POP reads it, null as it is.

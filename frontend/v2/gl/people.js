@@ -18,7 +18,7 @@ const [
   Pics,
   { scootOn },
   P,
-  { U, PROJECT, CLIP },
+  { U, PROJECT, CLIP, LOW_D },
   { hopLift },
   { waveLift },
   F,
@@ -301,7 +301,7 @@ varying float vPlane, vFloor;
 ${CLIP}
 void main() {
   if (outside()) discard;
-  gl_FragDepth = 0.5 * (-max(vPlane, vFloor + 0.05) / 400.0 - uBias) + 0.5;
+  gl_FragDepth = 0.5 * (-(max(vPlane, vFloor + 0.05) - (uLower > 0.5 ? ${LOW_D.toFixed(1)} : 0.0)) / 400.0 - uBias) + 0.5;
   vec4 o;
   if (vCol.w < 0.5) {
     // (paint.js's blot: full at its middle, .55 at six tenths out, none at its edge)
@@ -426,7 +426,8 @@ function depthOf(i, j, z, low) {
   }
   const dx = i - P.CX,
     dy = j - P.CY;
-  return dx * P.VC - dy * P.VS + (dx * P.VS + dy * P.VC) + 1.25 * z;
+  // (the first floor's part: further back, as scene.js's LOW_D)
+  return dx * P.VC - dy * P.VS + (dx * P.VS + dy * P.VC) + 1.25 * z - (low ? LOW_D : 0);
 }
 
 const meshes = new Map(); // person -> { body, halo }
@@ -480,8 +481,9 @@ export function drawPeople(scene, t, part, waving, coming = false) {
       rb.at = px(rb.i, rb.j, rb.z);
       rb.scoot = rb.moving ? scootOn(wr.L, rb.i, rb.j) : null;
     }
-    // (the first moments: each grows from where they stand, at their moment; seen a storey down they stand)
-    const pv = coming && !lower ? In.personNow(rb) : 1;
+    // (the first moments: each grows from where they stand, at their moment; seen a storey down too, in the first
+    // floor's part's own space, unless the floor shown is one built over it on a change of floors)
+    const pv = !coming ? 1 : !lower ? In.personNow(rb) : In.lowerToo() ? In.asLower(() => In.personNow(rb)) : 1;
     const pose = pv > 0 ? poseOf(rb, t, q) : null;
     if (!pose) {
       rb.hit = null;

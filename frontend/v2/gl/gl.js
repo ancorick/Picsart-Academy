@@ -100,6 +100,8 @@ function setup() {
       canvas: glcv,
       antialias: true,
       alpha: true,
+      // (the second floor's floor marks where it lies: the first floor's part is seen only elsewhere, scene.js)
+      stencil: true,
       powerPreference: "high-performance",
     });
   } catch (e) {
@@ -211,6 +213,11 @@ export function draw(t) {
   const waving = waveTick();
   hopsOf(f, waving, waveLift);
   popsOf(f, coming ? In.popOf : null);
+  // (the first floor's part under it comes piece by piece too in the first moments, in its own camera space: building.js)
+  if (one) {
+    if (coming && In.lowerToo()) In.asLower(() => popsOf(meshesOf(one), In.popOf, true));
+    else popsOf(meshesOf(one), null, true);
+  }
   // (projection.js's turn now: read off the module, as it changes)
   U.uVC.value = P.VC;
   U.uVS.value = P.VS;

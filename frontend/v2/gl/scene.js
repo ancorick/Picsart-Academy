@@ -68,8 +68,13 @@ export function rgbaOf(css) {
 // east-west piece by piece, uFitFrom to uFitTo, moved by uUnder; vPart: where a point is in camera space, for CLIP.
 // uOther: the other floor whole, both floors at once (both.js), moved by uOther.xyz: under or over the one shown as
 // building.js's drawStorey puts it, a storey and the gap between them apart)
+// The first floor's part lies LOW_D further back in depth than where it is: the second floor's floor (in depth only, and
+// itself 1 back, under what stands on it) then hides all of the part not seen through the void, as building.js paints
+// that floor over it. (What of the part comes up to the second floor's height, the tops of its walls, poked through.)
+export const LOW_D = 2;
 export const PROJECT = /* glsl */ `
 uniform float uVC, uVS, uCX, uCY, uCamX, uCamY, uZoom, uW, uH, uBias, uLower;
+const float LOWD = ${LOW_D.toFixed(1)};
 uniform vec3 uFitFrom, uFitTo, uUnder;
 uniform vec4 uOther;
 varying vec2 vPart;
@@ -90,7 +95,7 @@ vec3 camOf(vec3 p) {
 }
 vec4 clipOf(vec2 xy, float d) {
   vPart = xy;
-  return vec4((xy.x - uCamX) * uZoom * 2.0 / uW, -(xy.y - uCamY) * uZoom * 2.0 / uH, -d / DR - uBias, 1.0);
+  return vec4((xy.x - uCamX) * uZoom * 2.0 / uW, -(xy.y - uCamY) * uZoom * 2.0 / uH, -(d - (uLower > 0.5 ? LOWD : 0.0)) / DR - uBias, 1.0);
 }
 vec4 project(vec3 p) {
   vec3 c = camOf(p);
@@ -401,7 +406,8 @@ void main() {
   vec2 s = mix(sa, sb, aEnd.x) + across * aEnd.y * w * 0.5 + dir * (aEnd.x * 2.0 - 1.0) * aEnd.z * w * 0.5;
   vColor = vec4(aEdge.rgb * uTint, aEdge.a * mix(fa, fb, aEnd.x));
   vPart = s / uZoom + vec2(uCamX, uCamY);
-  gl_Position = vec4(s.x * 2.0 / uW, -s.y * 2.0 / uH, -(mix(A.z, B.z, aEnd.x) + 0.02) / DR - uBias, 1.0);
+  float dz = mix(A.z, B.z, aEnd.x) + 0.02 - (uLower > 0.5 ? LOWD : 0.0);
+  gl_Position = vec4(s.x * 2.0 / uW, -s.y * 2.0 / uH, -dz / DR - uBias, 1.0);
 }`;
 
 // The floor: painted with all that lies on it by ground.js, on a canvas under this one; here only its place in depth,
@@ -552,11 +558,22 @@ const lineMat = new THREE.ShaderMaterial({
 });
 // (a tile further than it is: what lies on the floor, a shadow drawn by hand under a thing a little in front of its
 // foot, is not cut by it; the storey under it is far further)
+// (and it marks where it lies in the stencil, drawn first: the first floor's part seen from the second is drawn only
+// where the second floor has no floor, through the void, as building.js paints that floor over it: lowerOf. Its walls
+// and things that come up to the second floor's height, or past it as they spring into their places in the first
+// moments, are not seen through the floor. The three.js constants by their values: the trimmed build lacks them)
+const STENCIL = { ALWAYS: 519, NOT_EQUAL: 517, KEEP: 7680, REPLACE: 7681 };
 const floorMat = new THREE.ShaderMaterial({
   uniforms: { ...U, uBias: { value: -1 / 400 } },
   vertexShader: FLOOR_VS,
   fragmentShader: FLOOR_FS,
   side: THREE.DoubleSide,
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: STENCIL.ALWAYS,
+  stencilFail: STENCIL.REPLACE,
+  stencilZFail: STENCIL.REPLACE,
+  stencilZPass: STENCIL.REPLACE,
   colorWrite: false,
 });
 
@@ -1663,7 +1680,7 @@ export function buildFloorMeshes(world) {
     geo.setIndex(floor.idx);
     const mesh = new THREE.Mesh(geo, floorMat);
     mesh.frustumCulled = false;
-    mesh.renderOrder = 0;
+    mesh.renderOrder = -1; // (before all, the first floor's part's own floor too: its stencil)
     group.add(mesh);
   }
   add(under, clearMat, 1);
@@ -1715,6 +1732,8 @@ const LOWER = {
   uLower: { value: 1 },
   uLaps: { value: null },
   uLapsSize: { value: new THREE.Vector2(1, 1) },
+  uPop: { value: null },
+  uPopSize: { value: new THREE.Vector2(1, 1) },
   uPopOn: { value: 0 },
 };
 // (and those of the other floor whole, both floors at once: uOther, set by gl.js)
@@ -1764,13 +1783,15 @@ export function hopsOf(built, waving, lift) {
  * solid, its middle) [r, g, b, a] as POP reads them, null standing as it is; pop null: nothing coming (all standing).
  * @param {any} built buildFloorMeshes's
  * @param {((s: any, at: number[]) => number[] | null) | null} pop
+ * @param {boolean} [lower] for the first floor's part seen from the second
  */
-export function popsOf(built, pop) {
+export function popsOf(built, pop, lower = false) {
   const P = built.pops,
-    L = built.laps;
-  U.uPop.value = P.tex;
-  U.uPopSize.value.set(L.size[0], L.size[1]);
-  U.uPopOn.value = pop ? 1 : 0;
+    L = built.laps,
+    u = lower ? LOWER : U;
+  u.uPop.value = P.tex;
+  u.uPopSize.value.set(L.size[0], L.size[1]);
+  u.uPopOn.value = pop ? 1 : 0;
   if (!pop) {
     if (P.on) {
       P.data.fill(0);
@@ -1821,11 +1842,17 @@ export function lowerOf(built) {
     if (!mat) {
       mat = m.material.clone();
       mat.uniforms = { ...m.material.uniforms, ...LOWER };
+      // (only where the second floor's floor is not: floorMat's stencil)
+      mat.stencilWrite = true;
+      mat.stencilWriteMask = 0;
+      mat.stencilRef = 1;
+      mat.stencilFunc = STENCIL.NOT_EQUAL;
+      mat.stencilFail = mat.stencilZFail = mat.stencilZPass = STENCIL.KEEP;
       lowered.set(m.material, mat);
     }
     const mesh = new THREE.Mesh(m.geometry, mat);
     mesh.frustumCulled = false;
-    mesh.renderOrder = m.renderOrder;
+    mesh.renderOrder = Math.max(0, m.renderOrder);
     group.add(mesh);
   }
   built.lower = group;

@@ -377,9 +377,13 @@ function quads(waving, coming) {
     const it = p.it,
       up = waving && !coming && !it.low && it.mid ? waveLift(it.mid[0], it.mid[1]) * k : 0;
     if (up) lifted = true;
-    // (the first moments: the map of camera space intro.js draws it under now; a rider grows with its piece)
-    const sh = coming && !it.low ? In.shapeOf(it.host || it.s, it.host ? null : it.fp) : null,
-      m = sh ? In.thingNow(sh) : 1;
+    // (the first moments: the map of camera space intro.js draws it under now; a rider grows with its piece; one of
+    // the first floor's part as there, carried over to the shown floor's space: gl/intro.js asLower)
+    const now = () => {
+        const sh = In.shapeOf(it.host || it.s, it.host ? null : it.fp);
+        return sh ? In.thingNow(sh) : 1;
+      },
+      m = !coming ? 1 : !it.low ? now() : In.lowerToo() ? In.asLower(now) : 1;
     if (m !== 1) lifted = true;
     const corners = [
       [p.X0, p.Y0],
@@ -410,7 +414,7 @@ function quads(waving, coming) {
         cy = (Y - f) / k;
       let d = it.wall ? onWall(it.wall.ax, it.wall.c, cx, cy) : null;
       if (d === null) d = onSheet(it.near, cy);
-      dep[o] = d;
+      dep[o] = it.low ? d - S.LOW_D : d; // (the first floor's part further back: scene.js's LOW_D)
       prt[o * 3] = (sx - e) / k;
       prt[o * 3 + 1] = (sy - f) / k;
       prt[o * 3 + 2] = it.low ? 1 : 0;

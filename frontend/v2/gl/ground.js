@@ -562,7 +562,7 @@ export function drawGround(coming = false) {
       P.setStretch(B.STRETCH);
       app.setTurn(app.cam.a);
       try {
-        paintFloor(one, true);
+        paintFloor(one, true, coming && I.introLower());
       } finally {
         app.lowerMode = false;
         P.setStretch(null);
