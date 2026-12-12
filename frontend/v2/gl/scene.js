@@ -71,6 +71,9 @@ export function rgbaOf(css) {
 // The first floor's part lies LOW_D further back in depth than where it is: the second floor's floor (in depth only, and
 // itself 1 back, under what stands on it) then hides all of the part not seen through the void, as building.js paints
 // that floor over it. (What of the part comes up to the second floor's height, the tops of its walls, poked through.)
+// So does the other floor whole under the one shown, and over it it lies LOW_D nearer: the second floor is always over
+// the first, as building.js paints it after (a storey is as high as the walls at the back: with the floors hardly
+// apart those walls' tops would meet the second floor's floor). pushD: that, in depth.
 export const LOW_D = 2;
 export const PROJECT = /* glsl */ `
 uniform float uVC, uVS, uCX, uCY, uCamX, uCamY, uZoom, uW, uH, uBias, uLower;
@@ -79,6 +82,7 @@ uniform vec3 uFitFrom, uFitTo, uUnder;
 uniform vec4 uOther;
 varying vec2 vPart;
 const float PX = 30.0, ZPX = 24.0, DK = 1.25, DR = 400.0;
+float pushD() { return uLower > 0.5 ? -LOWD : uOther.w > 0.5 ? sign(uOther.z) * LOWD : 0.0; }
 vec2 turnUV(vec2 n) { return vec2(n.x * uVC - n.y * uVS, n.x * uVS + n.y * uVC); }
 vec3 place(vec3 p) {
   if (uOther.w > 0.5) return p + uOther.xyz;
@@ -95,7 +99,7 @@ vec3 camOf(vec3 p) {
 }
 vec4 clipOf(vec2 xy, float d) {
   vPart = xy;
-  return vec4((xy.x - uCamX) * uZoom * 2.0 / uW, -(xy.y - uCamY) * uZoom * 2.0 / uH, -(d - (uLower > 0.5 ? LOWD : 0.0)) / DR - uBias, 1.0);
+  return vec4((xy.x - uCamX) * uZoom * 2.0 / uW, -(xy.y - uCamY) * uZoom * 2.0 / uH, -(d + pushD()) / DR - uBias, 1.0);
 }
 vec4 project(vec3 p) {
   vec3 c = camOf(p);
@@ -406,7 +410,7 @@ void main() {
   vec2 s = mix(sa, sb, aEnd.x) + across * aEnd.y * w * 0.5 + dir * (aEnd.x * 2.0 - 1.0) * aEnd.z * w * 0.5;
   vColor = vec4(aEdge.rgb * uTint, aEdge.a * mix(fa, fb, aEnd.x));
   vPart = s / uZoom + vec2(uCamX, uCamY);
-  float dz = mix(A.z, B.z, aEnd.x) + 0.02 - (uLower > 0.5 ? LOWD : 0.0);
+  float dz = mix(A.z, B.z, aEnd.x) + 0.02 + pushD();
   gl_Position = vec4(s.x * 2.0 / uW, -s.y * 2.0 / uH, -dz / DR - uBias, 1.0);
 }`;
 

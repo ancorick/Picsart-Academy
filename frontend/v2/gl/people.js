@@ -6,7 +6,8 @@
 // scene of theirs now and then (gl/scenes.js); all of it lifted for a moment when they hop (taphop.js) or a lesson
 // begins round them (lessonwave.js), on the screen only, as building.js lifts them (their place in depth is kept); in
 // the map's first moments each grows from where they stand at their moment (intro.js, gl/intro.js).
-// Those on the flight between the floors too, as building.js shows them (flights.js).
+// Those on the flight between the floors too, as building.js shows them (flights.js). Both floors at once (both.js):
+// those of the other floor too, where scene.js's OTHER puts that floor.
 // (the map's modules are asked for at the address app.js has them at, with the deploy's stamp on it, read from this
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
@@ -18,7 +19,7 @@ const [
   Pics,
   { scootOn },
   P,
-  { U, PROJECT, CLIP, LOW_D },
+  { U, OTHER, PROJECT, CLIP, LOW_D },
   { hopLift },
   { waveLift },
   F,
@@ -206,6 +207,7 @@ function personMesh(bias) {
       ...U,
       uBias: { value: bias },
       uLower: { value: 0 }, // (a person of the first floor's part seen from the second)
+      uOther: { value: new THREE.Vector4(0, 0, 0, 0) }, // (… of the other floor, both floors at once: OTHER's)
       uFoot: { value: new THREE.Vector3() },
       uRect: { value: new THREE.Vector4() },
       uFlip: { value: 0 },
@@ -281,10 +283,11 @@ attribute vec4 aGeo;
 attribute float aUp;
 varying vec4 vCol, vGeo;
 varying vec2 vAt;
-varying float vPlane, vFloor;
+varying float vPlane, vFloor, vPush;
 ${PROJECT}
 void main() {
   vec3 f = camOf(place(position));
+  vPush = pushD();
   vCol = aCol;
   vGeo = aGeo;
   vAt = aOff.zw;
@@ -297,11 +300,11 @@ uniform vec3 uTint;
 uniform float uBias;
 varying vec4 vCol, vGeo;
 varying vec2 vAt;
-varying float vPlane, vFloor;
+varying float vPlane, vFloor, vPush;
 ${CLIP}
 void main() {
   if (outside()) discard;
-  gl_FragDepth = 0.5 * (-(max(vPlane, vFloor + 0.05) - (uLower > 0.5 ? ${LOW_D.toFixed(1)} : 0.0)) / 400.0 - uBias) + 0.5;
+  gl_FragDepth = 0.5 * (-(max(vPlane, vFloor + 0.05) + vPush) / 400.0 - uBias) + 0.5;
   vec4 o;
   if (vCol.w < 0.5) {
     // (paint.js's blot: full at its middle, .55 at six tenths out, none at its edge)
@@ -322,9 +325,21 @@ void main() {
   gl_FragColor = vec4(o.rgb * uTint, o.a);
 }`;
 const MARK_ATTRS = { position: 3, aOff: 4, aCol: 4, aGeo: 4, aUp: 1 };
-// (one mesh for the floor shown, one for the first floor's part seen from the second; a hair behind the person)
-const marks = [0, 1].map(lower =>
-  quadMesh(MARK_VS, MARK_FS, MARK_ATTRS, { ...U, uBias: { value: BIAS - 0.02 / 400 }, uLower: { value: lower } }, 4.5),
+// (one mesh for the floor shown, one for the first floor's part seen from the second, one for the other floor whole;
+// a hair behind the person)
+const marks = [0, 1, 2].map(k =>
+  quadMesh(
+    MARK_VS,
+    MARK_FS,
+    MARK_ATTRS,
+    {
+      ...U,
+      uBias: { value: BIAS - 0.02 / 400 },
+      uLower: { value: k === 1 ? 1 : 0 },
+      ...(k === 2 ? { uOther: OTHER.uOther } : {}),
+    },
+    4.5,
+  ),
 );
 const BLOT = [30 / 255, 40 / 255, 70 / 255];
 const hueOf = rb => C.rgbOf(rb.worker || !rb.color ? "#94a3b8" : rb.color);
@@ -374,8 +389,14 @@ void main() {
   gl_FragColor = vec4(vec3(170.0, 210.0, 255.0) / 255.0 * uTint, vA);
 }`;
 const SCREEN = "#3e5c84"; // (laptop.js's screen)
-const glows = [0, 1].map(lower =>
-  quadMesh(GLOW_VS, GLOW_FS, { position: 3, aA: 2 }, { ...U, uLower: { value: lower } }, 4),
+const glows = [0, 1, 2].map(k =>
+  quadMesh(
+    GLOW_VS,
+    GLOW_FS,
+    { position: 3, aA: 2 },
+    { ...U, uLower: { value: k === 1 ? 1 : 0 }, ...(k === 2 ? { uOther: OTHER.uOther } : {}) },
+    4,
+  ),
 );
 /**
  * A lit screen's quad and how lit, or null (its back to the camera, or no screen of its own).
@@ -408,10 +429,17 @@ function fillGlow(mesh, list) {
   );
 }
 
-// (u + v) + the depth of height, of a point of the floor shown or (low) of the first floor's part placed under it, as
-// scene.js's camOf has it: the people drawn from the farthest
-function depthOf(i, j, z, low) {
-  if (low) {
+// (u + v) + the depth of height, of a point of the floor shown, (low) of the first floor's part placed under it or
+// (aside) of the other floor whole, as scene.js's camOf has it, pushed as its pushD: the people drawn from the farthest
+function depthOf(i, j, z, low, aside = false) {
+  let push = low ? -LOW_D : 0;
+  if (aside) {
+    const o = OTHER.uOther.value;
+    i += o.x;
+    j += o.y;
+    z += o.z;
+    push = Math.sign(o.z) * LOW_D;
+  } else if (low) {
     const f = U.uFitFrom.value,
       to = U.uFitTo.value,
       a = i <= f.y,
@@ -426,8 +454,7 @@ function depthOf(i, j, z, low) {
   }
   const dx = i - P.CX,
     dy = j - P.CY;
-  // (the first floor's part: further back, as scene.js's LOW_D)
-  return dx * P.VC - dy * P.VS + (dx * P.VS + dy * P.VC) + 1.25 * z - (low ? LOW_D : 0);
+  return dx * P.VC - dy * P.VS + (dx * P.VS + dy * P.VC) + 1.25 * z + push;
 }
 
 const meshes = new Map(); // person -> { body, halo }
@@ -435,13 +462,14 @@ let added = null; // the scene the people are in
 
 /**
  * The people of the floor shown for this frame, and with the second floor shown those of the first floor's part
- * seen a storey down (`part`: is a point of the first floor in it); those on the flight between the floors where
- * building.js shows them. waving: a lesson's wave going (lessonwave.js waveTick); coming: the first moments
- * (intro.js introTick).
+ * seen a storey down (`part`: is a point of the first floor in it), or, both floors at once, those of the other floor
+ * (`other`); those on the flight between the floors where building.js shows them. waving: a lesson's wave going
+ * (lessonwave.js waveTick); coming: the first moments (intro.js introTick).
  * @param {any} scene the three.js scene @param {number} t seconds
  * @param {((i: number, j: number) => boolean) | null} part @param {boolean} waving @param {boolean} [coming]
+ * @param {any} [other]
  */
-export function drawPeople(scene, t, part, waving, coming = false) {
+export function drawPeople(scene, t, part, waving, coming = false, other = null) {
   if (added !== scene) {
     scene.add(...marks, ...glows);
     added = scene;
@@ -450,26 +478,32 @@ export function drawPeople(scene, t, part, waving, coming = false) {
     q = quarterOf(app.cam.a),
     seen = new Set(),
     drawn = [], // [mesh, depth]
-    mk = /** @type {Mark[][]} */ ([[], []]), // (the shadows and the ring: of the floor shown, of the part)
-    lit = [[], []], // (the lit screens: of the floor shown, of the part seen a storey down)
+    mk = /** @type {Mark[][]} */ ([[], [], []]), // (the shadows and the ring: of the floor shown, of the part, of the other)
+    lit = [[], [], []], // (the lit screens: of the floor shown, of the part seen a storey down, of the other floor)
     acts = [], // (who may be in a scene of theirs: gl/scenes.js)
     who = F.focusedPerson();
   const one = part && app.worlds.get(1);
-  // [person, their floor, seen a storey down, on the flight (null: no; else seen from above its half)]
-  /** @type {[any, any, boolean, any][]} */
-  const all = w.robots.map(rb => [rb, w, false, null]);
-  if (one) for (const rb of one.robots) all.push([rb, one, true, null]);
+  // [person, their floor, seen a storey down, on the flight (null: no; else seen from above its half), of the other
+  // floor whole]
+  /** @type {[any, any, boolean, any, boolean][]} */
+  const all = w.robots.map(rb => [rb, w, false, null, false]);
+  if (one) for (const rb of one.robots) all.push([rb, one, true, null, false]);
+  if (other) for (const rb of other.robots) all.push([rb, other, false, null, true]);
   // (on the flight, as building.js: from the first floor all of it; from the second its upper half, the lower half
-  // with the first floor's part)
+  // with the first floor's part; the floors apart, all of it the first floor's)
   for (const f of app.flyers)
-    if (w.n === 2) {
-      if (f.s > app.FLIGHT_UPPER) all.push([f.rb, w, false, { f, upper: true }]);
-      else if (one) all.push([f.rb, one, true, { f, upper: false }]);
-    } else if (f.s <= 1) all.push([f.rb, w, false, { f, upper: false }]);
-  for (const [rb, wr, lower, fly] of all) {
+    if (other) all.push([f.rb, w.n === 1 ? w : other, false, { f, upper: false }, w.n !== 1]);
+    else if (w.n === 2) {
+      if (f.s > app.FLIGHT_UPPER) all.push([f.rb, w, false, { f, upper: true }, false]);
+      else if (one) all.push([f.rb, one, true, { f, upper: false }, false]);
+    } else if (f.s <= 1) all.push([f.rb, w, false, { f, upper: false }, false]);
+  const o = OTHER.uOther.value,
+    // (where a person of the other floor is on the shown floor's map)
+    atOf = (rb, aside) => (aside ? px(rb.i + o.x, rb.j + o.y, rb.z + o.z) : px(rb.i, rb.j, rb.z));
+  for (const [rb, wr, lower, fly, aside] of all) {
     if (fly) {
       app.flightPoint(fly.f, fly.upper);
-      rb.at = px(rb.i, rb.j, rb.z);
+      rb.at = atOf(rb, aside);
       rb.scoot = null;
       rb.hit = null;
     } else {
@@ -478,12 +512,13 @@ export function drawPeople(scene, t, part, waving, coming = false) {
         continue;
       }
       rb.z = wr.heightAt(rb.i, rb.j);
-      rb.at = px(rb.i, rb.j, rb.z);
+      rb.at = atOf(rb, aside);
       rb.scoot = rb.moving ? scootOn(wr.L, rb.i, rb.j) : null;
     }
     // (the first moments: each grows from where they stand, at their moment; seen a storey down too, in the first
     // floor's part's own space, unless the floor shown is one built over it on a change of floors)
-    const pv = !coming ? 1 : !lower ? In.personNow(rb) : In.lowerToo() ? In.asLower(() => In.personNow(rb)) : 1;
+    const pv =
+      !coming || aside ? 1 : !lower ? In.personNow(rb) : In.lowerToo() ? In.asLower(() => In.personNow(rb)) : 1;
     const pose = pv > 0 ? poseOf(rb, t, q) : null;
     if (!pose) {
       rb.hit = null;
@@ -507,7 +542,7 @@ export function drawPeople(scene, t, part, waving, coming = false) {
     // lifted for a moment: hopping, or in the wave of a lesson beginning (not seen a storey down), as building.js
     // (not in the first moments)
     const hop = coming ? 0 : hopLift(rb),
-      up = (waving && !lower && !coming ? waveLift(rb.i, rb.j) : 0) + hop;
+      up = (waving && !lower && !aside && !coming ? waveLift(rb.i, rb.j) : 0) + hop;
     const u = body.material.uniforms;
     u.uFoot.value.set(rb.i, rb.j, rb.z);
     if (flip) u.uRect.value.set(-right, top, -left, bottom);
@@ -515,8 +550,10 @@ export function drawPeople(scene, t, part, waving, coming = false) {
     u.uFlip.value = flip ? 1 : 0;
     u.uMap.value = textureOf(pic);
     u.uLower.value = lower ? 1 : 0;
+    if (aside) u.uOther.value.copy(o);
+    else u.uOther.value.set(0, 0, 0, 0);
     u.uUp.value = up;
-    const d = depthOf(rb.i, rb.j, rb.z, lower);
+    const d = depthOf(rb.i, rb.j, rb.z, lower, aside);
     drawn.push([body, d]);
     // the avatar's halo over the head, floating slowly up and down (each one in its own time), as paint.js
     const hm = av && meta.halo && PIECES[`${av}-halo`],
@@ -535,15 +572,16 @@ export function drawPeople(scene, t, part, waving, coming = false) {
       hu.uFlip.value = 0;
       hu.uMap.value = textureOf(him);
       hu.uLower.value = u.uLower.value;
+      hu.uOther.value.copy(u.uOther.value);
       hu.uUp.value = up;
       drawn.push([halo, d + 1e-3]);
     } else if (m.halo) m.halo.visible = false;
     const [x, y] = rb.at;
-    rb.hit = lower || fly ? null : { x, y: y - h / 2, r: h / 2 };
+    rb.hit = lower || fly || aside ? null : { x, y: y - h / 2, r: h / 2 };
     const at = [rb.i, rb.j, rb.z],
-      to = mk[lower ? 1 : 0];
+      to = mk[aside ? 2 : lower ? 1 : 0];
     // (the person followed: a ring on the floor under them, staying there when they hop; not sitting: focus.js)
-    if (who === rb && !lower && !(rb.sitAt && !rb.moving))
+    if (who === rb && !lower && !aside && !(rb.sitAt && !rb.moving))
       to.push({
         at,
         cx: 0,
@@ -564,15 +602,13 @@ export function drawPeople(scene, t, part, waving, coming = false) {
       const glow = glowOf(rb.lap, t);
       if (glow) {
         glow.up = up;
-        lit[lower ? 1 : 0].push(glow);
+        lit[aside ? 2 : lower ? 1 : 0].push(glow);
       }
     }
     if (!lower && !fly) acts.push({ rb, x, y, up, d });
   }
-  fillMarks(marks[0], mk[0]);
-  fillMarks(marks[1], mk[1]);
-  fillGlow(glows[0], lit[0]);
-  fillGlow(glows[1], lit[1]);
+  marks.forEach((m, k) => fillMarks(m, mk[k]));
+  glows.forEach((g, k) => fillGlow(g, lit[k]));
   // (from the farthest to the nearest: their soft edges over those behind them)
   drawn.sort((a, b) => a[1] - b[1]);
   drawn.forEach(([mesh], k) => (mesh.renderOrder = 5 + k * 1e-6));

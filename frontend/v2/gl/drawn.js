@@ -7,10 +7,10 @@
 // is painted at the screen's own scale, a pixel of it to a pixel of the screen. Lifted for a moment in the wave of a
 // lesson beginning, on the screen only (lessonwave.js, as building.js lifts them); growing into their places in the
 // map's first moments (intro.js, gl/intro.js); seen a storey down, cut to the column over the first floor's part
-// (scene.js's CLIP).
+// (scene.js's CLIP); both floors at once (both.js), those of the other floor where scene.js's OTHER puts it.
 // (the map's modules at their own addresses, with the deploy's stamp read from this module's: gl.js)
 const V = new URL(import.meta.url).search;
-const [THREE, { app }, P, { paint, drawLive, drawSpriteShape }, B, S, { waveLift }, In] = await Promise.all([
+const [THREE, { app }, P, { paint, drawLive, drawSpriteShape }, B, S, { waveLift }, In, Both] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
   import(`../projection.js${V}`),
@@ -19,6 +19,7 @@ const [THREE, { app }, P, { paint, drawLive, drawSpriteShape }, B, S, { waveLift
   import(`./scene.js${V}`),
   import(`../lessonwave.js${V}`),
   import(`./intro.js${V}`),
+  import(`../both.js${V}`),
 ]);
 const { PX, ZPX } = P,
   { U, CLIP } = S;
@@ -183,13 +184,14 @@ const items = [];
 let placed = [];
 // the things of floor w (app.world, the projection set for it), each made for the turn now, put on the list with its
 // box on the screen (camera space of the shown floor: off added), where it stands in depth; low: the first floor's
-// part seen from the second (only what is in it)
-function gather(w, off, low, inPart) {
+// part seen from the second (only what is in it); aside: the other floor whole, both floors at once
+function gather(w, off, low, inPart, aside = false) {
+  // (the screen in floor w's own camera space: the camera is moved there already, by off, as drawStorey moves it)
   const z = app.cam.z,
-    vx0 = app.cam.x - app.W / 2 / z - 40 / z - off[0],
-    vx1 = app.cam.x + app.W / 2 / z + 40 / z - off[0],
-    vy0 = app.cam.y - app.H / 2 / z - 40 / z - off[1],
-    vy1 = app.cam.y + app.H / 2 / z + 40 / z - off[1];
+    vx0 = app.cam.x - app.W / 2 / z - 40 / z,
+    vx1 = app.cam.x + app.W / 2 / z + 40 / z,
+    vy0 = app.cam.y - app.H / 2 / z - 40 / z,
+    vy1 = app.cam.y + app.H / 2 / z + 40 / z;
   for (const it of drawnOf(w)) {
     const s = it.s;
     if (app.lowerMode ? (it.host || s).mainOnly : (it.host || s).lowerOnly) continue;
@@ -212,14 +214,15 @@ function gather(w, off, low, inPart) {
         : fp
           ? [(fp[0] + fp[1]) / 2, (fp[2] + fp[3]) / 2]
           : s.at || null;
-    items.push({ sh, s, off, fp, low, mid });
+    items.push({ sh, s, off, fp, low, aside, mid });
   }
 }
 // where each stands in depth, with the shown floor's projection: the footprint's corner nearest the camera (a padlock,
 // lying on its room's lid drawn flat to the screen and reaching below its point there, over the lid), or its wall
 function settle(it) {
-  const { s, sh, fp, low } = it,
-    at = (x, y) => (low ? placeLow(x, y, 0) : [x, y]);
+  const { s, sh, fp, low, aside } = it,
+    o = S.OTHER.uOther.value,
+    at = (x, y) => (low ? placeLow(x, y, 0) : aside ? [x + o.x, y + o.y] : [x, y]);
   let near = -Infinity;
   if (fp)
     for (const x of [fp[0], fp[1]])
@@ -235,7 +238,13 @@ function settle(it) {
   it.wall = null;
   if (sh.plane && (s.kind === "recwall" || s.kind === "recend")) {
     const pl = sh.plane,
-      c = low ? (pl.ax === 0 ? placeLow(pl.c, 0, 0)[0] : placeLow(0, pl.c, 0)[1]) : pl.c;
+      c = low
+        ? pl.ax === 0
+          ? placeLow(pl.c, 0, 0)[0]
+          : placeLow(0, pl.c, 0)[1]
+        : aside
+          ? pl.c + (pl.ax === 0 ? o.x : o.y)
+          : pl.c;
     it.wall = { ax: pl.ax, c };
   }
 }
@@ -244,10 +253,12 @@ function settle(it) {
  * The hand-drawn things for this frame: painted again when the camera moved (or something of them moves by itself).
  * @param {any} scene @param {number} t seconds @param {null | ((i: number, j: number) => boolean)} inPart
  * @param {boolean} waving a lesson's wave going (lessonwave.js) @param {boolean} [coming] the first moments (intro.js)
+ * @param {any} [other] both floors at once (both.js): the other floor, whole
  */
-export function drawDrawn(scene, t, inPart, waving, coming = false) {
+export function drawDrawn(scene, t, inPart, waving, coming = false, other = null) {
   if (!mesh.parent) scene.add(mesh);
-  const key = [app.cam.x, app.cam.y, app.cam.z, app.cam.a, app.world.n, app.W, app.H, app.dpr].join();
+  const lift = other ? Both.bothLift() : null,
+    key = [app.cam.x, app.cam.y, app.cam.z, app.cam.a, app.world.n, app.W, app.H, app.dpr, lift].join();
   // (the steam, the plants swaying (life.js: not kept as pictures, bakeable false) and what is drawn afresh each frame,
   // painted every frame; the rest only when the camera moved)
   const moving = items.some(it => it.s.steam || it.sh.live || it.s.bakeable === false);
@@ -281,6 +292,24 @@ export function drawDrawn(scene, t, inPart, waving, coming = false) {
       app.setTurn(app.cam.a);
     }
     // (the places in depth of those were worked out with the shown floor's turn: projection set back above)
+  }
+  if (other) {
+    // (both floors at once, building.js drawStorey: the other floor whole, a storey and the gap lower or higher)
+    const keep = { world: app.world, x: app.cam.x, y: app.cam.y },
+      [sx, sy] = B.shiftOf(other),
+      dy = (B.STOREY * ZPX + lift) * (other.n === 1 ? 1 : -1);
+    app.cam.x -= sx;
+    app.cam.y -= sy + dy;
+    app.world = other;
+    app.setTurn(app.cam.a);
+    try {
+      gather(other, [sx, sy + dy], false, null, true);
+    } finally {
+      app.world = keep.world;
+      app.cam.x = keep.x;
+      app.cam.y = keep.y;
+      app.setTurn(app.cam.a);
+    }
   }
   gather(app.world, [0, 0], false, null);
   for (const it of items) settle(it);
@@ -375,7 +404,7 @@ function quads(waving, coming) {
   room(placed.length);
   placed.forEach((p, n) => {
     const it = p.it,
-      up = waving && !coming && !it.low && it.mid ? waveLift(it.mid[0], it.mid[1]) * k : 0;
+      up = waving && !coming && !it.low && !it.aside && it.mid ? waveLift(it.mid[0], it.mid[1]) * k : 0;
     if (up) lifted = true;
     // (the first moments: the map of camera space intro.js draws it under now; a rider grows with its piece; one of
     // the first floor's part as there, carried over to the shown floor's space: gl/intro.js asLower)
@@ -383,7 +412,7 @@ function quads(waving, coming) {
         const sh = In.shapeOf(it.host || it.s, it.host ? null : it.fp);
         return sh ? In.thingNow(sh) : 1;
       },
-      m = !coming ? 1 : !it.low ? now() : In.lowerToo() ? In.asLower(now) : 1;
+      m = !coming || it.aside ? 1 : !it.low ? now() : In.lowerToo() ? In.asLower(now) : 1;
     if (m !== 1) lifted = true;
     const corners = [
       [p.X0, p.Y0],
@@ -414,7 +443,8 @@ function quads(waving, coming) {
         cy = (Y - f) / k;
       let d = it.wall ? onWall(it.wall.ax, it.wall.c, cx, cy) : null;
       if (d === null) d = onSheet(it.near, cy);
-      dep[o] = it.low ? d - S.LOW_D : d; // (the first floor's part further back: scene.js's LOW_D)
+      // (the first floor's part further back, the other floor whole further back or nearer: scene.js's pushD)
+      dep[o] = it.low ? d - S.LOW_D : it.aside ? d + Math.sign(S.OTHER.uOther.value.z) * S.LOW_D : d;
       prt[o * 3] = (sx - e) / k;
       prt[o * 3 + 1] = (sy - f) / k;
       prt[o * 3 + 2] = it.low ? 1 : 0;

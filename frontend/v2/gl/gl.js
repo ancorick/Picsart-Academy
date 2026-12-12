@@ -9,7 +9,8 @@
 // The person followed and the room looked at (focus.js), the lesson's wave (lessonwave.js) and the first moments
 // (intro.js: the floor, the walls, the things, the stairs step by step, the people, the plates growing into their
 // places) as the 2D map has them, and so a floor built on a change of floors (floorbuild.js; or the frames faded,
-// floorfade.js), the frame left kept whole (frame). Not in the trial yet: both floors at once.
+// floorfade.js), the frame left kept whole (frame), and both floors at once (both.js: the other floor whole, a storey
+// and the gap between them under or over the one shown, scene.js's OTHER; its people, its things, its ground).
 // (the map's modules are asked for at the address app.js has them at, with the deploy's stamp on it, read from this
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
@@ -17,10 +18,10 @@ const V = new URL(import.meta.url).search;
 const [
   THREE,
   { app },
-  { FEATURES, LQ },
+  { LQ },
   P,
   Pics,
-  { LOWER_PART },
+  B,
   { drawNames },
   S,
   { drawPeople },
@@ -30,6 +31,7 @@ const [
   { drawFocus },
   { introTick },
   In,
+  Both,
 ] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
@@ -46,10 +48,11 @@ const [
   import(`../focus.js${V}`),
   import(`../intro.js${V}`),
   import(`./intro.js${V}`),
+  import(`../both.js${V}`),
 ]);
 const { px } = P,
   { quarterOf, UNDER, FLIGHT } = Pics,
-  { U, buildFloorMeshes, lowerOf, rgbaOf, lapsOf, hopsOf, popsOf } = S;
+  { U, OTHER, buildFloorMeshes, lowerOf, otherOf, rgbaOf, lapsOf, hopsOf, popsOf } = S;
 
 // (the trial draws the full map: the light version asked for by itself is set aside for it)
 if (LQ) {
@@ -57,16 +60,14 @@ if (LQ) {
   url.searchParams.set("lq", "0");
   location.replace(url.href);
 }
-// (what the 2D map paints and the trial does not: off, so nothing waits for it)
-for (const k of ["both"]) FEATURES[k] = false;
-
 let failed = false, // (no WebGL here: the page is being loaded anew without ?gl)
   renderer = null,
   camera = null,
   scene = null,
   glcv = null,
   shown = null,
-  under = null; // the first floor's part, a storey down under the second floor shown
+  under = null, // the first floor's part, a storey down under the second floor shown
+  aside = null; // the other floor whole, both floors at once (both.js)
 const floors = new Map(); // a floor (floor.js) -> its meshes
 const meshesOf = w => {
   let f = floors.get(w);
@@ -125,7 +126,7 @@ function setup() {
   U.uFoldTo.value = 1.2 * app.M;
   // (the first floor's part seen from the second, placed as building.js places it: STRETCH, UNDER, a storey down)
   const M = app.M,
-    [x0, y0, x1, y1] = LOWER_PART[0].map(v => v * M),
+    [x0, y0, x1, y1] = B.LOWER_PART[0].map(v => v * M),
     tol = 0.15 * M;
   U.uFitFrom.value.set(5.1 * M, 16.475 * M, 24.99 * M);
   U.uFitTo.value.set(5.1 * M, (FLIGHT.x0 - UNDER[0]) * M, (24.9 - UNDER[0]) * M);
@@ -140,9 +141,6 @@ function setup() {
   );
   inPart = (i, j) => i > x0 - tol && i < x1 + tol && j > y0 - tol && j < y1 + tol;
   inPartExactly = (i, j) => i > x0 && i < x1 && j > y0 && j < y1;
-  // (both floors at once is not in the trial: its button hidden)
-  const both = /** @type {HTMLElement | null} */ (document.querySelector('[data-floor="both"]'));
-  if (both) both.style.setProperty("display", "none", "important");
   globalThis.__gl = { renderer, scene, camera, floors };
   return true;
 }
@@ -178,6 +176,7 @@ export function draw(t) {
   if (failed || (!renderer && !setup())) return;
   app.frameNo++;
   app.budget = 12; // (pictures.js: a few recoloured pictures a frame)
+  Both.bothTick(); // (both floors at once: a little further apart, or closer)
   // the first moments, or a floor built (intro.js): each thing growing into its place (the plates and the snow read
   // its clock too)
   const coming = introTick();
@@ -194,13 +193,30 @@ export function draw(t) {
     scene.add(f.group);
     shown = f;
   }
-  // the second floor shown: the first floor's part a storey down, seen through the void
-  const one = app.world.n === 2 && app.worlds.get(1),
-    low = one ? lowerOf(meshesOf(one)) : null;
+  // both floors at once (both.js): the other floor whole, a storey and the gap between them under or over the one
+  // shown, as building.js's drawStorey puts it; else, the second floor shown, the first floor's part a storey down,
+  // seen through the void
+  const lift = app.worlds.get(1) && app.worlds.get(2) ? Both.bothLift() : null,
+    other = lift !== null ? app.worlds.get(app.world.n === 2 ? 1 : 2) : null,
+    one = !other && app.world.n === 2 && app.worlds.get(1),
+    low = one ? lowerOf(meshesOf(one)) : null,
+    far = other ? otherOf(meshesOf(other)) : null;
   if (under !== low) {
     if (under) scene.remove(under);
     if (low) scene.add(low);
     under = low;
+  }
+  if (aside !== far) {
+    if (aside) scene.remove(aside);
+    if (far) scene.add(far);
+    aside = far;
+  }
+  if (other) {
+    // (building.js shiftOf and drawStorey: a point of the other floor is where its point moved by UNDER (towards the
+    // first floor, under the second) is on the shown floor's map, a storey and the gap lower (the first) or higher)
+    const k = other.n === 1 ? 1 : -1,
+      up = (B.STOREY + lift / P.ZPX) * -k;
+    OTHER.uOther.value.set(UNDER[0] * app.M * k, UNDER[1] * app.M * k, up, 1);
   }
   // the laptops open where someone sits
   const ms = performance.now();
@@ -209,6 +225,10 @@ export function draw(t) {
   if (one) {
     laptopsInUse(one, ms);
     lapsOf(meshesOf(one), true);
+  }
+  if (other) {
+    laptopsInUse(other, ms);
+    lapsOf(meshesOf(other), 2);
   }
   // a lesson begun on the floor shown: a wave along its room, its things and people hopping (lessonwave.js)
   const waving = waveTick();
@@ -236,9 +256,9 @@ export function draw(t) {
   // (felt's grain laid from where the 2D map lays it: the corner of the camera's space, in device pixels)
   U.uGrainAt.value.set(dpr * (W / 2 - app.cam.x * app.cam.z), dpr * (H / 2 - app.cam.y * app.cam.z));
   U.uViewH.value = h;
-  G.drawGround(coming);
-  drawPeople(scene, t, one ? inPartExactly : null, waving, coming);
-  drawDrawn(scene, t, one ? inPart : null, waving, coming);
+  G.drawGround(coming, other);
+  drawPeople(scene, t, one ? inPartExactly : null, waving, coming, other);
+  drawDrawn(scene, t, one ? inPart : null, waving, coming, other);
   renderer.render(scene, camera);
   // the 2D layer over it: clear, with the rooms' plates and the names
   const ctx = app.ctx;
@@ -247,7 +267,9 @@ export function draw(t) {
   const z = app.cam.z;
   app.base = [dpr * z, dpr * (W / 2 - app.cam.x * z), dpr * (H / 2 - app.cam.y * z)];
   drawFocus(); // (a room or a person looked at closely: focus.js, as building.js draws it)
-  drawNames();
+  // (both floors at once: a plate by each floor in place of the rooms', both.js)
+  if (!Both.bothOn()) drawNames();
+  Both.drawBothPlates();
 }
 
 // The frame as it is on the screen made one picture: the ground's canvas, the card's over it, the 2D layer over them.

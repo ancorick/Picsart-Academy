@@ -20,6 +20,7 @@ const [
   F,
   Fo,
   I,
+  Both,
 ] = await Promise.all([
   import(`../state.js${V}`),
   import(`../projection.js${V}`),
@@ -31,6 +32,7 @@ const [
   import(`../features.js${V}`),
   import(`../focus.js${V}`),
   import(`../intro.js${V}`),
+  import(`../both.js${V}`),
 ]);
 const { PX, ZPX, px } = P,
   { UNDER, img, load, quarterOf } = Pics,
@@ -509,11 +511,35 @@ function paintFloor(w, part, coming = false) {
   if (part) g.restore();
 }
 
+// floor w painted as building.js's drawStorey puts it, against the shown floor: a storey and dy (camera pixels) lower
+// (part: only the first floor's part seen from the second, stretched; else the whole of it)
+function paintStorey(w, dy, part, coming) {
+  const keep = { world: app.world, x: app.cam.x, y: app.cam.y },
+    [sx, sy] = shiftOf(w);
+  app.cam.x -= sx;
+  app.cam.y -= sy + dy;
+  app.world = w;
+  app.lowerMode = part;
+  P.setStretch(part ? B.STRETCH : null);
+  app.setTurn(app.cam.a);
+  try {
+    paintFloor(w, part, coming);
+  } finally {
+    app.lowerMode = false;
+    P.setStretch(null);
+    app.world = keep.world;
+    app.cam.x = keep.x;
+    app.cam.y = keep.y;
+    app.setTurn(app.cam.a);
+  }
+}
+
 /**
  * The ground for this frame (painted again only when something on it changed).
  * @param {boolean} [coming] the first moments going (intro.js): painted anew each frame
+ * @param {any} [other] both floors at once (both.js): the other floor, whole, the gap between them both.js's
  */
-export function drawGround(coming = false) {
+export function drawGround(coming = false, other = null) {
   if (!cv) return;
   const W = app.W,
     H = app.H,
@@ -543,6 +569,7 @@ export function drawGround(coming = false) {
       L.tint,
       Pics.fresh,
       way,
+      other ? Both.bothLift() : "",
     ].join("|");
   if (key === was && !coming) return;
   was = coming ? "" : key;
@@ -553,32 +580,20 @@ export function drawGround(coming = false) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = app.sky;
     g.fillRect(0, 0, w, h);
-    const one = app.worlds.get(1);
-    if (app.world.n === 2 && one) {
-      // (building.js drawStorey: the first floor drawn a storey lower, its centre against the second's)
-      const [sx, sy] = shiftOf(one);
-      app.cam.x -= sx;
-      app.cam.y -= sy + B.STOREY * ZPX;
-      app.world = one;
-      app.lowerMode = true;
-      P.setStretch(B.STRETCH);
-      app.setTurn(app.cam.a);
-      try {
-        paintFloor(one, true, coming && I.introLower());
-      } finally {
-        app.lowerMode = false;
-        P.setStretch(null);
-        app.world = keep.world;
-        app.cam.x = keep.x;
-        app.cam.y = keep.y;
-        app.setTurn(app.cam.a);
-      }
-    }
+    const one = app.worlds.get(1),
+      // (both floors at once: the other a storey and the gap lower (the first) or higher, the first painted first,
+      // the second over it, as building.js)
+      dy = other ? (B.STOREY * ZPX + Both.bothLift()) * (other.n === 1 ? 1 : -1) : 0;
+    if (other && other.n === 1) paintStorey(other, dy, false, false);
+    else if (!other && app.world.n === 2 && one)
+      // (building.js drawStorey: the first floor's part drawn a storey lower, its centre against the second's)
+      paintStorey(one, B.STOREY * ZPX, true, coming && I.introLower());
     paintFloor(app.world, false, coming);
     // the way the person followed is walking, dotted on the floor, under all that stands on it (building.js)
     const [k, e, f] = app.base;
     g.setTransform(k, 0, 0, k, e, f);
     Fo.wayUnder();
+    if (other && other.n === 2) paintStorey(other, dy, false, false);
     // the hour's light over it, as over all the map (building.js)
     if (L.tint) {
       g.setTransform(1, 0, 0, 1, 0, 0);
