@@ -1,0 +1,244 @@
+// A trial: the map drawn by WebGL (three.js), only with ?gl in the address. app.js asks for this module then, and
+// only then (the lines of app.js marked "GL"); without ?gl nothing of it is loaded or run. To take the trial away:
+// this folder and those lines.
+//
+// The floor, its walls and furniture and its people are drawn by the graphics card from the same data (floor.js,
+// crowd.js) and with the same projection as the 2D map (projection.js: a point of the floor to a point of the screen),
+// so the camera, the rooms' plates, the panels, the search, the clicks and the small map work as they are. The plates
+// and the names are drawn on the 2D canvas (#map), now clear, over the card's (#map-gl) under it.
+// Not in the trial: the first moments (the floor built piece by piece), the floors changing with a fade, both floors
+// at once, the hour's sunlight, the snow on the floor's things, the scenes,
+// textures and grain on the furniture, the neon edge, the pictures on the walls; things drawn by hand (the sofa, the
+// vase, the reception) stand as plain boxes.
+// (the map's modules are asked for at the address app.js has them at, with the deploy's stamp on it, read from this
+// module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
+// address is another module, with a state of its own)
+const V = new URL(import.meta.url).search;
+const [THREE, { app }, { FEATURES, LQ }, P, Pics, { LOWER_PART }, { drawNames }, S, { drawPeople }] = await Promise.all(
+  [
+    import(`./three.min.js${V}`),
+    import(`../state.js${V}`),
+    import(`../features.js${V}`),
+    import(`../projection.js${V}`),
+    import(`../pictures.js${V}`),
+    import(`../building.js${V}`),
+    import(`../names.js${V}`),
+    import(`./scene.js${V}`),
+    import(`./people.js${V}`),
+  ],
+);
+const { px } = P,
+  { quarterOf, load, img, UNDER, FLIGHT } = Pics,
+  { U, floorU, buildFloorMeshes, lowerOf, rgbaOf } = S;
+
+// (the trial draws the full map: the light version asked for by itself is set aside for it)
+if (LQ) {
+  const url = new URL(location.href);
+  url.searchParams.set("lq", "0");
+  location.replace(url.href);
+}
+// (what the 2D map paints and the trial does not: off, so nothing waits for it)
+for (const k of ["floorFade", "floorBuild", "intro", "both", "lessonWave", "scenes", "life", "stairSteps"])
+  FEATURES[k] = false;
+
+let failed = false, // (no WebGL here: the page is being loaded anew without ?gl)
+  renderer = null,
+  camera = null,
+  scene = null,
+  glcv = null,
+  shown = null,
+  under = null; // the first floor's part, a storey down under the second floor shown
+const floors = new Map(); // a floor (floor.js) -> its meshes
+const meshesOf = w => {
+  let f = floors.get(w);
+  if (!f) {
+    const t0 = performance.now();
+    f = buildFloorMeshes(w);
+    floors.set(w, f);
+    console.info(`[gl] floor ${w.n}: ${f.vertices} vertices, made in ${(performance.now() - t0).toFixed(0)} ms`);
+  }
+  return f;
+};
+// a point of the first floor (tiles) in its part seen from the second, with some room round it (building.js)
+let inPart = null;
+
+function setup() {
+  glcv = document.createElement("canvas");
+  glcv.id = "map-gl";
+  glcv.setAttribute("aria-hidden", "true");
+  Object.assign(glcv.style, {
+    position: "fixed",
+    inset: "0",
+    width: "100%",
+    height: "100%",
+    display: "block",
+    pointerEvents: "none",
+  });
+  app.cv.before(glcv);
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: glcv, antialias: true, powerPreference: "high-performance" });
+  } catch (e) {
+    // (no WebGL here: the page as it always is)
+    console.error("[gl] no WebGL:", e);
+    const url = new URL(location.href);
+    url.searchParams.delete("gl");
+    location.replace(url.href);
+    failed = true;
+    return false;
+  }
+  renderer.setPixelRatio(1);
+  // (three.js keeps a colour in linear light and gives it back as sRGB when it clears: the sky as written)
+  renderer.setClearColor(new THREE.Color(app.sky));
+  camera = new THREE.Camera();
+  scene = new THREE.Scene();
+  U.uWallH.value = app.WALL_H;
+  U.uBackH.value = app.BACK_H;
+  U.uFoldTo.value = 1.2 * app.M;
+  // (the first floor's part seen from the second, placed as building.js places it: STRETCH, UNDER, a storey down)
+  const M = app.M,
+    [x0, y0, x1, y1] = LOWER_PART[0].map(v => v * M),
+    tol = 0.15 * M;
+  U.uFitFrom.value.set(5.1 * M, 16.475 * M, 24.99 * M);
+  U.uFitTo.value.set(5.1 * M, (FLIGHT.x0 - UNDER[0]) * M, (24.9 - UNDER[0]) * M);
+  U.uUnder.value.set(UNDER[0] * M, UNDER[1] * M, -app.BACK_H);
+  U.uPart.value.set(x0, y0, x1, y1);
+  inPart = (i, j) => i > x0 - tol && i < x1 + tol && j > y0 - tol && j < y1 + tol;
+  // (both floors at once is not in the trial: its button hidden)
+  const both = /** @type {HTMLElement | null} */ (document.querySelector('[data-floor="both"]'));
+  if (both) both.style.setProperty("display", "none", "important");
+  load("tex-floor-oak");
+  load("tex-kitchen-tile");
+  globalThis.__gl = { renderer, scene, floors };
+  return true;
+}
+
+// the floor's boards and the kitchen's tiles, once they are here
+function floorTextures() {
+  const set = (name, k, key) => {
+    if (floorU.uHas.value[k] || !img[name]) return;
+    const tex = new THREE.Texture(img[name]);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    floorU[key].value = tex;
+    floorU.uHas.value[k] = 1;
+    // (as the 2D map lays them: about one picture's pixel to a pixel of the screen at zoom 1, some 42 of them a tile)
+    floorU.uRepeat.value[k] = img[name].width / 42;
+  };
+  set("tex-floor-oak", "x", "uOak");
+  set("tex-kitchen-tile", "y", "uTile");
+}
+
+/** A frame, in place of building.js's draw. @param {number} t seconds */
+export function draw(t) {
+  if (failed || (!renderer && !setup())) return;
+  app.frameNo++;
+  app.budget = 12; // (pictures.js: a few recoloured pictures a frame)
+  app.setTurn(app.cam.a);
+  const W = app.W,
+    H = app.H,
+    dpr = app.dpr,
+    w = Math.round(W * dpr),
+    h = Math.round(H * dpr);
+  if (glcv.width !== w || glcv.height !== h) renderer.setSize(w, h, false);
+  const f = meshesOf(app.world);
+  if (shown !== f) {
+    if (shown) scene.remove(shown.group);
+    scene.add(f.group);
+    shown = f;
+  }
+  // the second floor shown: the first floor's part a storey down, seen through the void
+  const one = app.world.n === 2 && app.worlds.get(1),
+    low = one ? lowerOf(meshesOf(one)) : null;
+  if (under !== low) {
+    if (under) scene.remove(under);
+    if (low) scene.add(low);
+    under = low;
+  }
+  // (projection.js's turn now: read off the module, as it changes)
+  U.uVC.value = P.VC;
+  U.uVS.value = P.VS;
+  U.uCX.value = P.CX;
+  U.uCY.value = P.CY;
+  U.uCamX.value = app.cam.x;
+  U.uCamY.value = app.cam.y;
+  U.uZoom.value = app.cam.z;
+  U.uW.value = W;
+  U.uH.value = H;
+  // the hour's light over all of it, as building.js lays it (a cool dusk at night)
+  const tint = app.lightNow().tint,
+    tv = tint ? rgbaOf(tint) : [255, 255, 255];
+  U.uTint.value.set(tv[0] / 255, tv[1] / 255, tv[2] / 255);
+  floorTextures();
+  drawPeople(scene, t, one ? inPart : null);
+  renderer.render(scene, camera);
+  // the 2D layer over it: clear, with the rooms' plates and the names
+  const ctx = app.ctx;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, app.cv.width, app.cv.height);
+  const z = app.cam.z;
+  app.base = [dpr * z, dpr * (W / 2 - app.cam.x * z), dpr * (H / 2 - app.cam.y * z)];
+  drawNames();
+}
+
+/**
+ * The view of the floor for the camera now, in place of view.js's currentView: what the modules beside app.js read
+ * of it (its box on the screen, the rooms' plates), and none of the 2D shapes.
+ */
+export function view() {
+  const w = app.world,
+    L = w.L,
+    M = app.M;
+  app.setTurn(app.cam.a);
+  const bb = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const r of L.rooms) {
+    if (!(r.w > 0) || !(r.d > 0)) continue;
+    for (const [x, y] of [
+      [r.i0, r.j0],
+      [r.i0 + r.w, r.j0],
+      [r.i0 + r.w, r.j0 + r.d],
+      [r.i0, r.j0 + r.d],
+    ])
+      for (const zz of [0, app.BACK_H]) {
+        const [sx, sy] = px(x, y, zz);
+        if (sx < bb[0]) bb[0] = sx;
+        if (sy < bb[1]) bb[1] = sy;
+        if (sx > bb[2]) bb[2] = sx;
+        if (sy > bb[3]) bb[3] = sy;
+      }
+  }
+  // (one plate per name, as view.js makes them)
+  const named = L.rooms.filter(r => (r.label || r.card) && !r.noName),
+    keep = new Map();
+  for (const r of named) if (!keep.has(r.name) || (r.sub && !keep.get(r.name).sub)) keep.set(r.name, r);
+  const names = named
+    .filter(r => keep.get(r.name) === r)
+    .map(r => {
+      const [x, y] = r.label || [r.i0 + r.w / 2, r.j0 + r.d / 2];
+      return {
+        at: px(x, y, 0),
+        key: r.name,
+        name: r.name,
+        plan: r.caption || r.plan || "",
+        hue: r.tint ? r.tint.slice(0, 7) : "#ffffff",
+        plain: /staff only/i.test(`${r.caption || r.plan || ""} ${r.name || ""}`),
+      };
+    });
+  for (const m of w.marks)
+    names.push({ at: px(m.x * M, m.y * M, m.z * M), name: m.name, plan: "", hue: "#fbbf24", plain: true });
+  return {
+    a: app.cam.a,
+    q: quarterOf(app.cam.a),
+    shapes: [],
+    ground: [],
+    rugs: [],
+    names,
+    bb,
+    exact: true,
+    grid: null,
+    after: [],
+    rim: null,
+    made: performance.now(),
+  };
+}

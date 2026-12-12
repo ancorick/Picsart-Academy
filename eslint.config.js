@@ -12,6 +12,7 @@ export default defineConfig([
     "docs/",
     "screenshots/",
     "frontend/piecesV2/",
+    "frontend/v2/gl/three.min.js", // (the WebGL trial's three.js, built)
   ]),
   js.configs.recommended,
   { languageOptions: { ecmaVersion: "latest", sourceType: "module" } },

@@ -42,6 +42,16 @@ import { office, syncLessons } from "./lessons.js";
 import { nameTeachers, watchSchedule } from "./teachers.js";
 import { setupTimeBox } from "./timebox.js";
 import { editors, adminOpen, applyCustom, drawEditing, setupAdmin } from "./admin.js";
+// GL: ?gl in the address, the map drawn by WebGL, a trial (gl/gl.js); nothing of it is loaded without ?gl. The lines
+// marked GL and the folder gl/ make the whole of it. (Asked for with this module's own stamp, tools/stamp.mjs: gl/
+// then asks for the map's modules at their addresses. Until it has come, the frames are the 2D map's.)
+const GL_ASKED = new URLSearchParams(location.search).has("gl");
+let GL = null;
+if (GL_ASKED)
+  import(`./gl/gl.js${new URL(import.meta.url).search}`).then(
+    m => (GL = m),
+    e => console.error("[gl]", e),
+  );
 // what the modules beside app.js read of it, and change (state.js)
 share({
   BACK_H: () => BACK_H,
@@ -133,7 +143,7 @@ const Z_MAX = 5;
 
 const cv = /** @type {HTMLCanvasElement} */ (document.getElementById("map")),
   // (the light version: the floor is a picture of its own under this canvas, which then holds only the names)
-  ctx = cv.getContext("2d", { alpha: LQ }),
+  ctx = cv.getContext("2d", { alpha: LQ || GL_ASKED }), // GL: clear, over the trial's canvas
   tip = /** @type {HTMLElement} */ (document.querySelector(".tip"));
 let W = 0,
   H = 0,
@@ -323,10 +333,13 @@ function frame(now) {
   if (pendingCustom) applyCustom();
   for (const w of worlds.values()) w.crowd.step(dt);
   flightSteps(dt);
-  view = currentView();
+  view = GL ? GL.view() : currentView(); // GL
   camera.settle(dt);
-  draw(now / 1000);
-  if (!boot && cam.a === cam.aTo && !pendingCustom) bakeSome(2); // (the next quarters' pictures, ahead: view.js)
+  // GL: the trial's frame in place of the 2D one
+  if (GL) GL.draw(now / 1000);
+  else draw(now / 1000);
+  // (the next quarters' pictures, ahead: view.js; GL: not)
+  if (!GL_ASKED && !boot && cam.a === cam.aTo && !pendingCustom) bakeSome(2);
   drawEditing();
   fadeOver(cv, ctx, sky, now); // a floor changing: floorfade.js
   drawLeft(ctx, cam, W, H, dpr); // (or built: the frame of the floor left going, floorbuild.js)
@@ -352,7 +365,7 @@ let pace = [],
   slowRuns = 0,
   paceFrom = 0;
 function watchPace(now, gap) {
-  if (LQ || !lightByItself || boot) return;
+  if (GL_ASKED || LQ || !lightByItself || boot) return; // GL: not
   if (!paceFrom) paceFrom = now + 3500; // (after the first moments)
   if (document.hidden || gap > 250) pace = [];
   // (nor with both floors at once, both.js: two floors drawn are not the map's usual pace)
@@ -403,7 +416,7 @@ function setFloor(n) {
   world = worldOf(n);
   view = null;
   cam.a = cam.aTo = Math.round(cam.aTo / (Math.PI / 2)) * (Math.PI / 2);
-  view = currentView();
+  view = GL ? GL.view() : currentView(); // GL
   fitView(true);
   if (built) beginBuild(cam, camera, { W, H, from: marksWere, to: floorOneMarks(), up: n === 2, stand: inPart });
   else if (changing) aimFade(floorOneMarks(), dpr);
@@ -516,7 +529,7 @@ try {
 setFloor(start);
 requestAnimationFrame(frame);
 watchSchedule(); // the teachers' names and the schedule kept fresh: teachers.js
-setTimeout(prewarm, 4000);
+if (!GL_ASKED) setTimeout(prewarm, 4000); // GL: not
 // (the site's checks, tools/check.mjs: with ?test in the address the page lets them see its insides and set the camera)
 if (new URLSearchParams(location.search).has("test"))
   globalThis.__office = {

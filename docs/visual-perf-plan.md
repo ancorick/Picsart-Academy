@@ -90,3 +90,36 @@ open logs, focus back from the admin panel's × and the "more" menu, `inert` und
 visit's card waiting while focused, the teacher's name a bigger target, names for six /admin/ fields, room under the
 /admin/ bar for the focus, poses asked ahead no longer remaking the views.
 | Cache headers on real Vercel (preview of f756f8b) | page `no-cache` + ETag; stamped js, css, webp `max-age=31536000, immutable`; `/_vercel/insights/script.js` keeps Vercel's own `max-age=2678400` (our rule does not reach it) |
+
+## WebGL trial (`?gl`, branch `spike/webgl`)
+
+Why: a frame of a camera turn rebuilds and re-sorts the whole floor on the CPU (`view.js` `currentView` → `buildView`
+for every angle, `order.js` pair by pair) and repaints some 21 000 fills. A graphics card does the same with a depth
+buffer and a few draw calls.
+
+What: `frontend/v2/gl/` (three.js 0.187, MIT, only what is used, built and minified: 520 KB, 133 KB gzipped) draws the
+floor's solids, the floors and the people from the same data and with the same projection as the 2D map
+(`projection.js`), so the camera, the plates, the panels, the search, the clicks and the small map stay as they are.
+The lighting of the faces, the walls rising at the back, the cut-away parts folding and the first floor's part seen
+from the second are done in the vertex shader. Only with `?gl` in the address: `app.js` asks for `gl/gl.js` then (the
+lines marked `GL`), nothing of it is loaded otherwise; the main page's 91 preloaded modules are unchanged. To remove
+it: the folder, the `GL` lines of `app.js`, one line each in `eslint.config.js` and `.prettierignore`.
+
+Not in the trial: the first moments, the floors' fade or build, both floors at once, sunlight on the floor, textures
+and grain on things, the neon edge, what hangs on the walls (windows, posters), the halo, the scenes; things drawn by
+hand (the sofa, the cooler, the vase, the reception) stand as plain boxes.
+
+Measured: headless Chrome with the real GPU (ANGLE D3D11, RTX 5050), 1440×900, four quarter turns, two runs each; the
+display caps a frame at ~7 ms. A floor made for the card in 50–60 ms (150 000 vertices) once.
+
+| | 2D | WebGL |
+|---|---|---|
+| Standing frame, p50 / p90 | 7 / 14 ms | 7 / 7 ms |
+| Turning: p90 / p95 / longest | 28–35 / 35 / 35–77 ms | 7 / 7 / 7 ms |
+| Turning: frames over 33 ms | 26–49 | 0 |
+| Turning: frames in the same time | 375–428 | 807 |
+| CPU ×4 slower (a phone's): standing p50 | 28 ms | 7 ms |
+| CPU ×4: turning p50 / p90 / longest | 35–42 / 132–160 / 215 ms | 7 / 7 / 21–49 ms |
+| CPU ×4: turning, frames over 33 ms | 50–61 | 0–3 |
+
+A phone's own GPU is not measured here (the CPU slowed, the GPU the computer's).
