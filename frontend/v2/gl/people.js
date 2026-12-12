@@ -26,6 +26,7 @@ const [
   C,
   Sc,
   In,
+  { rel, fpOf },
 ] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
@@ -40,6 +41,7 @@ const [
   import(`../colour.js${V}`),
   import(`./scenes.js${V}`),
   import(`./intro.js${V}`),
+  import(`../order.js${V}`),
 ]);
 const { ROBOT_H, PX, px } = P,
   { picture, quarterOf } = Pics,
@@ -168,11 +170,20 @@ function textureOf(pic) {
 // the chair they sit on is under them and not over them; lifted uUp camera pixels on the screen, not in depth
 // (building.js draws a person hopping in their place among the rest). Their edges blended over what is behind them,
 // so the people are drawn from the farthest to the nearest (renderOrder). (Seen a storey down: CLIP.)
+// A picture so placed is a flat sheet across the camera's way, wider than the person: by a wall it went into the wall,
+// one side of it showing through the wall in front of the person, the other cut by the wall behind them, at a wall's
+// end and where two walls meet above all. So, as the 2D map puts a person whole in front of a wall or behind it
+// (order.js's rel), the walls near a person are told of (wallsBy, uWall: each a box on the floor, x0 y0 x1 y1; uWallK.x
+// 1: the person in front of it, -1: behind it; .y its foot): where a point of the picture's ray goes through such a
+// wall, the picture stays on its own side of where the ray meets the wall first, in depth.
+const WALL_N = 8;
 const PERSON_VS = /* glsl */ `
 uniform vec3 uFoot;
 uniform vec4 uRect;
 uniform float uFlip, uUp;
 varying vec2 vUv;
+varying vec2 vCam;
+varying float vNdc;
 ${PROJECT}
 void main() {
   vec2 c = position.xy;
@@ -182,17 +193,57 @@ void main() {
   vUv = vec2(uFlip > 0.5 ? 1.0 - c.x : c.x, 1.0 - c.y);
   vec3 q = camOf(p);
   gl_Position = clipOf(vec2(q.x, q.y - uUp), q.z);
+  vCam = q.xy;
+  vNdc = gl_Position.z;
 }`;
 const PERSON_FS = /* glsl */ `
 uniform sampler2D uMap;
 uniform vec3 uTint;
+uniform vec4 uWall[${WALL_N}];
+uniform vec4 uWallK[${WALL_N}];
+uniform float uWalls;
 varying vec2 vUv;
+varying vec2 vCam;
+varying float vNdc;
 ${CLIP}
+// the depth (as camOf's) of the picture here, kept on its side of the walls told of
+float bySide(float d) {
+  // (the ray through this point of camera space: the point of the floor plan it passes at the height z, p0 + dp z)
+  float a = vCam.x / 30.0;
+  vec2 p0 = planOf(a, vCam.y / 15.0), dp = planOf(a, (vCam.y + 24.0) / 15.0) - p0;
+  for (int k = 0; k < ${WALL_N}; k++) {
+    if (float(k) >= uWalls) break;
+    vec4 b = uWall[k], m = uWallK[k];
+    float lo = m.y, hi = 1e5;
+    if (abs(dp.x) < 1e-5) {
+      if (p0.x < b.x || p0.x > b.z) continue;
+    } else {
+      float t0 = (b.x - p0.x) / dp.x, t1 = (b.z - p0.x) / dp.x;
+      lo = max(lo, min(t0, t1));
+      hi = min(hi, max(t0, t1));
+    }
+    if (abs(dp.y) < 1e-5) {
+      if (p0.y < b.y || p0.y > b.w) continue;
+    } else {
+      float t0 = (b.y - p0.y) / dp.y, t1 = (b.w - p0.y) / dp.y;
+      lo = max(lo, min(t0, t1));
+      hi = min(hi, max(t0, t1));
+    }
+    if (hi < lo) continue;
+    // (where the ray goes into the wall from the camera's side: the highest point of it in the wall)
+    float dw = (vCam.y + 24.0 * hi) / 15.0 + 1.25 * hi;
+    d = m.x > 0.0 ? max(d, dw + 0.08) : min(d, dw - 0.02);
+  }
+  return d;
+}
 void main() {
   if (outside()) discard;
   // (a level of detail a little finer than the card picks: as sharp as pictures.js sized, which the 2D map draws)
   vec4 c = texture2D(uMap, vUv, -0.6);
   if (c.a < 0.02) discard;
+  float z = vNdc;
+  if (uWalls > 0.5) z = -bySide(-z * 400.0) / 400.0;
+  gl_FragDepth = 0.5 * z + 0.5;
   gl_FragColor = vec4(c.rgb * uTint, c.a);
 }`;
 const quad = new THREE.BufferGeometry();
@@ -213,6 +264,9 @@ function personMesh(bias) {
       uFlip: { value: 0 },
       uUp: { value: 0 },
       uMap: { value: null },
+      uWall: { value: Array.from({ length: WALL_N }, () => new THREE.Vector4()) },
+      uWallK: { value: Array.from({ length: WALL_N }, () => new THREE.Vector4()) },
+      uWalls: { value: 0 },
     },
     vertexShader: PERSON_VS,
     fragmentShader: PERSON_FS,
@@ -457,6 +511,102 @@ function depthOf(i, j, z, low, aside = false) {
   return dx * P.VC - dy * P.VS + (dx * P.VS + dy * P.VC) + 1.25 * z + push;
 }
 
+// ---------- the walls by a person (PERSON_FS's uWall) ----------
+// A floor's walls and glass as order.js's rel takes them (shapes.js's boxShape and paneShape: a thin one stands on its
+// middle line and is a building plane), each with its box on the floor (b: x0 y0 x1 y1 z0; a pane with its frame), in
+// cells of WALL_CELL tiles round them out to WALL_R: how near a wall is told of (a person's picture reaches some 0.7
+// of a tile to either side of them).
+const WALL_R = 1.2,
+  WALL_CELL = 2;
+const wallCell = (i, j) => Math.floor(i / WALL_CELL) * 65536 + Math.floor(j / WALL_CELL);
+const wallSets = new Map(); // floor -> { solids, list, grid }
+function wallsOf(w) {
+  const kept = wallSets.get(w);
+  if (kept && kept.solids === w.solids) return kept;
+  const list = [],
+    grid = new Map(),
+    thin = (lo, hi) => (hi - lo < 0.3 ? [(lo + hi) / 2 - 0.01, (lo + hi) / 2 + 0.01] : [lo, hi]);
+  for (const s of w.solids) {
+    let b, fp, plane;
+    if (s.kind === "box" && (s.wall || s.glass)) {
+      const [x0, y0, x1, y1, z0, z1] = s.b,
+        dx = x1 - x0,
+        dy = y1 - y0,
+        [fx0, fx1] = thin(x0, x1),
+        [fy0, fy1] = thin(y0, y1);
+      b = [x0, y0, x1, y1, z0];
+      fp = fpOf(fx0, fy0, fx1, fy1, z0, z1);
+      plane =
+        dx < 0.3 && dy > 2 * dx
+          ? { ax: 0, c: (x0 + x1) / 2, lo: y0, hi: y1 }
+          : dy < 0.3 && dx > 2 * dy
+            ? { ax: 1, c: (y0 + y1) / 2, lo: x0, hi: x1 }
+            : null;
+    } else if (s.kind === "pane") {
+      const h = s.t / 2 + 0.005 * app.M,
+        z0 = s.z0 || 0,
+        z1 = s.z1 || app.WALL_H; // (one that rises at the back has none: as high as a wall at least)
+      b = s.ax === 1 ? [s.lo, s.c - h, s.hi, s.c + h, z0] : [s.c - h, s.lo, s.c + h, s.hi, z0];
+      fp =
+        s.ax === 1
+          ? fpOf(s.lo, s.c - 0.01, s.hi, s.c + 0.01, z0, z1)
+          : fpOf(s.c - 0.01, s.lo, s.c + 0.01, s.hi, z0, z1);
+      plane = { ax: s.ax, c: s.c, lo: s.lo, hi: s.hi };
+    } else continue;
+    const k = list.length;
+    list.push({ b, fp, plane, fpE: s.wall ? 0.12 : 0, d: 0 });
+    for (let ci = Math.floor((b[0] - WALL_R) / WALL_CELL); ci <= Math.floor((b[2] + WALL_R) / WALL_CELL); ci++)
+      for (let cj = Math.floor((b[1] - WALL_R) / WALL_CELL); cj <= Math.floor((b[3] + WALL_R) / WALL_CELL); cj++) {
+        const key = ci * 65536 + cj;
+        let a = grid.get(key);
+        if (!a) grid.set(key, (a = []));
+        a.push(k);
+      }
+  }
+  const set = { solids: w.solids, list, grid };
+  wallSets.set(w, set);
+  return set;
+}
+/**
+ * The walls near a person that the 2D map puts surely in front of them or behind them (order.js's order: rel of the
+ * wall and the person's column, a thin one while they sit), the nearest WALL_N: [box, side] (side 1: the person in
+ * front). Kept while they stand where they stood and the camera's turn is the same.
+ * @param {any} rb @param {any} w their floor
+ */
+function wallsBy(rb, w) {
+  const sit = !!((rb.sitAt && !rb.moving) || rb.scoot),
+    z = rb.z || 0,
+    a = app.cam.a;
+  const c = rb.glWalls;
+  if (c && c.w === w && c.a === a && c.i === rb.i && c.j === rb.j && c.z === z && c.sit === sit) return c.list;
+  const W = wallsOf(w),
+    r = sit ? 0.06 : 0.22,
+    me = { fp: fpOf(rb.i - r, rb.j - r, rb.i + r, rb.j + r, z, z + 3.2), d: 0 },
+    near = [];
+  for (const k of W.grid.get(wallCell(rb.i, rb.j)) || []) {
+    const s = W.list[k],
+      [x0, y0, x1, y1] = s.b,
+      far = Math.hypot(Math.max(x0 - rb.i, 0, rb.i - x1), Math.max(y0 - rb.j, 0, rb.j - y1));
+    if (far > WALL_R) continue;
+    const q = rel(s, me);
+    if (q === 2 || q === -2) near.push([far, s.b, q === 2 ? -1 : 1]);
+  }
+  near.sort((p, q) => p[0] - q[0]);
+  const list = near.slice(0, WALL_N).map(([, b, side]) => [b, side]);
+  rb.glWalls = { w, a, i: rb.i, j: rb.j, z, sit, list };
+  return list;
+}
+/** @param {any} u a person's uniforms @param {any[] | null} list wallsBy's */
+function setWalls(u, list) {
+  const n = list ? list.length : 0;
+  u.uWalls.value = n;
+  for (let k = 0; k < n; k++) {
+    const [b, side] = list[k];
+    u.uWall.value[k].set(b[0], b[1], b[2], b[3]);
+    u.uWallK.value[k].set(side, b[4], 0, 0);
+  }
+}
+
 const meshes = new Map(); // person -> { body, halo }
 let added = null; // the scene the people are in
 
@@ -553,6 +703,10 @@ export function drawPeople(scene, t, part, waving, coming = false, other = null)
     if (aside) u.uOther.value.copy(o);
     else u.uOther.value.set(0, 0, 0, 0);
     u.uUp.value = up;
+    // (the walls by them: of the floor shown, standing on it; on the flight, seen a storey down or of the other floor,
+    // none)
+    const walls = lower || fly || aside ? null : wallsBy(rb, wr);
+    setWalls(u, walls);
     const d = depthOf(rb.i, rb.j, rb.z, lower, aside);
     drawn.push([body, d]);
     // the avatar's halo over the head, floating slowly up and down (each one in its own time), as paint.js
@@ -574,6 +728,7 @@ export function drawPeople(scene, t, part, waving, coming = false, other = null)
       hu.uLower.value = u.uLower.value;
       hu.uOther.value.copy(u.uOther.value);
       hu.uUp.value = up;
+      setWalls(hu, walls);
       drawn.push([halo, d + 1e-3]);
     } else if (m.halo) m.halo.visible = false;
     const [x, y] = rb.at;

@@ -1012,10 +1012,14 @@ function paneOf(s, B) {
         b = side * (h + 0.05 * M);
       slab(B.opaque, 1, d.u - 0.0125 * M, d.u + 0.0125 * M, d.z0, d.z1, Math.min(a, b), Math.max(a, b), FRAME);
     }
-  // the glass, the bands in it (their face to the camera only, as light from either side: 0.97)
-  const glass = cssOf(s.tint);
+  // the glass, the bands in it (their face to the camera only, as light from either side: 0.97). The glass not where
+  // the end posts and the top rail are, which stand round it (shapes.js draws it first, the frame over it): its ends
+  // and its top there were faces of theirs, tinted and edged in pale blue over them
+  const glass = cssOf(s.tint),
+    g0 = lo + (s.ends || 0),
+    g1 = hi - (s.ends || 0);
   glass[3] = s.alpha;
-  slab(B.clear, 1, lo, hi, z0, 1e6, -h, h, glass, {
+  slab(B.clear, 2, g0, g1, z0, 1e6, -h, h, glass, {
     line: { L: B.clearLines, c: lineOf(GLASS_LINE, s.alpha), sides: true, topMask: 15 },
   });
   for (const b of s.bands) {

@@ -32,7 +32,7 @@ function guess(a, b) {
   if (Math.abs(da - db) > 1e-6) return da < db ? -1 : 1;
   return A[4] + A[5] <= B[4] + B[5] ? -1 : 1;
 }
-function rel(a, b) {
+export function rel(a, b) {
   // (what stands under a flight of stairs, the counter, is behind all of that flight, however the camera turns: their
   // boxes overlap in height, the slope between them is not a box)
   const sa = a.src,
