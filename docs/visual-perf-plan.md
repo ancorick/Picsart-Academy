@@ -53,4 +53,40 @@ Render did not answer within 8 s on a cold start (the map does not wait for it).
 
 ## Results
 
-Filled in at the end of each stage (see the report in the conversation).
+### Stage 2: the panels (68165c4, f756f8b)
+
+Checked in headless Chrome on a local copy (the baseline copy beside it), each by script and screenshot.
+
+| What | Before → after |
+|---|---|
+| The lessons' card under the admin panel (1024×768) | 688–1008 px under the panel's 648–1008 px, blurred → hidden while the panel is open |
+| The logs reaching the lessons' card (700 px) | overlap (logs to 376 px, the card from 364 px) → the card hidden while they are open |
+| The settings' card and the other panels (keyboard) | both open at once → one at a time, all four pairs |
+| The keyboard's ring against the dark glass | 1.19–1.44:1 → 8.56:1 (3:1 needed) |
+| Touch targets on a phone (390 px), measured by `elementFromPoint` | 34–38 px → 44–45 px; the panels' own 28–38 px → 44–45 px |
+| The same at 360 px | 42–43×45 px, one row with any day and time chosen (14 tried) |
+| The "more" button with the logs or the admin panel open under it (phone) | no sign → tinted in that panel's colour |
+| The first visit's card, 1200×520 with the small map | top at −60 px → 16 px (the rest by a scroll) |
+| /admin/ text below WCAG AA (every shown text and placeholder) | sign-in 3 of 8 → 0 (lightest 2.82 → 5.57:1); the panel's tabs and form 80 of 312 → 0 (2.57 → 5.07:1) |
+| /admin/ sign-in card slow to come | not the page: its fade is 0.2 s; it waits for the schedule service (`/api/meta`), seconds on Render's cold start |
+| Map names through the logs panel | not reproduced since the dark glass (52cfab0) |
+
+`node tools/check.mjs` 16/16 before and after; eslint, tsc, prettier clean.
+
+### Stage 3: the reviews (design, accessibility, speed)
+
+Three independent read-only reviews of `features..HEAD`; each finding checked in the code or the browser before a fix.
+
+| What | Before → after |
+|---|---|
+| Inactive rows on /admin/ (the whole row at half opacity) | 348 of 696 texts below AA, 2.49:1 → 0, 5.97:1 (the row's words the muted grey instead) |
+| /admin/ on a phone (390 px): controls | measured after: buttons, fields, the combo's arrow, the boxes' rows 44 px; «← Карта» 74×32 → 74×44 |
+| /admin/ tabs on a phone | the last tab cut at the edge → two by two, all four inside 390 px |
+| A panel shut by Escape or its × (settings, time, logs) | the focus lost to the page → back on the panel's button (the "more" one on a phone) |
+| Fields in hand on the map (admin panel, time box) | `rgb(129 140 248 / 0.25)` 3 px → `#a5b4fc` 2 px, solid |
+
+Not kept (not checked in time, reverted): the lessons' card hidden whole at 601–760 px, the settings' button under the
+open logs, focus back from the admin panel's × and the "more" menu, `inert` under the phone's lessons sheet, the first
+visit's card waiting while focused, the teacher's name a bigger target, names for six /admin/ fields, room under the
+/admin/ bar for the focus, poses asked ahead no longer remaking the views.
+| Cache headers on real Vercel (preview of f756f8b) | page `no-cache` + ETag; stamped js, css, webp `max-age=31536000, immutable`; `/_vercel/insights/script.js` keeps Vercel's own `max-age=2678400` (our rule does not reach it) |

@@ -982,3 +982,66 @@ input::placeholder {
 .say-del:hover {
   background: rgb(248 113 113 / 0.14);
 }
+/* a row turned off: its words the muted grey, not the whole row faded to half (faded on the dark, its grey lines fell to
+   2.5:1) */
+.list tr.off td {
+  opacity: 1;
+  color: var(--muted);
+}
+.list tr.off input {
+  color: var(--muted);
+}
+/* the field in hand: a ring of the tab's pale colour (the faint one before was hardly seen on the dark) */
+input:focus,
+select:focus {
+  box-shadow: 0 0 0 2px rgb(var(--hue-deep) / 0.9);
+}
+
+/* a phone: the controls of a finger's size (44 px), the boxes' rows too; the tabs two by two, none cut at the edge */
+@media (max-width: 640px) {
+  button,
+  button.small,
+  .login button,
+  input:not([type="checkbox"]),
+  .login input,
+  select,
+  .top .back {
+    height: 44px;
+  }
+  label.check {
+    min-height: 44px;
+  }
+  .say-del,
+  .say-del:hover,
+  .combo-arrow,
+  .combo-arrow:hover {
+    width: 44px;
+    height: 44px;
+  }
+  .combo-arrow,
+  .combo-arrow:hover {
+    right: 0;
+  }
+  .combo > input {
+    padding-right: 44px;
+  }
+  .combo-arrow::before {
+    left: 17px;
+    top: 16px;
+  }
+  .combo:has(.combo-list:not([hidden])) .combo-arrow::before {
+    top: 20px;
+  }
+}
+@media (max-width: 520px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+    border-radius: 24px;
+  }
+  .tabs button {
+    height: 44px;
+    justify-content: center;
+  }
+}
