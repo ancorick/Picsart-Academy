@@ -105,9 +105,13 @@ from the second are done in the vertex shader. Only with `?gl` in the address: `
 lines marked `GL`), nothing of it is loaded otherwise; the main page's 91 preloaded modules are unchanged. To remove
 it: the folder, the `GL` lines of `app.js`, one line each in `eslint.config.js` and `.prettierignore`.
 
-Not in the trial: the first moments, the floors' fade or build, both floors at once, sunlight on the floor, textures
-and grain on things, the neon edge, what hangs on the walls (windows, posters), the halo, the scenes; things drawn by
-hand (the sofa, the cooler, the vase, the reception) stand as plain boxes.
+At first the trial left out a good deal (the first moments, the floors' fade or build, both floors at once, textures
+and grain, the neon edge, what hangs on the walls, the halo, the scenes, the things drawn by hand). Since then
+(2026-12-12, up to 010f277) all of that is drawn as the 2D map draws it, compared frame by frame against the 2D map
+on one clock (headless Chrome, each frame 1/60 s of a clock of its own): the first moments, the first floor's part seen
+from the second coming with them, the floors built or faded on a change (the frame left kept whole: the ground's
+canvas, the card's, the 2D layer), and both floors at once (the other floor whole, a storey and the gap away, its
+people, its things and its ground, the plate by each floor). `tools/check.mjs`: all good.
 
 Measured: headless Chrome with the real GPU (ANGLE D3D11, RTX 5050), 1440×900, four quarter turns, two runs each; the
 display caps a frame at ~7 ms. A floor made for the card in 50–60 ms (150 000 vertices) once.
@@ -121,5 +125,17 @@ display caps a frame at ~7 ms. A floor made for the card in 50–60 ms (150 000 
 | CPU ×4 slower (a phone's): standing p50 | 28 ms | 7 ms |
 | CPU ×4: turning p50 / p90 / longest | 35–42 / 132–160 / 215 ms | 7 / 7 / 21–49 ms |
 | CPU ×4: turning, frames over 33 ms | 50–61 | 0–3 |
+
+Both floors at once (both.js), the same machine, four quarter turns (2026-12-12, 010f277):
+
+| | 2D | WebGL |
+|---|---|---|
+| Standing frame, p50 / p90 | 13.9 / 20.9 ms | 6.9 / 7 ms |
+| Turning: p50 / p90 / p95 / longest | 13.9 / 55.6 / 69.5 / 132 ms | 6.9 / 7 / 7 / 90 ms |
+| Turning: frames over 33 ms | 58 of 204 | 3 of 781 |
+
+(Probably the WebGL's three long frames: building.js's bothGeom working out the other floor's box from a 2D view the
+first time a turn ends at a new angle; building.js is the map's own, not the trial's, and was left as it is. Not
+measured on its own.)
 
 A phone's own GPU is not measured here (the CPU slowed, the GPU the computer's).
