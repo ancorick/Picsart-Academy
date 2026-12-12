@@ -166,19 +166,24 @@ export function setupInput() {
       return;
     }
     if (e.repeat) return;
+    // (the digits by the key, the top row's or the number pad's, whatever the layout: in the Armenian one the top row
+    // types letters, and in no layout does it matter what is written on the key)
+    const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? (/^\d$/.test(e.key) ? e.key : "");
     // (a room or a person looked at closely, focus.js: Escape lets go; so do the whole floor and the other floor)
-    if (e.key === "Escape" || e.key === "0" || e.code === "KeyF" || e.key === "1" || e.key === "2") unfocus();
+    if (e.key === "Escape" || d === "0" || e.code === "KeyF" || d === "1" || d === "2") unfocus();
     // (both floors at once, both.js: 3 or B in and out, Escape out, 1 and 2 to that floor)
-    if (BOTH && (e.key === "3" || e.code === "KeyB")) return toggleBoth();
+    if (BOTH && (d === "3" || e.code === "KeyB")) return toggleBoth();
     if (bothOn() && e.key === "Escape") return leaveBoth();
-    if (bothOn() && (e.key === "1" || e.key === "2")) return leaveBoth(+e.key);
+    if (bothOn() && (d === "1" || d === "2")) return leaveBoth(+d);
     if (e.code === "KeyQ") app.turn(-1);
     else if (e.code === "KeyE") app.turn(1);
-    else if (e.key === "+" || e.key === "=") app.zoomAt(1.5, app.W / 2, (app.H - app.HUD) / 2);
-    else if (e.key === "-" || e.key === "_") app.zoomAt(1 / 1.5, app.W / 2, (app.H - app.HUD) / 2);
-    else if (e.key === "0" || e.code === "KeyF") app.fitView();
-    else if (e.key === "1" || e.key === "2") {
-      if (+e.key !== app.world.n) app.setFloor(+e.key);
+    else if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd")
+      app.zoomAt(1.5, app.W / 2, (app.H - app.HUD) / 2);
+    else if (e.key === "-" || e.key === "_" || e.code === "NumpadSubtract")
+      app.zoomAt(1 / 1.5, app.W / 2, (app.H - app.HUD) / 2);
+    else if (d === "0" || e.code === "KeyF") app.fitView();
+    else if (d === "1" || d === "2") {
+      if (+d !== app.world.n) app.setFloor(+d);
     }
   });
   addEventListener("keyup", e => {

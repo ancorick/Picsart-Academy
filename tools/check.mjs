@@ -313,19 +313,21 @@ async function browserChecks() {
       await sleep(1500);
       a = await state();
       r.second = !a.on && !a.shown && a.n === 2;
-      await key("3", "Digit3", 51);
+      // (the key by where it is, not by what it types: the Armenian layout's top row types letters)
+      await key("փ", "Digit3", 51);
       await sleep(1300);
+      r.armenian = (await state()).on;
       await key("Escape", "Escape", 27);
       await sleep(1300);
       a = await state();
       r.back = !a.shown && a.n === 2;
       report(
-        "both floors at once: the key 3 parts them whole on the screen, a click on a floor and Escape go back",
-        r.apart && r.second && r.back && !p.errors.length,
+        "both floors at once: the key 3 (in the Armenian layout too) parts them whole on the screen, a click on a floor and Escape go back",
+        r.apart && r.second && r.armenian && r.back && !p.errors.length,
         JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
       );
     });
-    // the search (search.js): Ctrl+K, a room of the other floor typed, Enter: the camera on it; the glass dark at night
+    // the search (search.js): Ctrl+K, a room of the other floor typed, Enter: the camera on it; the glass dark at night and by day
     await page(base, "1600,900", async p => {
       await p.ready();
       await p.eval(`__office.setFloor(1); __office.camera.fitView(true); 1`);
