@@ -32,8 +32,13 @@ const stamp = (file, re, fix) => {
     changed++;
   }
 };
+// not stamped: other sites' addresses and Vercel's own (/_vercel/insights/script.js, the analytics script)
 for (const f of pages)
-  stamp(f, /\b(src|href)="((?!https?:|data:|\/\/)[^"?#]+\.(?:js|css))"/g, (_, a, u) => `${a}="${u}?v=${version}"`);
+  stamp(
+    f,
+    /\b(src|href)="((?!https?:|data:|\/\/|\/_vercel\/)[^"?#]+\.(?:js|css))"/g,
+    (_, a, u) => `${a}="${u}?v=${version}"`,
+  );
 for (const f of scripts)
   stamp(
     f,

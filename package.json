@@ -25,5 +25,8 @@
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
     "typescript": "5.9"
+  },
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
   }
 }
