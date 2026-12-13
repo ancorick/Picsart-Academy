@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { WebSocket } from "ws";
 const dir = mkdtempSync(join(tmpdir(), "sched-")),
   port = 3900 + Math.floor(Math.random() * 90);
 const p = spawn(process.execPath, ["server.js"], {
@@ -244,6 +245,71 @@ try {
     (await call("POST", "/api/auth/logout", undefined, T)).status === 200 &&
       (await call("GET", "/api/auth/me", undefined, T)).status === 401,
   );
+  // the map's viewers (lib/viewers.js): two pages of an allowed site get each other's point and how many they are; one
+  // that hides is gone from the other's map and still counted; a page of another site, or no page at all, is not let
+  // in; one that floods, or sends what is not the viewers' talk, is closed
+  const live = `ws://localhost:${port}/api/live`;
+  const page = origin =>
+    new Promise(done => {
+      const ws = new WebSocket(live, origin ? { origin } : {}),
+        got = [];
+      ws.on("message", d => got.push(JSON.parse(String(d))));
+      ws.on("open", () => done({ ws, got }));
+      ws.on("unexpected-response", (_, res) => done({ refused: res.statusCode }));
+      ws.on("error", () => done({ refused: -1 }));
+    });
+  ok("viewers: no stranger's page", (await page("https://example.com")).refused === 403);
+  ok("viewers: no page, no way in", (await page("")).refused === 403);
+  const va = await page("http://localhost:3000"),
+    vb = await page("http://localhost:3000");
+  await sleep(150);
+  const ida = va.got[0]?.id,
+    idb = vb.got[0]?.id;
+  ok(
+    "viewers: counted",
+    va.got[0]?.t === "hi" && va.got[0].n === 1 && vb.got[0]?.n === 2 && va.got.some(m => m.t === "n" && m.n === 2),
+  );
+  ok("viewers: numbers, not names", Number.isInteger(ida) && Number.isInteger(idb) && ida !== idb);
+  va.ws.send(JSON.stringify({ t: "at", f: 1, x: 3.14159, y: 5 }));
+  await sleep(100);
+  vb.ws.send(JSON.stringify({ t: "at", f: 1, x: 7, y: 8.26 }));
+  await sleep(800);
+  const dots = (v, id) =>
+    v.got
+      .filter(m => m.t === "at")
+      .flatMap(m => m.l)
+      .filter(d => d[0] === id);
+  ok(
+    "viewers: each other's point",
+    dots(vb, ida).some(d => d[1] === 3.1 && d[2] === 5) && dots(va, idb).some(d => d[1] === 7 && d[2] === 8.3),
+  );
+  ok("viewers: not told of itself", !dots(va, ida).length && !dots(vb, idb).length);
+  const vc = await page("http://localhost:3000");
+  vc.ws.send(JSON.stringify({ t: "at", f: 2, x: 1, y: 1 }));
+  await sleep(500);
+  ok("viewers: another floor's are not shown", !vc.got.some(m => m.t === "at") && !dots(va, vc.got[0].id).length);
+  vb.ws.send(JSON.stringify({ t: "eye", on: false }));
+  await sleep(200);
+  va.ws.send(JSON.stringify({ t: "at", f: 1, x: 4, y: 5 }));
+  await sleep(500);
+  ok(
+    "viewers: hidden, gone from the map, still counted",
+    va.got.some(m => m.t === "gone" && m.id === idb) &&
+      !dots(vb, ida).some(d => d[1] === 4) &&
+      va.got.filter(m => m.t === "n").pop().n === 3,
+  );
+  let closed = 0;
+  vc.ws.on("close", code => (closed = code));
+  vc.ws.send("not the viewers' talk");
+  await sleep(300);
+  ok("viewers: nonsense closes it", closed === 1007, String(closed));
+  let flooded = 0;
+  va.ws.on("close", code => (flooded = code));
+  for (let k = 0; k < 400; k++) va.ws.send(JSON.stringify({ t: "at", f: 1, x: k % 50, y: 5 }));
+  await sleep(600);
+  ok("viewers: a flood closes it", flooded === 1008, String(flooded));
+  ok("viewers: those gone are not counted", vb.got.filter(m => m.t === "n").pop().n === 1);
+  vb.ws.close();
 } finally {
   p.kill();
   await sleep(300);

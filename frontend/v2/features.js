@@ -53,11 +53,15 @@ export const FEATURES = {
   // to the whole screen and back, any of them down and away; the camera looks at what is left of the map over the
   // sheet (sheet.js, camera.js). false: the lessons' sheet pulled down to shut only, the others cards, as they were
   sheets: true,
+  // who else is looking at the map now: a dot each where they look, with no names, and how many, «Смотрят: N»; the
+  // pill is the "eye" that hides the others here and this page from them (viewers.js; the service: backend's
+  // /api/live). false: nothing of it, and the service is not called
+  viewers: true,
 };
 
 // What came after the WebGL map became the one shown: not in its former version (?old, the 2D canvas's), which stays as
 // it was. (The light version, below, has none of them either: it keeps only what it names.)
-const NOT_IN_OLD = ["rubberEdge", "twist", "panelMorph", "sheets"];
+const NOT_IN_OLD = ["rubberEdge", "twist", "panelMorph", "sheets", "viewers"];
 try {
   if (new URLSearchParams(location.search).has("old")) for (const k of NOT_IN_OLD) FEATURES[k] = false;
 } catch {

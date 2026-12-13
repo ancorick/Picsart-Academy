@@ -9,6 +9,7 @@
 //   GET  /api/now             where every room stands now: what is on, what is next
 //   GET  /api/history         the days that have a saved snapshot;  /api/history/:date  that day's snapshot
 //   POST /api/refresh         take the schedule again now (needs REFRESH_TOKEN as `x-token`, if one is set)
+//   WS   /api/live            who is looking at the map now: a dot each, and how many (lib/viewers.js; nobody is known)
 //   … and the office's people, courses, attendance and accounts (lib/office.js; the database: lib/db.js)
 //
 // Settings (environment): PORT (3001), SOURCE_URL, DATA_DIR (./data), REFRESH_MINUTES (5), HISTORY_DAYS (60),
@@ -16,7 +17,8 @@
 // REFRESH_TOKEN; ADMIN_LOGIN / ADMIN_PASSWORD (the first admin, made when there is none; without a password one is made
 // up, printed once and written to DATA_DIR/admin-password.txt), INTEGRATION_KEY (for parent sites' /api/import/*),
 // DEMO_LOGIN (on unless "0": the panel's "quick way in" button signs anybody in as the first admin, for the demo; turn it
-// off with DEMO_LOGIN=0 once real people's data is kept).
+// off with DEMO_LOGIN=0 once real people's data is kept), VIEWERS_MAX (how many may be on /api/live at once: 200; 0
+// turns it off).
 import express from "express";
 import cors from "cors";
 import { fileURLToPath } from "node:url";
@@ -29,6 +31,7 @@ import { officeRouter, syncTeachers } from "./lib/office.js";
 import { writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { dayOf, addDays, isDayKey, onDay, roomsOf, statusAt, TZ } from "./lib/schedule.js";
+import { attachViewers } from "./lib/viewers.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -45,19 +48,21 @@ const config = {
   token: env.REFRESH_TOKEN || "",
   integrationKey: env.INTEGRATION_KEY || "",
   demo: env.DEMO_LOGIN !== "0",
+  viewersMax:
+    env.VIEWERS_MAX === undefined || env.VIEWERS_MAX === "" ? 200 : Math.max(0, Math.floor(+env.VIEWERS_MAX) || 0),
 };
+// a site allowed to read the service: one of CORS_ORIGINS (`*`: any), or localhost on any port
+const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+const allowedOrigin = origin => config.origins.includes("*") || config.origins.includes(origin) || LOCAL.test(origin);
 
 export function createApp(sync, store, db, auth) {
   const app = express();
   app.set("trust proxy", 1); // (Render: the address is the visitor's)
-  const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
   app.use(
     cors({
       origin(origin, cb) {
         if (!origin) return cb(null, true); // not a browser (curl, another server)
-        if (config.origins.includes("*") || config.origins.includes(origin) || local.test(origin))
-          return cb(null, true);
-        cb(null, false);
+        cb(null, allowedOrigin(origin));
       },
     }),
   );
@@ -212,7 +217,9 @@ password: ${first.password}
     },
   });
   await sync.start();
-  createApp(sync, store, db, auth).listen(config.port, () =>
+  const server = createApp(sync, store, db, auth).listen(config.port, () =>
     console.log(`schedule service on http://localhost:${config.port}  (data in ${config.dataDir})`),
   );
+  // (the map's viewers: a browser's page of an allowed site only, lib/viewers.js)
+  attachViewers(server, { allowed: origin => !!origin && allowedOrigin(origin), max: config.viewersMax });
 }

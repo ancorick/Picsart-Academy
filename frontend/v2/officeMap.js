@@ -1,7 +1,8 @@
 // @ts-check
 // What the map (app.js) gives the scripts beside it: snow.js asks for a point of the shown floor to fall on and where
 // on the screen a point over the floor is now; place.js (the links to a place, the panel of the lessons) for the
-// lessons at the moment shown and for the camera to be taken to a room or a person. app.js fills it in as it starts
+// lessons at the moment shown and for the camera to be taken to a room or a person; viewers.js (the others looking at
+// the map) for the point of the floor under a point of the screen. app.js fills it in as it starts
 // (setOfficeMap); until then, and if the map failed to start, it is null: those who use it look first.
 
 /**
@@ -23,6 +24,8 @@
  *   the second; [i, j, 2]: of the other floor while both are shown at once (both.js); null: no floor yet
  * @property {(i: number, j: number, up?: number, where?: 0 | 1 | 2) => [number, number]} at
  *   where on the screen the point `up` pixels (the map's own) over the floor at (i, j) is now; where: as spot gave it
+ * @property {(sx: number, sy: number) => ([number, number] | null)} under
+ *   the point [i, j] of the shown floor under the point (sx, sy) of the screen now; null: no floor yet
  * @property {boolean} both     both floors shown at once (or parting, or coming together)
  * @property {number} floor     the floor shown: 1 or 2 (0: none yet)
  * @property {number} zoom      the camera's zoom

@@ -245,6 +245,12 @@ const officeMap = {
     const [x, y] = px(i, j, 0);
     return [W / 2 + (x - cam.x) * cam.z, H / 2 + (y - up - cam.y) * cam.z];
   },
+  // (viewers.js) the point of the shown floor under a point of the screen
+  under(sx, sy) {
+    if (!world || !view) return null;
+    const [i, j] = unproject(cam.x + (sx - W / 2) / cam.z, cam.y + (sy - H / 2) / cam.z);
+    return [i, j];
+  },
   get floor() {
     return world ? world.n : 0;
   },

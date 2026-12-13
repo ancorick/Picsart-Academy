@@ -60,6 +60,17 @@ the header `x-api-key: INTEGRATION_KEY` (and `x-source: <their name>`), by their
 `CORS_ORIGINS`: the sites allowed to read the service, comma separated (localhost on any port is always allowed; `*`
 allows everybody).
 
+`VIEWERS_MAX` (200): how many browsers may be on `/api/live` at once; `0` turns the map's viewers off.
+
+## The map's viewers (`/api/live`)
+
+A WebSocket the map's page keeps open (`lib/viewers.js`): each page says which floor it shows and the point of it looked
+at; the service passes that to the others on that floor a few times a second and tells everybody how many are
+connected. Nobody is known: a connection has a random number for as long as it lasts, nothing is written to the disk or
+the log, and the visitor's address is never read. Only pages of the sites in `CORS_ORIGINS` (and localhost) are let in:
+the site's real address must be there, or its pages get no viewers. A connection may say 8 things a second and is
+closed if it floods or sends anything else.
+
 ## Render
 
 `render.yaml` in the repository root describes the service (root folder `backend`, `npm install`, `npm start`). After it
