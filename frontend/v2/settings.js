@@ -2,6 +2,7 @@
 // The settings: a round button at the top left and a small card under it. For now the picture's quality: by itself
 // (the device decides, features.js), high (the full map on any device) or low (the light one on any device).
 import { LQ, quality, setQuality } from "./features.js";
+import { morph } from "./morph.js";
 
 const CHOICES = [
   ["auto", "Авто", "Сайт сам выбирает по скорости устройства"],
@@ -86,3 +87,4 @@ addEventListener("click", e => {
   if (!card.hidden && /** @type {Element} */ (e.target).closest?.(PANELS)) toggle(false);
 });
 document.body.append(btn, card);
+morph(card, { from: () => btn }); // (the card grows out of its button, morph.js)

@@ -9,6 +9,7 @@ import { FEATURES } from "./features.js";
 import { goRoom, trackPerson, nameOfPerson } from "./names.js";
 import { FOCUS, followPerson } from "./focus.js";
 import { adminOpen } from "./admin.js";
+import { morph } from "./morph.js";
 
 export const SEARCH = FEATURES.search;
 const MAX = 8;
@@ -147,6 +148,15 @@ export function setupSearch() {
   <ul class="sr-list" id="sr-list" role="listbox"></ul>
 </div>`;
   document.body.append(box);
+  // (the card grows out of the search's button, the one on the screen: at the bottom, or the "more" button where it
+  // sits in that menu on a phone; morph.js)
+  morph(box, {
+    pane: /** @type {HTMLElement} */ (box.querySelector(".sr-card")),
+    from: () =>
+      [...document.querySelectorAll(".hud [data-act=search]"), document.getElementById("more-btn")].find(
+        b => b && b.getClientRects().length,
+      ),
+  });
   field = box.querySelector("input");
   list = box.querySelector("ul");
   field.addEventListener("input", look);

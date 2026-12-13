@@ -4,6 +4,7 @@
 import { app } from "./state.js";
 import { hhmm, dayOf, minutesOf, weekdayOf } from "../schedule-data.js";
 import { adminBtn, editors, adminOpen } from "./admin.js";
+import { morph } from "./morph.js";
 
 // ---------- the day and time chooser ----------
 // "Время" opens a small box: a day and a time of day (Yerevan time). The rooms then show what is on at that moment and
@@ -79,6 +80,17 @@ export function shutPanels() {
 
 // (what the stretch did as the page started, called by app.js where it was)
 export function setupTimeBox() {
+  // (each grows out of its button, morph.js; a panel whose button is in the shut "more" menu on a phone: out of the
+  // "more" button)
+  const seen = b => (b && b.getClientRects().length ? b : moreBtn);
+  morph(timeBox, { from: () => timeBtn });
+  morph(moreMenu, {
+    from: () => moreBtn,
+    shown: () => moreMenu.classList.contains("open"),
+    when: () => NARROW.matches,
+  });
+  morph(app.logs.el, { from: () => seen(document.getElementById("logs-btn")) });
+  for (const n of [1, 2]) if (editors[n]) morph(editors[n].el, { from: () => seen(adminBtn) });
   timeBtn.addEventListener("click", () => {
     const open = timeBox.hidden;
     timeBox.hidden = !open;

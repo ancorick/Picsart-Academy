@@ -46,11 +46,14 @@ export const FEATURES = {
   // buzz as it passes into the next one, where the phone can); a second tap held and dragged zooms with one finger,
   // down closer, up further (input.js, camera.js). false: two fingers pinch and move only, as they did
   twist: true,
+  // a panel grows out of the button that opens it and goes back into it: the time box, the logs, the admin panel,
+  // the settings, the search, a phone's "more" menu (morph.js). false: each just comes, as it did
+  panelMorph: true,
 };
 
 // What came after the WebGL map became the one shown: not in its former version (?old, the 2D canvas's), which stays as
 // it was. (The light version, below, has none of them either: it keeps only what it names.)
-const NOT_IN_OLD = ["rubberEdge", "twist"];
+const NOT_IN_OLD = ["rubberEdge", "twist", "panelMorph"];
 try {
   if (new URLSearchParams(location.search).has("old")) for (const k of NOT_IN_OLD) FEATURES[k] = false;
 } catch {
