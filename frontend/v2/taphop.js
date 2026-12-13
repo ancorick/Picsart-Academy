@@ -8,9 +8,12 @@ import { ZPX } from "./projection.js";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)"),
   TIME = 460, // ms the hop takes (and half of it more for the small one after)
-  HIGH = 0.6; // metres
+  HIGH = 0.6, // metres
+  POP = 450; // ms the tip's pop takes (style.css, .tip.pop: 0.42 s)
 // who hops, since when
 const hops = new Map();
+/** @type {any} */
+let popped = 0;
 
 /** A person tapped: their hop begun, the tip popping. @param {object} rb */
 export function tapHop(rb) {
@@ -21,6 +24,9 @@ export function tapHop(rb) {
   tip.classList.remove("pop");
   void tip.offsetWidth; // (the animation begins again)
   tip.classList.add("pop");
+  // (the pop is this tap's alone: left on the tip, it popped every time the tip was shown after, whoever for)
+  clearTimeout(popped);
+  popped = setTimeout(() => tip.classList.remove("pop"), POP);
 }
 
 /** How far up (camera pixels) a person is now in their hop: 0 for none. @param {object} rb */

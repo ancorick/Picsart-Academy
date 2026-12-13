@@ -8,7 +8,8 @@
 // floor, behind whatever stands on it (drawn with the floor and with the person: wayUnder, ringUnder), and a small
 // plate over their head says who they are and what they are doing.
 // Left by Escape, by a click on the map elsewhere, by the same plate again; a person also when the hand takes the map
-// (a drag, the arrows) and when they leave the building; a room when the floor is changed.
+// (a drag, the arrows) and when they leave the building; a room when the floor is changed. A room left, its card
+// shuts with it.
 // Drawn over the map and under the plates, in screen pixels (building.js: drawFocus before drawNames). Nothing here
 // moves by itself: the dimming comes and goes over a short time, the rest stands or follows the person.
 import { app } from "./state.js";
@@ -53,15 +54,23 @@ export function focusRoom(key) {
   who = null;
   room = { key, n: app.world.n, on: true, v: room && room.key === key ? room.v : 0 };
 }
+// The room is let go: the floor comes back, and its card is no longer kept open (it was open for being looked at; a
+// finger has no hover to shut it by, and it stayed open over a floor no longer dimmed). A mouse on its plate opens it
+// again (input.js hover).
+function leaveRoom() {
+  if (!room || !room.on) return;
+  room.on = false;
+  if (app.plateHover === room.key) app.plateHover = null;
+}
 /** A person followed (the camera is set on them by names.js trackPerson). @param {any} rb */
 export function followPerson(rb) {
   if (!FOCUS) return;
-  if (room) room.on = false;
+  leaveRoom();
   who = { rb };
 }
 /** Nothing looked at closely any more (the camera stays where it is, and lets go of a person followed). */
 export function unfocus() {
-  if (room) room.on = false;
+  leaveRoom();
   if (who) {
     who = null;
     if (app.camera.tracking) app.camera.stopPan();
@@ -295,7 +304,7 @@ export function drawFocus() {
   box = null;
   if (room) {
     // (another floor shown: the room is let go)
-    if (room.n !== app.world.n) room.on = false;
+    if (room.n !== app.world.n) leaveRoom();
     const step = calm.matches ? 1 : dt / TIME;
     room.v = Math.max(0, Math.min(1, room.v + (room.on ? step : -step)));
     const o = room.n === app.world.n ? outlinesOf(room.key) : null,

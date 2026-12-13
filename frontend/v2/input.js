@@ -78,6 +78,13 @@ function plateAt(sx, sy) {
   for (const p of app.plates) if (sx >= p.x && sx <= p.x + p.w && sy >= p.y && sy <= p.y + p.h) plate = p;
   return plate ? { key: plate.key, card: false } : null;
 }
+// What is looked at closely let go (focus.js: a room's card shuts with it) with a mouse staying where it is: what is
+// under it is looked at anew at once, so the card of a plate it is on stays open (left to the frame's next look,
+// app.js, it would shut for a moment and open again).
+function letGo() {
+  unfocus();
+  if (app.hoverAt) hover(app.hoverAt[0], app.hoverAt[1]);
+}
 // the person under the pointer
 export function hover(sx, sy) {
   if (!app.world || drag || pinch || adminOpen()) return;
@@ -196,7 +203,7 @@ export function setupInput() {
     // types letters, and in no layout does it matter what is written on the key)
     const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? (/^\d$/.test(e.key) ? e.key : "");
     // (a room or a person looked at closely, focus.js: Escape lets go; so do the whole floor and the other floor)
-    if (e.key === "Escape" || d === "0" || e.code === "KeyF" || d === "1" || d === "2") unfocus();
+    if (e.key === "Escape" || d === "0" || e.code === "KeyF" || d === "1" || d === "2") letGo();
     // (both floors at once, both.js: 3 or B in and out, Escape out, 1 and 2 to that floor)
     if (BOTH && (d === "3" || e.code === "KeyB")) return toggleBoth();
     if (bothOn() && e.key === "Escape") return leaveBoth();
@@ -217,6 +224,10 @@ export function setupInput() {
   });
   addEventListener("blur", () => app.keys.clear());
   app.cv.addEventListener("pointerdown", e => {
+    // (A finger has no place of its own over the map. Where a mouse was left, on a computer with a touch screen or
+    // before the page was made a phone's, is not looked at any more till the mouse moves: looked at at every frame,
+    // app.js, it kept the tip of whoever came under it coming up, and the card of the plate there open.)
+    if (e.pointerType === "touch") app.hoverAt = null;
     hadSel = adminOpen() && !!selId;
     // the admin panel: a click picks or places, a drag moves or draws (Shift or the right button pan the map always)
     if (adminOpen() && e.button === 0 && !e.shiftKey && !ptrs.size && edHook.down(editEvent(e))) {
@@ -394,14 +405,15 @@ export function setupInput() {
       if (rb) tapHop(rb);
       // Looked at closely (focus.js). A plate or the card it opened under the pointer: its room, the rest of the
       // floor dimmed (its plate again lets it go, its card stays); a person: the camera goes with them; anywhere
-      // else: let go.
+      // else: let go. (Let go, the room's card shuts: hover() just above kept it open, the room being looked at
+      // still, and a finger has no move after it to shut it by.)
       if (FOCUS && plate) {
         if (focusedRoom() !== plate.key) goRoom(plate.key);
-        else if (!plate.card) unfocus();
+        else if (!plate.card) letGo();
       } else if (FOCUS && rb) {
         if (trackPerson(rb, 1.8)) followPerson(rb);
         app.tip.hidden = true;
-      } else if (FOCUS && !plate) unfocus();
+      } else if (FOCUS && !plate) letGo();
     }
   };
   app.cv.addEventListener("pointerup", up);

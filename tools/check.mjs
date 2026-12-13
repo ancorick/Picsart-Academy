@@ -9,7 +9,8 @@
 //        goes home, their name on one person only;
 //      - a link to a room (?room=) opens on its floor with the camera on it; the panel of the lessons is there;
 //      - looking closely (focus.js): a click on a room's plate takes the camera to the room and dims the rest, Escape
-//        lets it go; a click on a person sets the camera on them, a drag lets them go;
+//        lets it go; a click on a person sets the camera on them, a drag lets them go; a phone's fingers: a tap beside
+//        the room looked at lets it go and shuts its card, a mouse left on the map is not looked at once a finger is down;
 //      - the search (search.js): Ctrl+K finds a room of the other floor and the camera goes there; the glass dark at any hour;
 //      - both floors at once (both.js): the key 3 parts them, each whole on the screen; a click on a floor goes to it;
 //      - pictures of both floors and of a phone's screen in tools/check-out/ (to look at; not kept in git).
@@ -430,6 +431,53 @@ async function browserChecks() {
         JSON.stringify({ still, start, mid, end }, (k, v) => (typeof v === "number" ? +v.toFixed(3) : v)),
       );
     });
+    // A phone's fingers and what is looked at closely (focus.js). A room by its plate, then a tap beside it: let go,
+    // its card shut with it (a finger has no hover after the tap to shut it by: it stayed open). A mouse left on the
+    // map over someone, then a finger down elsewhere: where the mouse was is not looked at any more (the tip of
+    // whoever was under it kept coming up).
+    await page(base, "440,950", async p => {
+      await p.ready();
+      await p.eval(`__office.setFloor(1); __office.camera.fitView(true); 1`);
+      await sleep(1500);
+      const tap = async (x, y) => {
+        await p.touch("touchStart", [{ x, y }]);
+        await sleep(40);
+        await p.touch("touchEnd", []);
+      };
+      const STATE = `(async () => { const f = await import("/v2/focus.js"), { app } = await import("/v2/state.js"); return JSON.stringify({ room: f.focusedRoom(), card: app.plateHover, tip: !app.tip.hidden, at: app.hoverAt }); })()`;
+      const state = async () => JSON.parse(await p.eval(STATE));
+      // (points of the map itself, nothing of the page over them: a plate whole on the screen; a place with no plate,
+      // no card, nobody and no vase on it; someone standing still, clear of the plates, no one nearer the eye)
+      const FIND = `(async () => { const { app } = await import("/v2/state.js"); const z = app.cam.z, map = (x, y) => document.elementFromPoint(x, y) === app.cv, near = (q, x, y) => q && x >= q.x - 6 && x <= q.x + q.w + 6 && y >= q.y - 6 && y <= q.y + q.h + 6, on = (x, y) => near(app.cardBox, x, y) || app.plates.some(q => near(q, x, y)), at = r => [app.W / 2 + (r.hit.x - app.cam.x) * z, app.H / 2 + (r.hit.y - app.cam.y) * z], all = app.world.robots.filter(r => r.hit); const q = app.plates.find(q => q.x > 10 && q.x + q.w < app.W - 10 && q.y > 100 && q.y + q.h < app.H - app.HUD - 60 && map(q.x + q.w / 2, q.y + q.h / 2)); const v = app.world.vaseHit, taken = (x, y) => { const X = app.cam.x + (x - app.W / 2) / z, Y = app.cam.y + (y - app.H / 2) / z; return (v && Math.hypot(v.x - X, v.y - Y) < v.r + 6) || all.some(r => Math.hypot(r.hit.x - X, r.hit.y - Y) < r.hit.r + 6); }; let free = null; for (let y = 110; y < app.H - app.HUD - 60 && !free; y += 23) for (let x = 20; x < app.W - 20 && !free; x += 17) if (map(x, y) && !on(x, y) && !taken(x, y)) free = [x, y]; const rb = all.find(r => { const [x, y] = at(r); return !r.moving && x > 20 && x < app.W - 20 && y > 110 && y < app.H - app.HUD - 60 && map(x, y) && !on(x, y) && !all.some(o => o !== r && o.d > r.d && Math.hypot(o.hit.x - r.hit.x, o.hit.y - r.hit.y) < o.hit.r + r.hit.r); }); return JSON.stringify({ plate: q ? [q.x + q.w / 2, q.y + q.h / 2, q.key] : null, free, person: rb ? at(rb) : null }); })()`;
+      const find = async () => JSON.parse(await p.eval(FIND));
+      const r = {};
+      let f = await find();
+      if (f.plate) await tap(f.plate[0], f.plate[1]);
+      await sleep(1300);
+      let a = await state();
+      r.opened = !!f.plate && a.room === f.plate[2] && a.card === f.plate[2];
+      f = await find();
+      if (f.free) await tap(f.free[0], f.free[1]);
+      await sleep(500);
+      a = await state();
+      r.shut = !!f.free && a.room === null && a.card === null;
+      await p.eval(`__office.camera.fitView(true); 1`);
+      await sleep(900);
+      f = await find();
+      if (f.person) await p.mouse("mouseMoved", f.person[0], f.person[1], { button: "none" });
+      await sleep(200);
+      a = await state();
+      r.mouse = !!f.person && a.tip && !!a.at;
+      if (f.free) await tap(f.free[0], f.free[1]);
+      await sleep(500);
+      a = await state();
+      r.finger = !!f.free && !a.tip && a.at === null;
+      report(
+        "a phone's fingers: a tap beside the room looked at shuts its card, a mouse left on the map is let go",
+        r.opened && r.shut && r.mouse && r.finger && !p.errors.length,
+        JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
+      );
+    });
   } finally {
     server.close();
   }
@@ -520,6 +568,10 @@ async function page(url, size, body) {
       },
       key(type, key, code, more = {}) {
         return send("Input.dispatchKeyEvent", { type, key, code, ...more });
+      },
+      // (real fingers: the points [{ x, y }] down now; none: lifted)
+      touch(type, points) {
+        return send("Input.dispatchTouchEvent", { type, touchPoints: points });
       },
       async shot(file) {
         const s = await send("Page.captureScreenshot", { format: "png" });
