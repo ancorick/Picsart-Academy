@@ -55,20 +55,20 @@ body {
   --hue: 148 163 184;
   --deep: 40 48 70;
 }
-/* (the map's first moments: the groups come one after another once the map is built, each a little past its size and
-   back: hudin.js) */
+/* (the map's first moments: the groups come one after another as the loading card fades, all in place within a second,
+   each a little past its size and back: hudin.js) */
 .hud.hud-in .group {
-  animation: hud-pop 0.5s cubic-bezier(0.3, 1.55, 0.5, 1) both;
+  animation: hud-pop 0.4s cubic-bezier(0.3, 1.55, 0.5, 1) both;
   animation-delay: var(--hud-at, 0ms);
 }
 .hud.hud-in .group:nth-child(2) {
-  animation-delay: calc(var(--hud-at, 0ms) + 110ms);
+  animation-delay: calc(var(--hud-at, 0ms) + 60ms);
 }
 .hud.hud-in .group:nth-child(3) {
-  animation-delay: calc(var(--hud-at, 0ms) + 220ms);
+  animation-delay: calc(var(--hud-at, 0ms) + 120ms);
 }
 .hud.hud-in .group:nth-child(4) {
-  animation-delay: calc(var(--hud-at, 0ms) + 330ms);
+  animation-delay: calc(var(--hud-at, 0ms) + 180ms);
 }
 @keyframes hud-pop {
   from {
