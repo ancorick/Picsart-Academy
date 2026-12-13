@@ -69,7 +69,8 @@ at; the service passes that to the others on that floor a few times a second and
 connected. Nobody is known: a connection has a random number for as long as it lasts, nothing is written to the disk or
 the log, and the visitor's address is never read. Only pages of the sites in `CORS_ORIGINS` (and localhost) are let in:
 the site's real address must be there, or its pages get no viewers. A connection may say 8 things a second and is
-closed if it floods or sends anything else.
+closed if it floods or sends anything else; it changes floors once a second at most, and one that does not read what
+it is sent (64 KB waiting) is let go.
 
 ## Render
 

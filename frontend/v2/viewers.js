@@ -123,6 +123,8 @@ function start() {
     wait = 3000,
     /** @type {any} */
     again = 0,
+    /** @type {any} */
+    held = 0,
     sent = null; // this page's point as it was last said: [f, x, y]
   const say = m => {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
@@ -147,16 +149,22 @@ function start() {
       if (!m || typeof m !== "object") return;
       if (m.t === "hi") {
         me = m.id;
-        fails = 0;
-        wait = 3000;
         sent = null;
+        // (let in and kept for a while: it works, the next loss is tried from the start again; let in and shut at
+        // once, over and over, counts as tries that came to nothing)
+        clearTimeout(held);
+        held = setTimeout(() => {
+          fails = 0;
+          wait = 3000;
+        }, 10_000);
         if (!eye) say({ t: "eye", on: false });
       }
       if ((m.t === "hi" || m.t === "n") && Number.isFinite(m.n)) {
         n = Math.max(1, Math.floor(m.n));
         pill.hidden = false;
         label();
-      } else if (m.t === "at" && Array.isArray(m.l) && eye && sent && sent[0]) {
+      } else if (m.t === "at" && Array.isArray(m.l) && eye && sent && sent[0] && m.f === sent[0]) {
+        // (of the floor shown only: one sent before the service knew of a change of floor is of the floor left)
         floor = sent[0];
         for (const d of m.l)
           if (Array.isArray(d) && d[0] !== me && Number.isFinite(d[1]) && Number.isFinite(d[2])) put(d[0], d[1], d[2]);
@@ -165,6 +173,7 @@ function start() {
     s.onclose = () => {
       if (ws !== s) return;
       ws = null;
+      clearTimeout(held);
       pill.hidden = true;
       clear();
       // (asleep, out of reach, full, turned off: tried again later, each time twice as late; after six tries that came

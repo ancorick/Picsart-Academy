@@ -14,20 +14,25 @@
 // From here to a browser:
 //   { t: "hi", id, n }     at the start: its own number, how many are connected
 //   { t: "n", n }          how many are connected, when that changes
-//   { t: "at", l: [[id, x, y], …] }  where those on its floor look now: all of them when it comes to the floor, those
-//                          who moved after that
+//   { t: "at", f, l: [[id, x, y], …] }  where those on floor f, its own, look now: all of them when it comes to the
+//                          floor, those who moved after that
 //   { t: "gone", id }      that one left the floor (or the map, or hid)
 //
 // Kept from harm without knowing anybody: only pages of the sites allowed to read the service (CORS_ORIGINS, and
 // localhost) are let in; no more than `max` at once (VIEWERS_MAX, 200; 0: nobody, the whole thing off); a connection
 // may say 8 things a second, the rest is dropped, and one that keeps flooding, or sends what is not this, is closed.
+// What one connection can make the service do for the others is kept small as well: it changes floors once a second
+// at most (a change asked sooner waits its turn), how many are connected is told three times a second at most, and
+// one that does not read what it is sent (64 KB waiting) is let go, so nothing piles up in memory for it.
 import { WebSocketServer } from "ws";
 import { randomInt } from "node:crypto";
 
 const RATE = 8, // messages a second from one connection
   BURST = 12,
   FLOOD = 60, // messages over the rate in a row: closed
-  FAR = 500; // tiles: no floor is that large
+  FAR = 500, // tiles: no floor is that large
+  FLOOR_MS = 1000, // between two changes of floor by one connection
+  UNREAD = 64 * 1024; // bytes waiting to be read by a connection: more, and it is let go
 
 /**
  * @param {import("node:http").Server} server
@@ -39,14 +44,33 @@ const RATE = 8, // messages a second from one connection
  * @param {number} [how.beatMs]  how often a connection is asked whether it is still there
  */
 export function attachViewers(server, { allowed, max = 200, path = "/api/live", tickMs = 300, beatMs = 30_000 }) {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 256, perMessageDeflate: false });
+  // (closeTimeout: one closed from here is read for a second more, not for half a minute)
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 256, perMessageDeflate: false, closeTimeout: 1000 });
   /** @type {Set<any>} */
   const all = new Set();
   const say = (c, m) => {
-    if (c.ws.readyState === 1) c.ws.send(typeof m === "string" ? m : JSON.stringify(m));
+    if (c.ws.readyState !== 1) return;
+    if (c.ws.bufferedAmount > UNREAD) return c.ws.terminate();
+    c.ws.send(typeof m === "string" ? m : JSON.stringify(m));
   };
   const onFloor = (f, but) => [...all].filter(c => c !== but && c.f === f && !c.hidden);
+  // how many they are, to all: at once, or, told a moment ago, once that moment is over (many coming and going at
+  // once are one telling, not one each)
+  let toldAt = 0,
+    /** @type {any} */
+    later = null;
   const count = () => {
+    if (later) return;
+    const wait = toldAt + tickMs - Date.now();
+    if (wait > 0) {
+      later = setTimeout(() => {
+        later = null;
+        count();
+      }, wait);
+      later.unref();
+      return;
+    }
+    toldAt = Date.now();
     const m = JSON.stringify({ t: "n", n: all.size });
     for (const c of all) say(c, m);
   };
@@ -57,6 +81,24 @@ export function attachViewers(server, { allowed, max = 200, path = "/api/live", 
     c.moved = false;
     const m = JSON.stringify({ t: "gone", id: c.id });
     for (const o of onFloor(c.f, c)) say(o, m);
+  };
+  // it looks at this point of this floor now
+  const place = (c, f, x, y) => {
+    c.next = null;
+    if (f !== c.f) {
+      drop(c);
+      c.f = f;
+      c.came = Date.now();
+      // (come to a floor: where the others on it are)
+      const l = onFloor(f, c)
+        .filter(o => o.shown)
+        .map(o => [o.id, o.x, o.y]);
+      if (f && l.length) say(c, { t: "at", f, l });
+    }
+    if (!f) return;
+    c.x = Math.round(x * 10) / 10;
+    c.y = Math.round(y * 10) / 10;
+    c.shown = c.moved = true;
   };
 
   server.on("upgrade", (req, socket, head) => {
@@ -83,6 +125,9 @@ export function attachViewers(server, { allowed, max = 200, path = "/api/live", 
       f: 0,
       x: 0,
       y: 0,
+      came: 0, // when it came to its floor
+      /** @type {[number, number, number] | null} the floor it asked for too soon after the last one, and its point there */
+      next: null,
       shown: false, // the others on its floor have its dot
       moved: false, // … and are to be told where it is now
       hidden: false,
@@ -125,6 +170,7 @@ export function attachViewers(server, { allowed, max = 200, path = "/api/live", 
           drop(c);
           c.hidden = true;
           c.f = 0;
+          c.next = null;
         }
         return;
       }
@@ -138,31 +184,23 @@ export function attachViewers(server, { allowed, max = 200, path = "/api/live", 
         Math.abs(y) > FAR
       )
         return;
-      if (f !== c.f) {
-        drop(c);
-        c.f = f;
-        // (come to a floor: where the others on it are)
-        const l = onFloor(f, c)
-          .filter(o => o.shown)
-          .map(o => [o.id, o.x, o.y]);
-        if (f && l.length) say(c, { t: "at", l });
-      }
-      if (!f) return;
-      c.x = Math.round(x * 10) / 10;
-      c.y = Math.round(y * 10) / 10;
-      c.shown = c.moved = true;
+      // (another floor too soon after the last change: once its second is over, at the next passing on)
+      if (f !== c.f && now - c.came < FLOOR_MS) c.next = [f, x, y];
+      else place(c, f, x, y);
     });
   }
 
   // those who moved since the last time, to the others on their floor (one alone is not told of itself)
   const tick = setInterval(() => {
+    const now = Date.now();
+    for (const c of all) if (c.next && now - c.came >= FLOOR_MS) place(c, ...c.next);
     for (const f of [1, 2]) {
       const there = onFloor(f, null),
         movers = there.filter(c => c.moved);
       if (!movers.length) continue;
       for (const c of movers) c.moved = false;
       if (there.length < 2) continue;
-      const m = JSON.stringify({ t: "at", l: movers.map(c => [c.id, c.x, c.y]) });
+      const m = JSON.stringify({ t: "at", f, l: movers.map(c => [c.id, c.x, c.y]) });
       for (const c of there) if (movers.length > 1 || c !== movers[0]) say(c, m);
     }
   }, tickMs);
@@ -186,6 +224,7 @@ export function attachViewers(server, { allowed, max = 200, path = "/api/live", 
     close() {
       clearInterval(tick);
       clearInterval(beat);
+      clearTimeout(later);
       for (const c of all) c.ws.terminate();
       wss.close();
     },

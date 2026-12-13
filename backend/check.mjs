@@ -262,7 +262,7 @@ try {
   ok("viewers: no page, no way in", (await page("")).refused === 403);
   const va = await page("http://localhost:3000"),
     vb = await page("http://localhost:3000");
-  await sleep(150);
+  await sleep(500); // (how many they are is told three times a second at most)
   const ida = va.got[0]?.id,
     idb = vb.got[0]?.id;
   ok(
@@ -283,11 +283,26 @@ try {
     "viewers: each other's point",
     dots(vb, ida).some(d => d[1] === 3.1 && d[2] === 5) && dots(va, idb).some(d => d[1] === 7 && d[2] === 8.3),
   );
-  ok("viewers: not told of itself", !dots(va, ida).length && !dots(vb, idb).length);
+  ok(
+    "viewers: a point says its floor",
+    [...va.got, ...vb.got].filter(m => m.t === "at").every(m => m.f === 1),
+  );
   const vc = await page("http://localhost:3000");
   vc.ws.send(JSON.stringify({ t: "at", f: 2, x: 1, y: 1 }));
   await sleep(500);
   ok("viewers: another floor's are not shown", !vc.got.some(m => m.t === "at") && !dots(va, vc.got[0].id).length);
+  // (a floor is changed once a second at most: a change asked sooner waits its turn)
+  const vd = await page("http://localhost:3000");
+  vd.ws.send(JSON.stringify({ t: "at", f: 1, x: 9, y: 9 }));
+  await sleep(450);
+  vd.ws.send(JSON.stringify({ t: "at", f: 2, x: 1, y: 1 }));
+  await sleep(250);
+  const left = () => va.got.some(m => m.t === "gone" && m.id === vd.got[0].id);
+  const soon = left();
+  await sleep(900);
+  ok("viewers: a floor changed once a second at most", dots(va, vd.got[0].id).length > 0 && !soon && left());
+  vd.ws.close();
+  await sleep(400);
   vb.ws.send(JSON.stringify({ t: "eye", on: false }));
   await sleep(200);
   va.ws.send(JSON.stringify({ t: "at", f: 1, x: 4, y: 5 }));
@@ -296,6 +311,8 @@ try {
     "viewers: hidden, gone from the map, still counted",
     va.got.some(m => m.t === "gone" && m.id === idb) &&
       !dots(vb, ida).some(d => d[1] === 4) &&
+      // (the only one who moved then: one alone is not told of itself)
+      !dots(va, ida).some(d => d[1] === 4) &&
       va.got.filter(m => m.t === "n").pop().n === 3,
   );
   let closed = 0;

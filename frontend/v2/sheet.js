@@ -140,6 +140,9 @@ export function sheet(el, { handles, shown, shut, tall = false, beside, snapped 
     // (its × and whatever else is pressed in its head are pressed, not pulled)
     const press = /** @type {Element} */ (e.target).closest("button, a, input, select");
     if (press && press !== e.currentTarget) return;
+    // (still coming out of its button, morph.js, or up from the bottom: it is where it will not be, not pulled yet;
+    // on its way to a height after a pull, it is caught where it is)
+    if (!timer && el.getAnimations && el.getAnimations().some(a => a.playState === "running")) return;
     drag = { id: e.pointerId, y: e.clientY, h: 0, gap: gap(), hs: { half: 0, top: 0 }, at: [], pulled: false };
   };
   const seen = d => {

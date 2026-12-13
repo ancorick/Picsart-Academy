@@ -159,6 +159,8 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
       const step = calm() || Math.abs(up) < 0.5 ? up : up * (1 - Math.exp(-dt / 0.09));
       lift += step;
       if (!fly) cam.y += step / cam.z;
+      // (a zoom on its way holds a point of the floor under a point of the screen: that point goes up with the view)
+      if (zoomTo) zoomTo.sy -= step;
     }
     if (twisting) {
       // (the hand has the turn)
