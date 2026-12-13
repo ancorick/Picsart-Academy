@@ -2,12 +2,13 @@
 // The link: ?room=<a room's name> takes the camera to that room (its floor shown, its plate opened); ?who=<a name> to
 // that person, a teacher or one of the staff (the names come with the schedule and the office's list: it waits for
 // them a while), and keeps them in view. Whatever the camera is taken to from here goes into the address, so the
-// address is a link to it (the "link" buttons copy it).
+// address is a link to it (the "link" buttons copy it; on a phone they open the system's Share with it, appmode.js).
 // The panel: the lessons going on at the moment the map shows (the time button; default now) and the next ones of the
 // next two hours, each with its room, floor, teacher and time; a lesson's row takes the camera to its room, the
 // teacher's name to the teacher. Folded to a pill by its head; kept folded or open in this browser.
 // app.js gives the map (officeMap.js): ready(), lessons(), goRoom(name), goPerson(name).
 import { hhmm } from "../schedule-data.js";
+import { canShare } from "./appmode.js";
 import { officeMap } from "./officeMap.js";
 import { sheet as asSheet } from "./sheet.js";
 
@@ -42,7 +43,17 @@ function remember(kind, name) {
     /* a file:// page */
   }
 }
-async function copy(text, btn) {
+const LINK = () => (canShare() ? "Поделиться ссылкой" : "Скопировать ссылку");
+async function copy(text, btn, name) {
+  // (a phone: the system's Share, to whatever the person sends things with; shut without sending: nothing more)
+  if (canShare())
+    try {
+      await navigator.share({ title: name ? `${name} · Picsart Academy` : document.title, url: text });
+      return;
+    } catch (e) {
+      if (e && /** @type {any} */ (e).name === "AbortError") return;
+      /* the Share would not open: copied, as on a computer */
+    }
   let ok = false;
   try {
     await navigator.clipboard.writeText(text);
@@ -55,7 +66,7 @@ async function copy(text, btn) {
   btn.title = ok ? "Ссылка скопирована" : "Не вышло скопировать: ссылка в адресной строке";
   setTimeout(() => {
     btn.classList.remove("done", "fail");
-    btn.title = "Скопировать ссылку";
+    btn.title = LINK();
   }, 1600);
 }
 // (on a phone the panel folds once the camera is on its way: the map is what one wants to see then)
@@ -221,11 +232,11 @@ function linkBtn(kind, name) {
   const b = h("button", {
     type: "button",
     class: "nw-link",
-    title: "Скопировать ссылку",
-    "aria-label": `Скопировать ссылку: ${name}`,
+    title: LINK(),
+    "aria-label": `${LINK()}: ${name}`,
     onclick: e => {
       e.stopPropagation();
-      copy(linkTo(kind, name).href, e.currentTarget);
+      copy(linkTo(kind, name).href, e.currentTarget, name);
     },
   });
   b.innerHTML = ICON;
