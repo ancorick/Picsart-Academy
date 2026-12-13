@@ -115,10 +115,35 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
     fly = null;
     glide = null;
   }
+  // The hand turns the map (two fingers, input.js): the turn is where the hand has it, the floor under the point (sx, sy)
+  // of the screen staying under it, and where it is turning to the quarter nearest to that; let go (untwist), the turn
+  // goes on to that quarter as one by the buttons does.
+  const QUARTER = Math.PI / 2;
+  let twisting = false;
+  function twist(a, sx, sy) {
+    twisting = true;
+    fly = null;
+    glide = null;
+    zoomTo = null;
+    follow = false;
+    track = null;
+    const dx = (sx - env.W / 2) / cam.z,
+      dy = (sy - env.H / 2) / cam.z;
+    setTurn(cam.a);
+    const [wx, wy] = unproject(cam.x + dx, cam.y + dy);
+    cam.a = a;
+    cam.aTo = Math.round(a / QUARTER) * QUARTER;
+    setTurn(a);
+    const [x, y] = px(wx, wy, 0);
+    cam.x = x - dx;
+    cam.y = y - dy;
+  }
   const ease = t => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
   const keys = new Set();
   function moveCamera(dt) {
-    if (cam.a !== cam.aTo && follow) {
+    if (twisting) {
+      // (the hand has the turn)
+    } else if (cam.a !== cam.aTo && follow) {
       cam.a += (cam.aTo - cam.a) * Math.min(1, dt * 8);
       if (Math.abs(cam.aTo - cam.a) < 0.003) cam.a = cam.aTo;
     } else if (cam.a !== cam.aTo) {
@@ -236,6 +261,11 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
     },
     // the hand moves the camera by this much of camera space (a drag): the edge gives, above
     pull,
+    // the hand turns the map, and lets it go
+    twist,
+    untwist() {
+      twisting = false;
+    },
     // the arrow keys: the same, but a zoom going on goes on
     stopPan() {
       fly = null;

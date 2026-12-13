@@ -42,11 +42,15 @@ export const FEATURES = {
   // the map's edge gives under the hand and comes back calmly, with no bounce; the glide after a throw longer and
   // softer (camera.js). false: the edge is a wall, the glide short, as they were
   rubberEdge: true,
+  // a phone: two fingers turned turn the building with them, and let go it goes on to the nearest quarter (a short
+  // buzz as it passes into the next one, where the phone can); a second tap held and dragged zooms with one finger,
+  // down closer, up further (input.js, camera.js). false: two fingers pinch and move only, as they did
+  twist: true,
 };
 
 // What came after the WebGL map became the one shown: not in its former version (?old, the 2D canvas's), which stays as
 // it was. (The light version, below, has none of them either: it keeps only what it names.)
-const NOT_IN_OLD = ["rubberEdge"];
+const NOT_IN_OLD = ["rubberEdge", "twist"];
 try {
   if (new URLSearchParams(location.search).has("old")) for (const k of NOT_IN_OLD) FEATURES[k] = false;
 } catch {

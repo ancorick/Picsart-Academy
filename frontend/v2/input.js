@@ -7,6 +7,7 @@ import { tapHop } from "./taphop.js";
 import { FOCUS, focusedRoom, focusedPerson, followPerson, unfocus } from "./focus.js";
 import { goRoom, trackPerson } from "./names.js";
 import { BOTH, bothOn, bothHover, floorAt, enterBoth, leaveBoth, toggleBoth } from "./both.js";
+import { FEATURES } from "./features.js";
 
 const KEYS = {
   ArrowLeft: "left",
@@ -27,6 +28,26 @@ let up;
 // (the admin panel open with an item chosen as the map was pressed: a tap beside it on a phone lets the item go, the
 // panel stays, as with Escape)
 let hadSel = false;
+// A phone's fingers (FEATURES.twist). Two fingers turned: the building turns with them, round the point between them,
+// once they have turned by TURN_AT (by TURN_AT_ZOOM if they have gone apart or together a good deal first: that is a
+// pinch, and a pinch always turns the fingers a little); let go, the turn goes on to the nearest quarter (camera.js).
+// A tap, then a second one held and dragged: a zoom with one finger, round the place tapped, down closer, up further.
+const TWIST = FEATURES.twist,
+  TURN_AT = 0.2,
+  TURN_AT_ZOOM = 0.45,
+  // (the turn of the fingers to the camera's own: turned clockwise on the screen, the building goes clockwise)
+  TURN_SIGN = 1;
+const wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+const buzz = ms => {
+  try {
+    navigator.vibrate?.(ms); // (a phone that can; an iPhone cannot, and says nothing)
+  } catch {
+    /* not allowed here */
+  }
+};
+let lastTap = null, // the last tap of a finger: { t, x, y }
+  oneZoom = null, // the second tap held: { y, z, sx, sy }
+  oneZoomAt = 0; // … and when it last zoomed: the double tap's own zoom is then not made over it
 let pull = 0, // the wheel turned out at the furthest zoom, so far (both.js)
   pullAt = 0,
   hush = 0;
@@ -211,10 +232,28 @@ export function setupInput() {
     app.camera.hold(true); // (the hand has the map: past the edge it stays where the hand has it, camera.js)
     app.tip.hidden = true;
     if (ptrs.size === 2) {
-      const [a, b] = [...ptrs.values()];
-      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: app.cam.z };
+      const [a, b] = [...ptrs.values()],
+        ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      // (ang: the line between the fingers; rot: how far it has turned since they came down; turning: the building
+      // is turning with them, from the camera's turn `from` and the fingers' `rot0` it began at)
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: app.cam.z, ang, rot: 0, turning: false };
       drag = null;
-    } else drag = { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0, moved: 0 };
+      oneZoom = null;
+    } else {
+      drag = { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0, moved: 0 };
+      // (a second tap of a finger where the first was, soon after it: held and dragged it zooms)
+      oneZoom =
+        TWIST &&
+        e.pointerType === "touch" &&
+        ptrs.size === 1 &&
+        !adminOpen() &&
+        !bothOn() &&
+        lastTap &&
+        drag.t - lastTap.t < 320 &&
+        Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40
+          ? { y: e.clientY, z: app.cam.z, sx: lastTap.x, sy: lastTap.y }
+          : null;
+    }
     app.cv.classList.add("drag");
   });
   app.cv.addEventListener("pointermove", e => {
@@ -251,6 +290,23 @@ export function setupInput() {
       pinch.mx = mx;
       pinch.my = my;
       app.camera.pull(tx, ty);
+      if (TWIST && ptrs.size === 2 && !adminOpen()) {
+        const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        pinch.rot += wrap(ang - pinch.ang);
+        pinch.ang = ang;
+        if (!pinch.turning && Math.abs(pinch.rot) > (Math.abs(Math.log(d / pinch.d)) > 0.22 ? TURN_AT_ZOOM : TURN_AT)) {
+          pinch.turning = true;
+          pinch.rot0 = pinch.rot;
+          pinch.from = app.cam.a;
+          pinch.to = app.cam.aTo;
+        }
+        if (pinch.turning) {
+          app.camera.twist(pinch.from + TURN_SIGN * (pinch.rot - pinch.rot0), mx, my);
+          // (into the next quarter's half: that is where it will go when let go)
+          if (app.cam.aTo !== pinch.to) buzz(8);
+          pinch.to = app.cam.aTo;
+        }
+      }
       return;
     }
     if (!drag) return;
@@ -258,6 +314,24 @@ export function setupInput() {
       dx = e.clientX - drag.x,
       dy = e.clientY - drag.y,
       dtm = Math.max(4, now - drag.t);
+    if (oneZoom) {
+      // the second tap held and dragged: the zoom follows the finger, the place tapped staying where it is
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      drag.t = now;
+      if (drag.moved < 6) return;
+      const { sx, sy } = oneZoom,
+        z = app.clampZ(oneZoom.z * Math.exp((e.clientY - oneZoom.y) * 0.01)),
+        wx = app.cam.x + (sx - app.W / 2) / app.cam.z,
+        wy = app.cam.y + (sy - app.H / 2) / app.cam.z;
+      app.cam.z = z;
+      app.cam.x = wx - (sx - app.W / 2) / z;
+      app.cam.y = wy - (sy - app.H / 2) / z;
+      app.clampCam();
+      oneZoomAt = now;
+      return;
+    }
     app.camera.pull(-dx / app.cam.z, -dy / app.cam.z);
     // the hand's speed in screen pixels per second, smoothed
     drag.vx = drag.vx * 0.5 + (dx / dtm) * 1000 * 0.5;
@@ -285,7 +359,13 @@ export function setupInput() {
     )
       app.camera.glide(drag.vx, drag.vy);
     drag = null;
-    if (ptrs.size < 2) pinch = null;
+    oneZoom = null;
+    // (a finger's tap kept for the next one: a second tap held zooms; a tap that has zoomed is not a first one)
+    lastTap = tap && e.pointerType === "touch" ? { t: performance.now(), x: e.clientX, y: e.clientY } : null;
+    if (ptrs.size < 2) {
+      if (pinch && pinch.turning) app.camera.untwist(); // (on to the nearest quarter, camera.js)
+      pinch = null;
+    }
     if (ptrs.size === 1) {
       const [p] = ptrs.values();
       drag = { x: p[0], y: p[1], t: performance.now(), vx: 0, vy: 0, moved: 99 };
@@ -333,6 +413,7 @@ export function setupInput() {
     }
   });
   app.cv.addEventListener("dblclick", e => {
+    if (performance.now() - oneZoomAt < 600) return; // (the second tap was held and dragged: its zoom is made)
     if (!adminOpen() && !bothOn()) app.zoomAt(2, e.clientX, e.clientY);
   });
   app.cv.addEventListener(
