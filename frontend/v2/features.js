@@ -49,11 +49,15 @@ export const FEATURES = {
   // a panel grows out of the button that opens it and goes back into it: the time box, the logs, the admin panel,
   // the settings, the search, a phone's "more" menu (morph.js). false: each just comes, as it did
   panelMorph: true,
+  // a phone: the lessons, the logs and the time box are sheets pulled by the grip on their top edge: the long ones up
+  // to the whole screen and back, any of them down and away; the camera looks at what is left of the map over the
+  // sheet (sheet.js, camera.js). false: the lessons' sheet pulled down to shut only, the others cards, as they were
+  sheets: true,
 };
 
 // What came after the WebGL map became the one shown: not in its former version (?old, the 2D canvas's), which stays as
 // it was. (The light version, below, has none of them either: it keeps only what it names.)
-const NOT_IN_OLD = ["rubberEdge", "twist", "panelMorph"];
+const NOT_IN_OLD = ["rubberEdge", "twist", "panelMorph", "sheets"];
 try {
   if (new URLSearchParams(location.search).has("old")) for (const k of NOT_IN_OLD) FEATURES[k] = false;
 } catch {

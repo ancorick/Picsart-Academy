@@ -9,6 +9,7 @@
 // app.js gives the map (officeMap.js): ready(), lessons(), goRoom(name), goPerson(name).
 import { hhmm } from "../schedule-data.js";
 import { officeMap } from "./officeMap.js";
+import { sheet as asSheet } from "./sheet.js";
 
 const map = () => officeMap;
 const narrow = matchMedia("(max-width: 600px)");
@@ -61,7 +62,8 @@ async function copy(text, btn) {
 function went(kind, got) {
   if (!got) return got;
   remember(kind, got);
-  if (narrow.matches && open) shut();
+  // (a sheet with heights, sheet.js: it stays, at its lower height, the room over it)
+  if (narrow.matches && open) sh ? sh.lower() : shut();
   return got;
 }
 function goRoom(name) {
@@ -124,14 +126,18 @@ panel.classList.toggle("open", open);
 const shade = h("div", { class: "nw-shade", "aria-hidden": "true" });
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const sheet = () => narrow.matches && open;
-shade.hidden = !sheet();
+// (the shade on the map: with the sheet's two heights, sheet.js, under the whole screen's one only; at the lower the
+// map over the sheet is live, and a tap on it shuts the sheet)
+let sh = null;
+const shaded = () => sheet() && (!sh || sh.full);
+shade.hidden = !shaded();
 document.body.append(shade, panel);
 function setOpen(v) {
   open = v;
   panel.classList.toggle("open", open);
   panel.classList.remove("shut");
   panel.style.transform = "";
-  shade.hidden = !sheet();
+  shade.hidden = !shaded();
   head.setAttribute("aria-expanded", String(open));
   try {
     localStorage.setItem("office-now-open", open ? "1" : "0");
@@ -159,9 +165,19 @@ head.addEventListener("click", () => {
   else setOpen(true);
 });
 shade.addEventListener("click", () => open && shut());
-narrow.addEventListener("change", () => (shade.hidden = !sheet()));
+narrow.addEventListener("change", () => (shade.hidden = !shaded()));
+sh = asSheet(panel, {
+  handles: [head],
+  shown: () => open,
+  shut: () => setOpen(false),
+  tall: true,
+  beside: () => shut(),
+  snapped: () => (shade.hidden = !shaded()),
+});
+if (sh) grip.remove();
 // pulled down by its top (the grip or the head): it follows the finger, and shuts if let go low enough or fast
-{
+// (without the sheets' heights, sheet.js)
+if (!sh) {
   let from = null;
   const down = e => {
     if (!sheet()) return;

@@ -1471,6 +1471,52 @@ body {
     }
   }
 }
+/* a phone's sheets with heights (sheet.js: the lessons, the logs, the time box): a grip on the top edge, by which and
+   by the head the sheet is pulled; the long ones' two heights, the lower as the panel had it and the whole screen's
+   (.full); under the finger (.pull) the height is sheet.js's, and let go (.settle) the sheet goes to its height */
+.sh-grip {
+  display: none;
+}
+@media (max-width: 600px) {
+  .now.open.sheet > .sh-grip,
+  :is(.logs, .timebox).sheet > .sh-grip {
+    display: block;
+    flex: none;
+    height: 18px;
+    background: linear-gradient(#cfd5e1, #cfd5e1) center 9px / 40px 5px no-repeat;
+    cursor: grab;
+  }
+  .timebox.sheet > .sh-grip {
+    margin: 0 -16px;
+  }
+  .sheet .sh-handle {
+    touch-action: none;
+  }
+  /* (the grip over the head: the head closer under it) */
+  :is(.logs, .timebox).sheet > :is(.lg-head, .tb-head) {
+    min-height: 44px;
+    padding-top: 0;
+  }
+  .now.open.sheet {
+    max-height: 50vh;
+  }
+  .now.open.sheet.full {
+    max-height: calc(100vh - 12px - env(safe-area-inset-top));
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top));
+  }
+  .logs.sheet.full {
+    max-height: calc(100vh - 76px - env(safe-area-inset-top));
+    max-height: calc(100dvh - 76px - env(safe-area-inset-top));
+  }
+  :is(.now, .logs, .timebox).sheet.pull {
+    transition: none;
+  }
+  :is(.now, .logs, .timebox).sheet.settle {
+    transition:
+      height 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
+      transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
 
 /* the small map in the corner (minimap.js): shown while the whole floor is not on the screen */
 .minimap {

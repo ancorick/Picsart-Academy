@@ -5,6 +5,7 @@ import { app } from "./state.js";
 import { hhmm, dayOf, minutesOf, weekdayOf } from "../schedule-data.js";
 import { adminBtn, editors, adminOpen } from "./admin.js";
 import { morph } from "./morph.js";
+import { sheet, opened } from "./sheet.js";
 
 // ---------- the day and time chooser ----------
 // "Время" opens a small box: a day and a time of day (Yerevan time). The rooms then show what is on at that moment and
@@ -91,6 +92,22 @@ export function setupTimeBox() {
   });
   morph(app.logs.el, { from: () => seen(document.getElementById("logs-btn")) });
   for (const n of [1, 2]) if (editors[n]) morph(editors[n].el, { from: () => seen(adminBtn) });
+  // (a phone: the time box and the logs sheets pulled by their heads, the logs up to the whole screen, sheet.js; the
+  // lessons' sheet opened, place.js, the panel open here is shut: one at a time)
+  sheet(timeBox, {
+    handles: [/** @type {HTMLElement} */ (timeBox.querySelector(".tb-head"))],
+    shown: () => !timeBox.hidden,
+    shut: () => shutTime(),
+  });
+  sheet(app.logs.el, {
+    handles: [app.logs.el.querySelector(".lg-head")],
+    shown: () => !app.logs.el.hidden,
+    shut: () => app.logs.toggle(false),
+    tall: true,
+  });
+  opened(el => {
+    if (!el.matches(".logs, .timebox") && panelOpen()) shutPanels();
+  });
   timeBtn.addEventListener("click", () => {
     const open = timeBox.hidden;
     timeBox.hidden = !open;

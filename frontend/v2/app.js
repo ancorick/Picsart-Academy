@@ -97,7 +97,9 @@ share({
   H: () => (target ? target.H : H),
   homeZ: () => homeZ,
   hoverAt: [() => hoverAt, v => (hoverAt = v)],
-  HUD: () => HUD,
+  // (a phone's sheet open, sheet.js: what it has of the screen's bottom, so that a room's card, the tip, the zoom's
+  // middle keep clear of it as they do of the buttons)
+  HUD: () => Math.max(HUD, camera.covered),
   keys: () => keys,
   lightNow: () => lightNow,
   load: () => load,

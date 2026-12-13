@@ -6,6 +6,10 @@
 // rubber (FEATURES.rubberEdge): the floor's edge gives under the hand, more stiffly the further it is pulled, and the
 // camera comes back to the edge by itself when let go, slowing as it comes, never past it; the glide after a throw is
 // longer. calm(): the visitor asked for less motion: the edge is a wall again and nothing glides.
+// cover(px) (a phone's sheets, sheet.js): so much of the screen's bottom is under a sheet. The camera then looks at the
+// middle of what is left above it: the view goes up by half of that as the sheet comes and back down as it goes, and a
+// flight to a room or a person, the whole floor fitted, a person kept in view all aim at that middle. The floor's box
+// is that much longer at the bottom meanwhile, so that its last rooms come up over the sheet too.
 export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rubber = false, calm = () => false }) {
   const clampZ = z => Math.max(minZ(), Math.min(Z_MAX, z));
   const minZ = () => (fitZ() || 0.2) * 0.6;
@@ -25,9 +29,16 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
     return Math.max(z, Math.min(z * 3.2, (1.8 * (env.H - HUD - 50)) / (y1 - y0), Z_MAX));
   }
   // keep some of the floor on screen
+  let cover = 0, // px of the screen's bottom under a sheet
+    lift = 0; // px the view is up by for it now: half of the cover, come to gently
+  // the floor's box the camera stays in
+  const box = () => {
+    const [x0, y0, x1, y1] = env.view.bb;
+    return [x0, y0, x1, y1 + lift / cam.z];
+  };
   function clampCam() {
     if (!env.view || slack) return; // (slack: pulled past the edge by the hand, on its way back by itself, below)
-    const [x0, y0, x1, y1] = env.view.bb;
+    const [x0, y0, x1, y1] = box();
     cam.x = Math.max(x0, Math.min(x1, cam.x));
     cam.y = Math.max(y0, Math.min(y1, cam.y));
   }
@@ -59,7 +70,7 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
       cam.y += dy;
       return clampCam();
     }
-    const [x0, y0, x1, y1] = env.view.bb;
+    const [x0, y0, x1, y1] = box();
     cam.x = give(cam.x, dx, x0, x1, env.W / cam.z);
     cam.y = give(cam.y, dy, y0, y1, env.H / cam.z);
     slack = !!(past(cam.x, x0, x1) || past(cam.y, y0, y1));
@@ -68,7 +79,7 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
   // arrives and stops on the edge
   function back(dt) {
     if (!slack || !env.view) return;
-    const [x0, y0, x1, y1] = env.view.bb,
+    const [x0, y0, x1, y1] = box(),
       ox = past(cam.x, x0, x1),
       oy = past(cam.y, y0, y1);
     if (held) return;
@@ -96,9 +107,10 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
     if (now) {
       fly = null;
       Object.assign(cam, to);
+      cam.y += lift / cam.z;
       return;
     }
-    fly = { from: { x: cam.x, y: cam.y, z: cam.z }, to, t: 0 };
+    fly = { from: { x: cam.x, y: cam.y - lift / cam.z, z: cam.z }, to, t: 0 };
   }
   // zoom smoothly round a point on the screen: the floor under it stays under it
   function zoomAt(f, sx, sy) {
@@ -141,6 +153,13 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
   const ease = t => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
   const keys = new Set();
   function moveCamera(dt) {
+    // (a sheet come or gone: the view up or down with it, all at once for one who asked for less motion)
+    const up = cover / 2 - lift;
+    if (up) {
+      const step = calm() || Math.abs(up) < 0.5 ? up : up * (1 - Math.exp(-dt / 0.09));
+      lift += step;
+      if (!fly) cam.y += step / cam.z;
+    }
     if (twisting) {
       // (the hand has the turn)
     } else if (cam.a !== cam.aTo && follow) {
@@ -163,6 +182,7 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
       fly.t = Math.min(1, fly.t + dt / 0.55);
       const e = ease(fly.t);
       for (const k of ["x", "y", "z"]) cam[k] = fly.from[k] + (fly.to[k] - fly.from[k]) * e;
+      cam.y += lift / cam.z; // (a flight's ends are where the camera would look with no sheet: over one, that much up)
       if (fly.t >= 1) fly = null;
       return;
     }
@@ -181,7 +201,7 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
       // camera goes a little past and comes home, back())
       let k = Math.exp(-dt / (glide.soft ? 0.4 : 0.25));
       if (glide.soft && env.view) {
-        const [x0, y0, x1, y1] = env.view.bb;
+        const [x0, y0, x1, y1] = box();
         if (past(cam.x, x0, x1) || past(cam.y, y0, y1)) k = Math.exp(-dt / 0.045);
       }
       glide.vx *= k;
@@ -211,7 +231,7 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
         k = Math.min(1, dt * 10);
       cam.z += (z - cam.z) * k;
       cam.x += ((x0 + x1) / 2 - cam.x) * k;
-      cam.y += ((y0 + y1) / 2 + (HUD / 2 - 10) / z - cam.y) * k;
+      cam.y += ((y0 + y1) / 2 + (HUD / 2 - 10 + lift) / z - cam.y) * k;
       if (cam.a === cam.aTo && Math.abs(cam.z / z - 1) < 0.002) follow = false;
     }
     if (track && !fly) {
@@ -222,7 +242,7 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
       }
       const k = Math.min(1, dt * 4);
       cam.x += (p[0] - cam.x) * k;
-      cam.y += (p[1] - cam.y) * k;
+      cam.y += (p[1] + lift / cam.z - cam.y) * k;
     }
   }
   // a flight to a point of camera space at a zoom (to: { x, y, z }); then (follow) kept on a person
@@ -232,7 +252,7 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
     follow = false;
     slack = false;
     track = keep;
-    fly = { from: { x: cam.x, y: cam.y, z: cam.z }, to: { ...to, z: clampZ(to.z) }, t: 0 };
+    fly = { from: { x: cam.x, y: cam.y - lift / cam.z, z: cam.z }, to: { ...to, z: clampZ(to.z) }, t: 0 };
   }
   return {
     clampZ,
@@ -265,6 +285,13 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rub
     twist,
     untwist() {
       twisting = false;
+    },
+    // so much of the screen's bottom is under a sheet (0: none)
+    cover(px) {
+      cover = Math.max(0, px);
+    },
+    get covered() {
+      return cover;
     },
     // the arrow keys: the same, but a zoom going on goes on
     stopPan() {

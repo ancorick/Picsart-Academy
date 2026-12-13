@@ -93,6 +93,8 @@ export function morph(holder, { from, pane = holder, shown = () => !holder.hidde
     const now = shown();
     if (now === want) return;
     want = now;
+    // (a phone's sheet thrown down, sheet.js: it has slid away already)
+    if (!now && holder.classList.contains("flung")) return run ? end() : gone();
     // (half way: round where it is)
     if (run && run[0].playState === "running") {
       stay(!now);

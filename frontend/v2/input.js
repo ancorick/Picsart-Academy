@@ -3,6 +3,7 @@
 import { app } from "./state.js";
 import { edHook, adminOpen, editEvent, selId } from "./admin.js";
 import { NARROW, panelOpen, shutPanels } from "./timebox.js";
+import { tapBeside } from "./sheet.js";
 import { tapHop } from "./taphop.js";
 import { FOCUS, focusedRoom, focusedPerson, followPerson, unfocus } from "./focus.js";
 import { goRoom, trackPerson } from "./names.js";
@@ -377,6 +378,8 @@ export function setupInput() {
     // (a phone: a tap beside the panel open shuts it, and only that, timebox.js; the admin panel's own taps, on its
     // items or drawing, went to it above)
     if (tap && NARROW.matches && panelOpen() && !hadSel) return shutPanels();
+    // (and the lessons' sheet, at its lower height with the map live over it, sheet.js)
+    if (tap && tapBeside()) return;
     // (a press hides the tip: a tap or a click shows it again, of what is under it)
     if (tap) hover(e.clientX, e.clientY);
     if (tap && bothOn() && !adminOpen()) {
