@@ -3,7 +3,10 @@
 // drag, the arrow keys (keys), keeping the whole floor in view while it turns (follow), keeping a person in view (track).
 // env: { W, H, view } (getters: the screen's size, the shapes for the turn now, with their box bb); HUD: the buttons'
 // height at the bottom; Z_MAX; px, unproject, setTurn: the projection for the floor shown.
-export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn }) {
+// rubber (FEATURES.rubberEdge): the floor's edge gives under the hand, more stiffly the further it is pulled, and the
+// camera comes back to the edge by itself when let go, slowing as it comes, never past it; the glide after a throw is
+// longer. calm(): the visitor asked for less motion: the edge is a wall again and nothing glides.
+export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn, rubber = false, calm = () => false }) {
   const clampZ = z => Math.max(minZ(), Math.min(Z_MAX, z));
   const minZ = () => (fitZ() || 0.2) * 0.6;
   function fitZ() {
@@ -23,10 +26,59 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn }) {
   }
   // keep some of the floor on screen
   function clampCam() {
-    if (!env.view) return;
+    if (!env.view || slack) return; // (slack: pulled past the edge by the hand, on its way back by itself, below)
     const [x0, y0, x1, y1] = env.view.bb;
     cam.x = Math.max(x0, Math.min(x1, cam.x));
     cam.y = Math.max(y0, Math.min(y1, cam.y));
+  }
+  // The rubber edge. The hand moves the camera by (dx, dy) of camera space: inside the floor's box all of it; past an
+  // edge a part of it only, the smaller the further out the camera is already (a drag past the edge shows 0.55 of
+  // itself at first and less and less after, never more than `span`, the screen's own size, in all: the curve of a
+  // phone's lists). Back towards the floor the same way, so the hand's place on the floor is the one it left.
+  const GIVE = 0.55;
+  let slack = false, // the camera is past the edge, or may be: clampCam leaves it, back() brings it home
+    held = false; // a hand is on the map
+  const past = (v, lo, hi) => (v < lo ? v - lo : v > hi ? v - hi : 0);
+  function give(v, d, lo, hi, span) {
+    const out = past(v, lo, hi),
+      k = Math.max(1e-6, GIVE * (1 - Math.min(1, Math.abs(out) / span)) ** 2);
+    if (!out) {
+      // inside: at full length as far as the edge ahead, what is left of the move past it
+      const room = d > 0 ? hi - v : lo - v;
+      return Math.abs(d) <= Math.abs(room) ? v + d : v + room + (d - room) * GIVE;
+    }
+    if (out * d > 0) return v + d * k; // further out
+    // back in: as stiff as it was on the way out, as far as the edge; what is left of the move inside
+    const need = -out / k;
+    return Math.abs(d) <= Math.abs(need) ? v + d * k : give(v - out, d - need, lo, hi, span);
+  }
+  function pull(dx, dy) {
+    if (!env.view) return;
+    if (!rubber || calm()) {
+      cam.x += dx;
+      cam.y += dy;
+      return clampCam();
+    }
+    const [x0, y0, x1, y1] = env.view.bb;
+    cam.x = give(cam.x, dx, x0, x1, env.W / cam.z);
+    cam.y = give(cam.y, dy, y0, y1, env.H / cam.z);
+    slack = !!(past(cam.x, x0, x1) || past(cam.y, y0, y1));
+  }
+  // let go past the edge (or thrown past it): home to the edge, each frame a part of what is left, so it slows as it
+  // arrives and stops on the edge
+  function back(dt) {
+    if (!slack || !env.view) return;
+    const [x0, y0, x1, y1] = env.view.bb,
+      ox = past(cam.x, x0, x1),
+      oy = past(cam.y, y0, y1);
+    if (held) return;
+    if (Math.abs(ox) * cam.z < 0.5 && Math.abs(oy) * cam.z < 0.5 && !glide) {
+      slack = false;
+      return clampCam();
+    }
+    const k = 1 - Math.exp(-dt / 0.11);
+    cam.x -= ox * k;
+    cam.y -= oy * k;
   }
   let fly = null,
     zoomTo = null,
@@ -40,6 +92,7 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn }) {
     zoomTo = null;
     glide = null;
     follow = false;
+    slack = false;
     if (now) {
       fly = null;
       Object.assign(cam, to);
@@ -99,7 +152,13 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn }) {
     if (glide) {
       cam.x -= (glide.vx * dt) / cam.z;
       cam.y -= (glide.vy * dt) / cam.z;
-      const k = Math.exp(-dt / 0.25);
+      // (the rubber edge: the glide goes on for longer, and what of it runs past the edge dies there at once: the
+      // camera goes a little past and comes home, back())
+      let k = Math.exp(-dt / (glide.soft ? 0.4 : 0.25));
+      if (glide.soft && env.view) {
+        const [x0, y0, x1, y1] = env.view.bb;
+        if (past(cam.x, x0, x1) || past(cam.y, y0, y1)) k = Math.exp(-dt / 0.045);
+      }
       glide.vx *= k;
       glide.vy *= k;
       if (Math.hypot(glide.vx, glide.vy) < 8) glide = null;
@@ -113,6 +172,7 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn }) {
       if (keys.has("down")) cam.y += sp;
       zoomTo = null;
     }
+    back(dt);
     clampCam();
   }
   // After the view of a frame is made: the whole floor kept in view while it turns (follow), a person kept in view
@@ -145,6 +205,7 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn }) {
     zoomTo = null;
     glide = null;
     follow = false;
+    slack = false;
     track = keep;
     fly = { from: { x: cam.x, y: cam.y, z: cam.z }, to: { ...to, z: clampZ(to.z) }, t: 0 };
   }
@@ -169,6 +230,12 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn }) {
       follow = false;
       track = null;
     },
+    // the hand on the map and off it (input.js): while it is on, the camera past the edge stays where the hand has it
+    hold(on) {
+      held = on;
+    },
+    // the hand moves the camera by this much of camera space (a drag): the edge gives, above
+    pull,
     // the arrow keys: the same, but a zoom going on goes on
     stopPan() {
       fly = null;
@@ -177,7 +244,9 @@ export function createCamera(cam, env, { HUD, Z_MAX, px, unproject, setTurn }) {
       track = null;
     },
     glide(vx, vy) {
-      glide = { vx, vy };
+      if (rubber && calm()) return; // (less motion asked for: let go, the map stays where it is)
+      glide = { vx, vy, soft: rubber };
+      if (rubber) slack = true;
     },
     get following() {
       return follow;

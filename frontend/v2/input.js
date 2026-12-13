@@ -208,6 +208,7 @@ export function setupInput() {
     app.cv.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, [e.clientX, e.clientY]);
     app.camera.stop();
+    app.camera.hold(true); // (the hand has the map: past the edge it stays where the hand has it, camera.js)
     app.tip.hidden = true;
     if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()];
@@ -240,15 +241,16 @@ export function setupInput() {
         wx = app.cam.x + (mx - app.W / 2) / app.cam.z,
         wy = app.cam.y + (my - app.H / 2) / app.cam.z;
       app.cam.z = z;
-      app.cam.x = wx - (mx - app.W / 2) / z;
-      app.cam.y = wy - (my - app.H / 2) / z;
+      // (where the pinch takes the camera, from where it is: the edge gives to two fingers as to one, camera.js)
+      let tx = wx - (mx - app.W / 2) / z - app.cam.x,
+        ty = wy - (my - app.H / 2) / z - app.cam.y;
       if (pinch.mx !== undefined) {
-        app.cam.x -= (mx - pinch.mx) / z;
-        app.cam.y -= (my - pinch.my) / z;
+        tx -= (mx - pinch.mx) / z;
+        ty -= (my - pinch.my) / z;
       }
       pinch.mx = mx;
       pinch.my = my;
-      app.clampCam();
+      app.camera.pull(tx, ty);
       return;
     }
     if (!drag) return;
@@ -256,9 +258,7 @@ export function setupInput() {
       dx = e.clientX - drag.x,
       dy = e.clientY - drag.y,
       dtm = Math.max(4, now - drag.t);
-    app.cam.x -= dx / app.cam.z;
-    app.cam.y -= dy / app.cam.z;
-    app.clampCam();
+    app.camera.pull(-dx / app.cam.z, -dy / app.cam.z);
     // the hand's speed in screen pixels per second, smoothed
     drag.vx = drag.vx * 0.5 + (dx / dtm) * 1000 * 0.5;
     drag.vy = drag.vy * 0.5 + (dy / dtm) * 1000 * 0.5;
@@ -290,7 +290,10 @@ export function setupInput() {
       const [p] = ptrs.values();
       drag = { x: p[0], y: p[1], t: performance.now(), vx: 0, vy: 0, moved: 99 };
     }
-    if (!ptrs.size) app.cv.classList.remove("drag");
+    if (!ptrs.size) {
+      app.cv.classList.remove("drag");
+      app.camera.hold(false);
+    }
     // (a phone: a tap beside the panel open shuts it, and only that, timebox.js; the admin panel's own taps, on its
     // items or drawing, went to it above)
     if (tap && NARROW.matches && panelOpen() && !hadSel) return shutPanels();

@@ -11,7 +11,7 @@
 // The camera eases: wheel and buttons zoom smoothly round the pointer, a drag follows the hand and glides on.
 import { floorLayout, floorLayout2, defaultItems, defaultItems2, S } from "../house-floor.js";
 import { createLogs } from "./logs.js";
-import { LQ, lightByItself, goLight } from "./features.js";
+import { FEATURES, LQ, lightByItself, goLight } from "./features.js";
 import { ZPX, CX, CY, setTurn as turnTo, setCentre, setStretch, px, unproject } from "./projection.js";
 import { createFlights } from "./flights.js";
 import { setOfficeMap } from "./officeMap.js";
@@ -313,6 +313,7 @@ setupNames(); // the rooms' plates and cards, the people's names, the beacon: na
 // moments: boot.js)
 
 // ---------- camera: camera.js ----------
+const LESS_MOTION = matchMedia("(prefers-reduced-motion: reduce)");
 const camera = createCamera(
   cam,
   {
@@ -328,7 +329,16 @@ const camera = createCamera(
       return both ? { bb: both, whole: true } : view;
     },
   },
-  { HUD, Z_MAX, px, unproject, setTurn },
+  {
+    HUD,
+    Z_MAX,
+    px,
+    unproject,
+    setTurn,
+    // (the edge gives under the hand and the glide is longer, camera.js; not for one who asked for less motion)
+    rubber: FEATURES.rubberEdge,
+    calm: () => LESS_MOTION.matches,
+  },
 );
 const { clampZ, homeZ, clampCam, fitView, zoomAt, turn, keys } = camera;
 

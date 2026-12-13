@@ -39,7 +39,19 @@ export const FEATURES = {
   search: true,
   // the panels and the buttons in dark glass, at any hour (dusk.js); false: the old pale ones
   nightGlass: true,
+  // the map's edge gives under the hand and comes back calmly, with no bounce; the glide after a throw longer and
+  // softer (camera.js). false: the edge is a wall, the glide short, as they were
+  rubberEdge: true,
 };
+
+// What came after the WebGL map became the one shown: not in its former version (?old, the 2D canvas's), which stays as
+// it was. (The light version, below, has none of them either: it keeps only what it names.)
+const NOT_IN_OLD = ["rubberEdge"];
+try {
+  if (new URLSearchParams(location.search).has("old")) for (const k of NOT_IN_OLD) FEATURES[k] = false;
+} catch {
+  /* no address to read: as it is */
+}
 
 // The light version, for slow devices: the floor is one picture, made once and only moved and scaled with the camera
 // (not turned); the people walk over it, only the places round those moving drawn anew (building.js). None of the
