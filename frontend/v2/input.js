@@ -1,7 +1,8 @@
 // Input: the buttons at the bottom, the keys, the pointer (drag to pan, pinch and wheel to zoom, a click on a person
 // or a room) and the tip that shows what is under the pointer. app.js's state: state.js.
 import { app } from "./state.js";
-import { edHook, adminOpen, editEvent } from "./admin.js";
+import { edHook, adminOpen, editEvent, selId } from "./admin.js";
+import { NARROW, panelOpen, shutPanels } from "./timebox.js";
 import { tapHop } from "./taphop.js";
 import { FOCUS, focusedRoom, focusedPerson, followPerson, unfocus } from "./focus.js";
 import { goRoom, trackPerson } from "./names.js";
@@ -23,6 +24,9 @@ const ptrs = new Map();
 let drag = null,
   pinch = null;
 let up;
+// (the admin panel open with an item chosen as the map was pressed: a tap beside it on a phone lets the item go, the
+// panel stays, as with Escape)
+let hadSel = false;
 let pull = 0, // the wheel turned out at the furthest zoom, so far (both.js)
   pullAt = 0,
   hush = 0;
@@ -191,6 +195,7 @@ export function setupInput() {
   });
   addEventListener("blur", () => app.keys.clear());
   app.cv.addEventListener("pointerdown", e => {
+    hadSel = adminOpen() && !!selId;
     // the admin panel: a click picks or places, a drag moves or draws (Shift or the right button pan the map always)
     if (adminOpen() && e.button === 0 && !e.shiftKey && !ptrs.size && edHook.down(editEvent(e))) {
       unfocus();
@@ -286,6 +291,9 @@ export function setupInput() {
       drag = { x: p[0], y: p[1], t: performance.now(), vx: 0, vy: 0, moved: 99 };
     }
     if (!ptrs.size) app.cv.classList.remove("drag");
+    // (a phone: a tap beside the panel open shuts it, and only that, timebox.js; the admin panel's own taps, on its
+    // items or drawing, went to it above)
+    if (tap && NARROW.matches && panelOpen() && !hadSel) return shutPanels();
     // (a press hides the tip: a tap or a click shows it again, of what is under it)
     if (tap) hover(e.clientX, e.clientY);
     if (tap && bothOn() && !adminOpen()) {

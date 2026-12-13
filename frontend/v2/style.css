@@ -123,14 +123,12 @@ body {
 .hud button[hidden] {
   display: none;
 }
-/* (the search and both floors: on the buttons' row on a computer, in the "more" menu on a phone, where the row has no
-   room for them) */
+/* (the search: on the buttons' row on a computer, in the "more" menu on a phone, where the row has no room for it) */
 .hud .m-only {
   display: none;
 }
 @media (max-width: 600px) {
-  .hud .group > [data-act="search"],
-  .hud .group > [data-floor="both"] {
+  .hud .group > [data-act="search"] {
     display: none;
   }
   .hud .m-only:not([hidden]) {
@@ -233,17 +231,48 @@ body {
   }
 }
 
-/* a narrow screen (a phone upright): one row. The floors by their numbers, zoom by the fingers (its buttons leave but
-   "the whole floor"), the lesser buttons in a menu that opens over the "more" button. */
+/* a narrow screen (a phone upright): the floors a column at the left edge, the first at its foot and the floors over it
+   as in the building, "1+2" on top; the other buttons one row beside it, to the right edge. The floors by their numbers,
+   zoom by the fingers (its buttons leave but "the whole floor"), the lesser buttons in a menu that opens over the "more"
+   button (over the small map too, where the two meet). */
 @media (max-width: 600px) {
   .hud {
-    left: 4px;
-    right: 4px;
+    left: 8px;
+    right: 8px;
     bottom: 10px;
+    z-index: 4;
     transform: none;
     gap: 5px;
     flex-wrap: wrap;
     justify-content: center;
+    align-items: flex-end;
+  }
+  .group.floors {
+    flex-direction: column-reverse;
+  }
+  /* (its buttons round, as the icons beside them: the numbers without dots) */
+  .group.floors button {
+    width: 40px;
+    padding: 0;
+  }
+  .group.floors button::before {
+    display: none;
+  }
+  /* (a panel open, the admin panel, the logs or the time box, a sheet over the row: the column folds to the floor
+     shown, one button high as the row, the sheet low over it) */
+  body:has(:is(.house-admin, .logs, .timebox):not([hidden])) .group.floors > button:not([aria-selected="true"]) {
+    display: none;
+  }
+  /* (the row filling the room to the right edge, each button wider by as much as another: two in the turns' group and
+     in the time's, one in the zoom's, where only "the whole floor" is left) */
+  .hud > .group:not(.floors) {
+    flex: 2 1 auto;
+  }
+  .hud > .group.icons + .group.icons {
+    flex-grow: 1;
+  }
+  .hud > .group:not(.floors) > button {
+    flex: 1 1 auto;
   }
   .group {
     gap: 4px;
@@ -268,6 +297,8 @@ body {
      chosen, "Сб 09:46") */
   @media (max-width: 380px) {
     .hud {
+      left: 4px;
+      right: 4px;
       gap: 3px;
     }
     .hud button,
@@ -302,12 +333,13 @@ body {
     background: rgb(var(--hue) / 0.3);
     box-shadow: inset 0 0 0 1px rgb(var(--hue) / 0.8);
   }
+  /* (from the button up: the search nearest to it, the management page at the top) */
   .more {
     display: none;
     position: absolute;
     right: 0;
     bottom: calc(100% + 10px);
-    flex-direction: column;
+    flex-direction: column-reverse;
     align-items: stretch;
     gap: 2px;
     min-width: 170px;
@@ -1006,7 +1038,8 @@ body {
   color: var(--accent);
 }
 
-/* a phone: each panel a sheet above the buttons (they take two rows there) */
+/* a phone: each panel a sheet just above the row of buttons; while one is open the floors' column folds to the floor
+   shown (the HUD's rule), so nothing of it stands up behind the sheet */
 @media (max-width: 600px) {
   .house-admin,
   .logs,
@@ -1472,13 +1505,19 @@ body {
     bottom: 80px;
   }
 }
+/* (a phone: beside the floors' column, over the row of the other buttons, level with its start) */
 @media (max-width: 600px) {
   .minimap {
-    left: 8px;
+    left: 57px;
     bottom: 66px;
     width: 148px;
     height: 88px;
     border-radius: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .minimap {
+    left: 51px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

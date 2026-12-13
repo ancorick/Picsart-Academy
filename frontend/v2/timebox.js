@@ -64,6 +64,19 @@ const shutMore = () => {
   moreBtn.setAttribute("aria-expanded", "false");
 };
 
+// A phone: the panels are sheets over the map, and a tap on the map beside one shuts it (input.js asks, a tap only:
+// a drag or a pinch still moves the map under it). The focus in it, a field's keyboard up, goes with it, not to the
+// panel's button.
+export const NARROW = matchMedia("(max-width: 600px)");
+export const panelOpen = () => !timeBox.hidden || !app.logs.el.hidden || adminOpen();
+export function shutPanels() {
+  if (document.activeElement instanceof HTMLElement && document.activeElement.closest(".house-admin, .logs, .timebox"))
+    document.activeElement.blur();
+  shutTime();
+  app.logs.toggle(false);
+  shutAdmin();
+}
+
 // (what the stretch did as the page started, called by app.js where it was)
 export function setupTimeBox() {
   timeBtn.addEventListener("click", () => {
@@ -129,8 +142,11 @@ export function setupTimeBox() {
     }
   });
 
+  // (a panel open, the logs, the admin panel or the time box: it shuts and the menu opens where it was at the same
+  // press, never under a panel)
   moreBtn.addEventListener("click", () => {
     const open = !moreMenu.classList.contains("open");
+    if (open) shutPanels();
     moreMenu.classList.toggle("open", open);
     moreBtn.setAttribute("aria-expanded", String(open));
   });
@@ -139,7 +155,11 @@ export function setupTimeBox() {
     if (/** @type {Element} */ (e.target).closest("button, a")) shutMore();
   });
 
-  app.cv.addEventListener("pointerdown", shutMore);
+  // (a press anywhere but on the menu and its button shuts it: the map, the other buttons, a panel)
+  addEventListener("pointerdown", e => {
+    const t = /** @type {Node} */ (e.target);
+    if (moreMenu.classList.contains("open") && !moreMenu.contains(t) && !moreBtn.contains(t)) shutMore();
+  });
 
   addEventListener("keydown", e => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
