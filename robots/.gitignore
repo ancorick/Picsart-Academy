@@ -1,0 +1,47 @@
+# What can be made again, caches, backups and copies stay on the disk only: the repository is public, GitHub takes no file
+# over 100 MB, and every deploy clones it. How each is made again is said by it.
+
+# caches; Blender's own backups of the file before
+__pycache__/
+*.blend1
+
+# numbers of the meshes: python master3d/tools/geo.py hi (and web), python master3d/tools/wear.py [id ...]
+*.npz
+
+# the white robot in the first tuxedo and headphones (layers.py puts the things on by itself); an empty scene
+/master3d/robot_master_wear.blend
+/master3d/_unsaved_scene_backup_*.blend
+
+# renders (master3d/tools/layers.py, walk.py) and sheets of them; kept: where the robot's pictures were cut (things_to_site.py and
+# every sheet read it, no tool writes it as it is any more) and the sheets that were agreed on
+/master3d/renders/**
+!/master3d/renders/*/
+!/master3d/renders/wear/box.json
+!/master3d/renders/stage1/views.png
+!/master3d/renders/heads/heads.png
+!/master3d/renders/things/8-all.png
+!/master3d/renders/things/9-wardrobe.png
+
+# the originals packed: the same files as robot_originals/
+/robot_originals.zip
+
+# Tripo: the working files (238 and 225 MB) hold tripo_robot_model.glb and what is in t01.blend and t03.blend;
+# t02 is made by tripo/build.py from t01.blend and robot_analyst.blend. Of the pictures the sheets are kept
+/tripo/robot_tripo.blend
+/tripo/versions/t02/*.blend
+/tripo/versions/t03_try*/
+/tripo/versions/**/*.png
+!/tripo/versions/**/stop_*.png
+!/tripo/versions/**/sheet.png
+/tripo_check/*
+!/tripo_check/compare_tripo.png
+
+# the first robot's versions: kept are the numbers, the render and its overlay
+/versions/_probe/
+/versions/_try/
+/versions/v*/classes*.png
+/versions/v*/ids*.png
+/versions/v*/silhouette.png
+/versions/v*/compare.png
+/versions/v*/metrics.csv
+/render_*.png

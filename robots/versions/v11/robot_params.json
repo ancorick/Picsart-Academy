@@ -1,0 +1,255 @@
+{
+  "meta": {
+    "what": "Единственный источник размеров робота. Сцена собирается build_robot.py только из этого файла.",
+    "h_m": 0.5917,
+    "units": {"h": "доля высоты шлема без антенны (1 h = h_m метров)", "ratio": "безразмерное", "deg": "градусы", "rad": "радианы", "px": "пиксели спрайта", "none": "как есть"},
+    "sources": {"user": "слова или рисунок пользователя (заморожено)", "sprite": "замер спрайтов", "illustrators": "правило иллюстраторов", "derived": "вывод", "model-v0": "унаследовано от модели до протокола, по спрайту ещё не проверено"},
+    "axes": "робот смотрит в -Y, его левая сторона +X, пол z = 0; парные части заданы для левой (+X)",
+    "version": 11
+  },
+  "constraints": [
+    {"id": "head_frozen", "rule": "форма головы (шлем, визор, уши, антенна) не меняется", "source": "user", "locked": true},
+    {"id": "stack", "rule": "рост 2,25–2,35 h; ноги 0,46–0,60 h (у модели 0,51–0,54 — не трогать); торс — один шаг к ≈0,75 h после смены формы", "source": "user", "locked": true},
+    {"id": "shoulders", "rule": "покатые плечи без горба", "source": "user", "locked": true},
+    {"id": "hand_from_cuff", "rule": "кисть растёт из конца предплечья, из манжеты, по его оси", "source": "user", "locked": true},
+    {"id": "leg_flare", "rule": "ноги плавно расширяются к стопе, без ступеньки", "source": "user", "locked": true},
+    {"id": "neck_ring", "rule": "маленькая видимая шея-кольцо", "source": "user", "locked": true},
+    {"id": "thumb", "rule": "большой палец вдоль указательного, не вверх", "source": "user", "locked": true},
+    {"id": "symmetry", "rule": "все части смотрят вперёд (поворот 0), пары зеркальны, 3/4 даёт только камера", "source": "user", "locked": true}
+  ],
+  "palette": {"v": {"white": "#ECEDEF", "black": "#17181C", "glove": "#2B2C30", "visor": "#040507", "eye": "#4AF2E6", "yellow": "#F8AE14", "green": "#36A552", "blue": "#4380EE", "red": "#E64432", "ball": "#2E9F4C", "scarf": "#B2B4B8", "neck": "#23252B", "badge": "#FCFCFD", "frame": "#C4C8CF", "letter": "#101012", "board": "#F6F7F8", "arrow": "#2FA144"}, "unit": "none", "source": "sprite", "locked": false},
+  "head": {
+    "neck": {"v": 1.456819, "unit": "h", "source": "user", "locked": true, "note": "стек высот заморожен; единственное исключение — один шаг высоты торса (правило 29)"},
+    "c": {"v": 1.85398, "unit": "h", "source": "user", "locked": true, "note": "стек высот заморожен; единственное исключение — один шаг высоты торса (правило 29)"},
+    "rx": {"v": 0.701369, "unit": "h", "source": "user", "locked": true},
+    "ry": {"v": 0.659118, "unit": "h", "source": "user", "locked": true},
+    "ryb": {"v": 0.633767, "unit": "h", "source": "user", "locked": true},
+    "zt": {"v": 0.591516, "unit": "h", "source": "user", "locked": true},
+    "z1": {"v": 0.033801, "unit": "h", "source": "user", "locked": true},
+    "zb": {"v": 0.845023, "unit": "h", "source": "user", "locked": true},
+    "zbf": {"v": 1.352037, "unit": "h", "source": "user", "locked": true},
+    "cut": {"v": 0.36336, "unit": "h", "source": "user", "locked": true},
+    "bulge": {"v": 0.050701, "unit": "h", "source": "user", "locked": true},
+    "p": {"v": 2.12, "unit": "ratio", "source": "user", "locked": true},
+    "q_top": {"v": 1.9, "unit": "ratio", "source": "user", "locked": true},
+    "q_bot": {"v": 2.2, "unit": "ratio", "source": "user", "locked": true},
+    "face": {"v": [0.35, 0.8], "unit": "ratio", "source": "user", "locked": true},
+    "fillet": {"v": [0.152104, 0.152104, 0.169005], "unit": "h", "source": "user", "locked": true, "cols": ["front", "sides", "back"]},
+    "yaw": {"v": 0, "unit": "deg", "source": "user", "locked": true}
+  },
+  "visor": {
+    "A": {"v": 43.5, "unit": "deg", "source": "user", "locked": true},
+    "zc": {"v": -0.028731, "unit": "h", "source": "user", "locked": true},
+    "hv": {"v": 0.245057, "unit": "h", "source": "user", "locked": true},
+    "n": {"v": 2.8, "unit": "ratio", "source": "user", "locked": true},
+    "wall": {"v": 0.93, "unit": "ratio", "source": "user", "locked": true},
+    "lip": {"v": 0.02, "unit": "rad", "source": "user", "locked": true},
+    "out": {"v": 0.030421, "unit": "h", "source": "user", "locked": true},
+    "gap": {"v": 0.00845, "unit": "h", "source": "user", "locked": true},
+    "front": {"v": 0.93, "unit": "ratio", "source": "user", "locked": true},
+    "edge_s": {"v": [0.975, 1.0, 1.0], "unit": "ratio", "source": "user", "locked": true},
+    "edge_drop": {"v": [0.0, 0.01183, 0.027041], "unit": "h", "source": "user", "locked": true},
+    "back": {"v": 0.059152, "unit": "h", "source": "user", "locked": true}
+  },
+  "ear": {
+    "fwd": {"v": 12, "unit": "deg", "source": "user", "locked": true},
+    "z": {"v": -0.033801, "unit": "h", "source": "user", "locked": true},
+    "sink": {"v": 0.023661, "unit": "h", "source": "user", "locked": true},
+    "profile": {"v": [
+        [0.152104, -0.135204],
+        [0.152104, 0.00507],
+        [0.192665, 0.00507],
+        [0.209566, 0.01014],
+        [0.216326, 0.023661],
+        [0.212946, 0.037181],
+        [0.196045, 0.047321],
+        [0.152104, 0.055772],
+        [0.084502, 0.060842],
+        [0.0, 0.062532]
+      ], "unit": "h", "source": "user", "locked": true, "cols": ["r", "z"]}
+  },
+  "eyes": {
+    "u": {"v": 0.478, "unit": "ratio", "source": "user", "locked": true, "note": "вдоль визора, -1..1"},
+    "z": {"v": -0.020281, "unit": "h", "source": "user", "locked": true},
+    "r": {"v": 0.064222, "unit": "h", "source": "user", "locked": true},
+    "ry_over_rx": {"v": 1.0, "unit": "ratio", "source": "user", "locked": true, "note": "1 = круг; овал — только в отдельном варианте для показа"},
+    "off": {"v": 0.00676, "unit": "h", "source": "user", "locked": true},
+    "halo": {"v": [
+        [0.55, 1.0],
+        [0.9, 1.0],
+        [1.0, 0.96],
+        [1.1, 0.42],
+        [1.3, 0.14],
+        [1.6, 0.0]
+      ], "unit": "ratio", "source": "user", "locked": true, "cols": ["radius", "glow"]}
+  },
+  "helmet_colours": {
+    "pole": {"v": [29, 20], "unit": "deg", "source": "user", "locked": true, "cols": ["az", "el"]},
+    "wheel": {"v": [
+        [-140, "red"],
+        [-48, "blue"],
+        [58, "green"],
+        [136, "yellow"]
+      ], "unit": "none", "source": "user", "locked": true, "cols": ["start_deg", "colour"]},
+    "blend": {"v": 0.034, "unit": "ratio", "source": "user", "locked": true}
+  },
+  "antenna": {
+    "profile": {"v": [
+        [0.084502, -0.020281],
+        [0.084502, 0.00676],
+        [0.074362, 0.027041],
+        [0.050701, 0.042251],
+        [0.028731, 0.050701],
+        [0.020281, 0.064222],
+        [0.020281, 0.185905],
+        [0.0, 0.189285]
+      ], "unit": "h", "source": "user", "locked": true, "cols": ["r", "z"]},
+    "ball_r": {"v": 0.091262, "unit": "h", "source": "user", "locked": true},
+    "ball_z": {"v": 0.256887, "unit": "h", "source": "user", "locked": true}
+  },
+  "neck": {
+    "profile": {"v": [
+        [0.202805, 1.313165],
+        [0.229846, 1.338516],
+        [0.229846, 1.460199],
+        [0.202805, 1.48555]
+      ], "unit": "h", "source": "model-v0", "locked": false, "cols": ["r", "z"], "note": "z от старого пола; форма кольца — шаг 4 протокола"},
+    "origin_z": {"v": 1.389218, "unit": "h", "source": "model-v0", "locked": false}
+  },
+  "torso": {
+    "p": {"v": 2.4, "unit": "ratio", "source": "model-v0", "locked": false, "note": "скругление сечения (суперэллипс): 2 = овал, больше = квадратнее"},
+    "rings": {"v": [
+        [0.192868, 0.165971, 0.549265],
+        [0.321447, 0.270795, 0.552645],
+        [0.372879, 0.314471, 0.567855],
+        [0.402283, 0.339911, 0.594896],
+        [0.418538, 0.355657, 0.633767],
+        [0.426903, 0.362765, 0.676018],
+        [0.421931, 0.365, 0.811222],
+        [0.387711, 0.342597, 0.980226],
+        [0.36382, 0.33019, 1.149231],
+        [0.344188, 0.318899, 1.250634],
+        [0.323911, 0.286599, 1.309785],
+        [0.291762, 0.253555, 1.352037],
+        [0.241375, 0.215514, 1.389218],
+        [0.170166, 0.156552, 1.416258],
+        [0.084511, 0.081131, 1.429779]
+      ], "unit": "h", "source": "derived", "locked": false, "cols": ["half_width", "half_depth", "z"]},
+    "bottom": {"v": 0.549265, "unit": "h", "source": "model-v0", "locked": false, "note": "стек высот заморожен; единственное исключение — один шаг высоты торса (правило 29)"},
+    "top": {"v": 1.433159, "unit": "h", "source": "model-v0", "locked": false, "note": "стек высот заморожен; единственное исключение — один шаг высоты торса (правило 29)"}
+  },
+  "leg": {
+    "x": {"v": 0.189285, "unit": "h", "source": "model-v0", "locked": false},
+    "hip": {"v": 0.577996, "unit": "h", "source": "user", "locked": true, "note": "стек высот заморожен; единственное исключение — один шаг высоты торса (правило 29)"},
+    "top": {"v": 0.648978, "unit": "h", "source": "user", "locked": true, "note": "стек высот заморожен; единственное исключение — один шаг высоты торса (правило 29)"},
+    "foot": {"v": 0.027041, "unit": "h", "source": "user", "locked": true, "note": "стек высот заморожен; единственное исключение — один шаг высоты торса (правило 29)"},
+    "splay": {"v": 9.136364, "unit": "deg", "source": "sprite", "locked": false},
+    "ring": {"v": 0.463073, "unit": "h", "source": "model-v0", "locked": false},
+    "sole": {"v": 0.050701, "unit": "h", "source": "model-v0", "locked": false},
+    "p": {"v": 2.5, "unit": "ratio", "source": "model-v0", "locked": false},
+    "p_boot": {"v": 3.009091, "unit": "ratio", "source": "sprite", "locked": false, "note": "скругление сечения ботинка; равно p — как у ноги"},
+    "p_boot_from": {"v": 0.439412, "unit": "h", "source": "model-v0", "locked": false, "note": "ниже этой высоты сечение плавно переходит к p_boot"},
+    "rings": {"v": [
+        [0.635457, 0.177455, 0.0, 0.111543, 0.114923, 0.114923],
+        [0.608416, 0.180835, 0.0, 0.128443, 0.131824, 0.131824],
+        [0.549265, 0.18844, 0.0, 0.1325, 0.135204, 0.135204],
+        [0.507014, 0.214636, -0.00338, 0.138584, 0.141964, 0.141964],
+        [0.439412, 0.223044, -0.00676, 0.147879, 0.152104, 0.152104],
+        [0.338009, 0.262395, -0.01014, 0.18723, 0.192889, 0.170496],
+        [0.236606, 0.285179, -0.0169, 0.211121, 0.252112, 0.197784],
+        [0.169005, 0.282815, -0.020281, 0.2055, 0.316676, 0.207575],
+        [0.152104, 0.278247, -0.020281, 0.198473, 0.321593, 0.209087]
+      ], "unit": "h", "source": "sprite", "locked": false, "cols": ["z", "x", "y", "half_width", "half_depth_front", "half_depth_back"]},
+    "round_z": {"v": 0.152104, "unit": "h", "source": "model-v0", "locked": false},
+    "round_w": {"v": [0.550585, 2.809091], "unit": "ratio", "source": "sprite", "locked": false, "cols": ["left_at_sole", "roundness"]},
+    "round_d": {"v": [0.782955, 2.954545], "unit": "ratio", "source": "sprite", "locked": false, "cols": ["left_at_sole", "roundness"]},
+    "round_out": {"v": 0.008604, "unit": "h", "source": "sprite", "locked": false},
+    "seam_z": {"v": 0.0, "unit": "h", "source": "model-v0", "locked": false, "note": "высота шва ботинка от старого пола; 0 — шва нет"},
+    "seam_w": {"v": 0.006, "unit": "h", "source": "model-v0", "locked": false, "note": "полувысота шва"},
+    "seam_in": {"v": 0.985, "unit": "ratio", "source": "model-v0", "locked": false, "note": "насколько шов утоплен (доля радиуса)"}
+  },
+  "arm": {
+    "S": {"v": [0.275477, -0.076052, 1.269224], "unit": "h", "source": "model-v0", "locked": false, "note": "плечо"},
+    "E": {"v": [0.568066, -0.152104, 0.819303], "unit": "h", "source": "sprite", "locked": false, "note": "локоть"},
+    "W": {"v": [0.579679, -0.204363, 0.718269], "unit": "h", "source": "sprite", "locked": false, "note": "конец предплечья"},
+    "bend": {"v": 0.050701, "unit": "h", "source": "model-v0", "locked": false},
+    "elbow": {"v": 0.067602, "unit": "h", "source": "model-v0", "locked": false, "note": "полувысота чёрного кольца"},
+    "up": {"v": [
+        [0.265337, -0.070982, 1.303025, 0.040561],
+        [0.297448, -0.084502, 1.245564, 0.059997],
+        [0.357107, -0.109853, 1.184215, 0.087882],
+        [0.422004, -0.128443, 1.107487, 0.122528],
+        [0.455298, -0.130134, 1.059321, 0.122528],
+        [0.494845, -0.128443, 0.99493, 0.128443]
+      ], "unit": "h", "source": "model-v0", "locked": false, "cols": ["x", "y", "z", "r"]},
+    "join": {"v": 0.076052, "unit": "h", "source": "model-v0", "locked": false},
+    "r_join": {"v": 0.133514, "unit": "h", "source": "model-v0", "locked": false},
+    "r_el": {"v": 0.135204, "unit": "h", "source": "model-v0", "locked": false},
+    "r_fore": {"v": [0.152104, 0.162244, 0.160554, 0.150414], "unit": "h", "source": "model-v0", "locked": false},
+    "cuff": {"v": [
+        [0.018591, 0.141964],
+        [0.035491, 0.132669],
+        [0.047321, 0.125063],
+        [0.052391, 0.118303],
+        [0.064222, 0.106473]
+      ], "unit": "h", "source": "model-v0", "locked": false, "cols": ["along", "r"]},
+    "lip": {"v": 0.047321, "unit": "h", "source": "model-v0", "locked": false},
+    "turn": {"v": 20, "unit": "deg", "source": "model-v0", "locked": false},
+    "ring_inset": {"v": 0.96, "unit": "ratio", "source": "model-v0", "locked": false}
+  },
+  "hand": {
+    "size": {"v": 1.06, "unit": "ratio", "source": "model-v0", "locked": false},
+    "wrist": {"v": [0.101403, 0.108163, 0.057462, 0.00676, 0.0, -0.030421], "unit": "h", "source": "model-v0", "locked": false, "cols": ["rx", "ry", "rz", "cx", "cy", "cz"]},
+    "wrist_p": {"v": 2.2, "unit": "ratio", "source": "model-v0", "locked": false},
+    "grip": {"v": [0.037181, 0.101403, 0.037181, -0.00676, 0.020281, -0.179145], "unit": "h", "source": "model-v0", "locked": false, "cols": ["rx", "ry", "rz", "cx", "cy", "cz"]},
+    "grip_p": {"v": 2.0, "unit": "ratio", "source": "model-v0", "locked": false},
+    "palm": {"v": [0.087882, 0.094643, 0.111543, 0.023661, 0.01014, -0.087882], "unit": "h", "source": "model-v0", "locked": false, "cols": ["rx", "ry", "rz", "cx", "cy", "cz"]},
+    "palm_p": {"v": 2.3, "unit": "ratio", "source": "model-v0", "locked": false},
+    "fingers": {"v": [
+        [-0.045631, 0.0],
+        [0.020281, -0.00676],
+        [0.086192, 0.01352]
+      ], "unit": "h", "source": "model-v0", "locked": false, "cols": ["y", "dz"]},
+    "finger_k": {"v": [1.0, 1.0, 0.95], "unit": "ratio", "source": "model-v0", "locked": false},
+    "finger_r": {"v": 0.039716, "unit": "h", "source": "model-v0", "locked": false},
+    "finger_line": {"v": [
+        [-0.023661, -0.059152],
+        [-0.060842, -0.118303],
+        [-0.057462, -0.177455]
+      ], "unit": "h", "source": "model-v0", "locked": false, "cols": ["x", "z"]},
+    "finger_curl": {"v": 0.050701, "unit": "h", "source": "model-v0", "locked": false},
+    "finger_taper": {"v": 0.08, "unit": "ratio", "source": "model-v0", "locked": false},
+    "thumb": {"v": [
+        [0.040561, -0.050701, -0.059152],
+        [0.054081, -0.087882, -0.114923],
+        [0.047321, -0.094643, -0.179145]
+      ], "unit": "h", "source": "user", "locked": true, "cols": ["x", "y", "z"], "note": "вдоль переднего края, вниз — не вверх"},
+    "thumb_r": {"v": 0.039716, "unit": "h", "source": "model-v0", "locked": false},
+    "thumb_taper": {"v": 0.00338, "unit": "h", "source": "model-v0", "locked": false},
+    "voxel": {"v": 0.004732, "unit": "h", "source": "model-v0", "locked": false},
+    "smooth": {"v": [0.5, 8], "unit": "none", "source": "model-v0", "locked": false, "cols": ["factor", "iterations"]}
+  },
+  "materials": {
+    "Body_White": {"color": "white", "roughness": 0.3, "coat": 0.6, "coat_roughness": 0.06, "source": "model-v0", "locked": false, "note": "слишком глянцево — шаг 5 протокола"},
+    "Joint_Black": {"color": "black", "roughness": 0.45, "coat": 0.15, "coat_roughness": 0.06, "source": "model-v0", "locked": false},
+    "Glove_Grey": {"color": "glove", "roughness": 0.6, "coat": 0.0, "coat_roughness": 0.06, "specular": 0.3, "source": "model-v0", "locked": false},
+    "Sole_Dark": {"color": "glove", "roughness": 0.6, "coat": 0.0, "coat_roughness": 0.06, "source": "model-v0", "locked": false},
+    "Visor_Glass": {"color": "visor", "roughness": 0.22, "coat": 0.12, "coat_roughness": 0.15, "specular": 0.2, "source": "user", "locked": true},
+    "Antenna_Ball": {"color": "ball", "roughness": 0.22, "coat": 0.8, "coat_roughness": 0.06, "source": "user", "locked": true},
+    "Helmet": {"roughness": 0.56, "coat": 0.08, "coat_roughness": 0.35, "specular": 0.35, "source": "user", "locked": true},
+    "Eye_Glow": {"color": "eye", "strength": 1.25, "source": "user", "locked": true}
+  },
+  "lights": {"v": {
+      "Key": {"daz": -38, "el": 50, "dist": 4.0, "size": 3.2, "power": 200},
+      "Fill": {"daz": 58, "el": 14, "dist": 4.5, "size": 4.0, "power": 45},
+      "Rim": {"daz": 168, "el": 38, "dist": 4.0, "size": 2.5, "power": 110},
+      "world": {"color": [0.93, 0.95, 1.0], "strength": 0.36},
+      "target": [0.02, 0.0, 0.796]
+    }, "unit": "none", "source": "model-v0", "locked": false, "note": "daz — от азимута камеры 3/4; dist, size, target в метрах; шаг 5 протокола"},
+  "camera": {
+    "three_quarter": {"type": "ORTHO", "sprite": "analyst-idle", "sprite_px": [177, 284], "pad_px": 12, "k": 4, "yaw_deg": 22.2, "pitch_deg": 15.3, "px_per_h": 103.3, "origin_px": [82.4, 274.8], "source": "sprite", "locked": true, "note": "ортографическая; подогнана один раз (fit_camera.py) к analyst-idle по верху и ободу шлема, бокам головы, двум глазам и полу под носками, затем заморожена. Холст рендера — спрайт и поля pad_px со всех сторон, чтобы модель не обрезалась; 1 px спрайта = k × k px рендера. Точка мира P видна в пикселе спрайта (origin + s*(P·вправо), origin - s*(P·вверх)), s = px_per_h / h_m; origin_px — где виден центр пола (0,0,0)"},
+    "front": {"type": "ORTHO", "yaw_deg": 0, "pitch_deg": 0, "ortho_scale_h": 3.295589, "look_z_h": 1.352037, "source": "derived", "locked": true},
+    "side": {"type": "ORTHO", "yaw_deg": 90, "pitch_deg": 0, "ortho_scale_h": 3.295589, "look_z_h": 1.352037, "source": "derived", "locked": true},
+    "shot": {"type": "PERSP", "lens": 50, "sensor": 36, "loc_m": [0, -5.01, 0.77], "pitch_deg": 90.94, "shift": [-0.049, 0.0], "res": [1223, 1014], "source": "user", "locked": true, "note": "подогнана к скриншоту пользователя с красными линиями"}
+  }
+}

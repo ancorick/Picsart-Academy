@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ходьба белого робота</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg: #dfe5ec; --floor: #eef1f5; --line: #c3ccd8; --ink: #1d2a44; --dim: #5a6883; --on: #4f46e5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 14px 18px; }
+  h1 { font-size: 18px; font-weight: 650; margin: 0 auto 0 0; }
+  label { display: flex; align-items: center; gap: 8px; color: var(--dim); }
+  output { color: var(--ink); min-width: 3.2em; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 130px; accent-color: var(--on); }
+  button { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 7px 13px; min-width: 7.2em; cursor: pointer; }
+  button:hover { border-color: var(--on); }
+  .wear { gap: 7px; color: var(--ink); min-height: 40px; cursor: pointer; }
+  input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--on); cursor: pointer; }
+  fieldset { display: flex; flex-wrap: wrap; gap: 0 18px; border: 0; margin: 0; padding: 0; }
+  :focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+  main { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 18px 18px; flex: 1; min-height: 620px; grid-template-rows: repeat(3, 1fr); }
+  figure { margin: 0; position: relative; background: var(--floor); border-radius: 10px; overflow: hidden; min-height: 0; min-width: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  figcaption { position: absolute; left: 11px; top: 8px; font-size: 13px; color: var(--dim); }
+  @media (max-width: 640px) { main { padding: 0 8px 8px; gap: 5px; flex: none; grid-template-rows: repeat(3, 210px); } header { padding: 12px 10px; } figcaption { font-size: 11px; left: 7px; top: 5px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ходьба белого робота</h1>
+  <fieldset id="wear" aria-label="Что надето"></fieldset>
+  <button id="play">Пауза</button>
+  <button id="step">Кадр вперёд</button>
+  <label>Скорость <input id="speed" type="range" min="0.1" max="2" step="0.1" value="1"><output id="sv">1×</output></label>
+  <label>Размер <input id="zoom" type="range" min="1" max="5" step="0.1" value="2"><output id="zv">2×</output></label>
+</header>
+<main id="grid"></main>
+<script type="module">
+// The map's own choice of pictures (v2/masterwalk.js), on a floor of the map's tiles and at its people's speed.
+import { masterPose, MASTER } from "/v2/masterwalk.js";
+import { PIECES } from "/house-pieces.js";
+import { PX } from "/v2/projection.js";
+import { WEAR, inOrder, layerFile, dress } from "/v2/wear.js";
+import { SPEED } from "/house-walk.js";
+const $ = id => document.getElementById(id);
+const CELLS = [["Назад-влево", -135], ["Назад", 180], ["Назад-вправо", 135], ["Влево", -90], ["По кругу", null], ["Вправо", 90], ["Вперёд-влево", -45], ["Вперёд", 0], ["Вперёд-вправо", 45]];
+const load = file => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(file)); i.src = `/piecesV2/${file}`; });
+const all = async file => Object.fromEntries(await Promise.all(MASTER.map(async n => [n, await load(file(PIECES[n].file))])));
+const bare = await all(f => f), layers = {};
+let img = bare;
+// a checkbox for each thing of the list (v2/wear.js); its pictures are loaded when it is first put on
+const want = (new URLSearchParams(location.search).get("wear") || "").split(",");
+for (const w of WEAR) {
+  const l = document.createElement("label"), c = document.createElement("input");
+  l.className = "wear"; c.type = "checkbox"; c.value = w.id; c.checked = want.includes(w.id); c.onchange = put; l.append(c, w.name); $("wear").append(l);
+}
+async function put() {
+  const ids = inOrder([...document.querySelectorAll("#wear input:checked")].map(c => c.value)).map(w => w.id), key = String(ids);
+  put.now = key;
+  await Promise.all(ids.map(id => (layers[id] ||= all(f => layerFile(f, id)))));
+  const on = await Promise.all(ids.map(id => layers[id]));
+  if (put.now === key) img = ids.length ? Object.fromEntries(MASTER.map(n => [n, dress(bare[n], on.map(l => l[n]))])) : bare;
+}
+await put();
+const step = deg => { const a = (deg * Math.PI) / 180, X = Math.sin(a), Y = Math.cos(a), k = Math.SQRT1_2; return [(X + Y) * k, (Y - X) * k]; };
+const cells = CELLS.map(([title, deg]) => {
+  const f = document.createElement("figure"), c = document.createElement("canvas"), t = document.createElement("figcaption");
+  t.textContent = title; f.append(c, t); $("grid").append(f);
+  return { c, g: c.getContext("2d"), deg, rb: { i: 0, j: 0, moving: true }, s: 0 };
+});
+// the middle one: once round an eight-sided way, standing a while at every other corner
+const SIDE = 1.5;
+function round(q, d) {
+  if (q.wait > 0) { q.wait -= d; q.rb.moving = false; return; }
+  q.rb.moving = true;
+  const k = Math.floor(q.s / SIDE), [x, y] = step(-(k % 8) * 45 + 90);
+  q.rb.i += x * d; q.rb.j += y * d; q.s += d;
+  if (Math.floor(q.s / SIDE) !== k && k % 2) q.wait = 1;
+}
+let run = true, last = performance.now();
+function go(d) {
+  for (const q of cells) {
+    if (q.deg === null) { round(q, d); continue; }
+    const [x, y] = step(q.deg); q.rb.i += x * d; q.rb.j += y * d;
+  }
+}
+function draw() {
+  const z = +$("zoom").value, dpr = Math.min(2, devicePixelRatio || 1);
+  for (const q of cells) {
+    const w = q.c.clientWidth, h = q.c.clientHeight, g = q.g;
+    if (q.c.width !== Math.round(w * dpr) || q.c.height !== Math.round(h * dpr)) { q.c.width = Math.round(w * dpr); q.c.height = Math.round(h * dpr); }
+    const free = q.deg === null, zz = free ? Math.min(z, 1.6, w / (SIDE * 2.414 * 42.4 + 62), h / (SIDE * 2.414 * 21.2 + 100)) : z;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const p = masterPose(q.rb), n = p.name, m = PIECES[n], hh = p.height(m.h) * zz, sc = hh / m.h;
+    // where the floor's point (0, 0) is: the floor goes under the robot, or the robot over the floor
+    const P = (i, j) => [(i - j) * PX * zz, ((i + j) * PX * zz) / 2], [rx, ry] = P(q.rb.i, q.rb.j);
+    // (the middle one: its way's own middle in the cell's)
+    const [ax, ay] = step(90), [bx, by] = step(0), [mx, my] = free ? P((ax / 2 + bx * 1.207) * SIDE, (ay / 2 + by * 1.207) * SIDE) : [rx, ry];
+    const ox = w / 2 - mx, oy = h / 2 + 36 * zz - my;
+    g.strokeStyle = "#c3ccd8"; g.lineWidth = 1; g.beginPath();
+    const i0 = free ? 0 : Math.round(q.rb.i), j0 = free ? 0 : Math.round(q.rb.j), N = Math.ceil((w + 2 * h) / (PX * zz * 2)) + 3;
+    for (let k = -N; k <= N; k++) for (const [a, b] of [[P(i0 + k, j0 - N), P(i0 + k, j0 + N)], [P(i0 - N, j0 + k), P(i0 + N, j0 + k)]]) { g.moveTo(ox + a[0], oy + a[1]); g.lineTo(ox + b[0], oy + b[1]); }
+    g.stroke();
+    const x = ox + rx, y = oy + ry, r = 0.38 * PX * zz;
+    g.save(); g.translate(x, y); g.scale(1, 0.5);
+    const s = g.createRadialGradient(0, 0, 0, 0, 0, r); s.addColorStop(0, "rgba(30,40,70,.2)"); s.addColorStop(0.6, "rgba(30,40,70,.11)"); s.addColorStop(1, "rgba(30,40,70,0)");
+    g.fillStyle = s; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore();
+    g.imageSmoothingQuality = "high";
+    g.drawImage(img[n], x - m.anchor[0] * sc, y - m.anchor[1] * sc, m.w * sc, hh);
+  }
+}
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (run) go(SPEED * +$("speed").value * dt);
+  draw(); requestAnimationFrame(tick);
+}
+$("play").onclick = () => { run = !run; $("play").textContent = run ? "Пауза" : "Продолжить"; };
+$("step").onclick = () => { run = false; $("play").textContent = "Продолжить"; go(0.5927 / 8); };
+for (const [i, o] of [["speed", "sv"], ["zoom", "zv"]]) $(i).oninput = () => ($(o).value = `${$(i).value}×`);
+window.cells = cells;
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
