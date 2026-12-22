@@ -281,7 +281,7 @@ function clearStep(g, i, j, x, y) {
 
 export function nearestFree(g, i, j, part = -1) {
   const [cx, cy] = cellOf(g, i, j);
-  for (let rad = 0; rad < 12; rad++) {
+  for (let rad = 0; rad < 28; rad++) {
     let best = null;
     for (let x = cx - rad; x <= cx + rad; x++)
       for (let y = cy - rad; y <= cy + rad; y++) {

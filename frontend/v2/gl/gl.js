@@ -16,6 +16,17 @@
 // module's own address: tools/stamp.mjs stamps the imports of v2/ and not of gl/, and a module asked for at another
 // address is another module, with a state of its own)
 const V = new URL(import.meta.url).search;
+// (Safari before 27, WebKit's bug 242740: a module that waits for others of its own, as these do, asked for by two at once
+// is given to the second before it is made, and this map does not come. So those asked for by several, scene.js,
+// scenes.js and intro.js, are made first, one after another; the files of all are fetched at once meanwhile)
+for (const f of ["three.min", "scene", "scenes", "intro", "people", "ground", "drawn", "nogl"]) {
+  const link = document.createElement("link");
+  link.rel = "modulepreload";
+  link.href = new URL(`./${f}.js${V}`, import.meta.url).href;
+  document.head.append(link);
+}
+await import(`./scene.js${V}`);
+await Promise.all([import(`./scenes.js${V}`), import(`./intro.js${V}`)]);
 const [
   THREE,
   { app },
@@ -144,12 +155,20 @@ function setup() {
       gl.getShaderInfoLog(fs),
     ]);
   // (WebGL lost: the browser may give it back, three.js then makes all anew; not given back in LOST_WAIT, ?old)
+  // (a phone takes it from a page put away and gives it back once the page is seen again: the wait is counted from then)
   /** @type {ReturnType<typeof setTimeout> | undefined} */ let lost;
-  glcv.addEventListener("webglcontextlost", () => {
+  const wait = () => {
     clearTimeout(lost);
-    lost = setTimeout(() => toOld("WebGL lost and not given back"), LOST_WAIT);
+    lost = setTimeout(() => (document.hidden ? wait() : toOld("WebGL lost and not given back")), LOST_WAIT);
+  };
+  glcv.addEventListener("webglcontextlost", wait);
+  glcv.addEventListener("webglcontextrestored", () => {
+    clearTimeout(lost);
+    lost = undefined;
   });
-  glcv.addEventListener("webglcontextrestored", () => clearTimeout(lost));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && lost !== undefined) wait();
+  });
   renderer.setPixelRatio(1);
   // (clear: the sky and the floor are on ground.js's canvas under this one)
   renderer.setClearColor(0x000000, 0);

@@ -22,12 +22,16 @@ export function keepOf(t, u, behind) {
   // under it; over hair as they are, the band sunk in it
   if (t.on === "ears") return u.on !== "head" ? 0.12 : u.hair ? 0 : -0.1;
   if (ON_HEAD.includes(t.on) && ON_HEAD.includes(u.on)) return ALL;
-  // trousers lie on their own shoe, laces and all: only the other leg's comes before them
-  if (t.on === "bottom" && u.on === "feet") return 0.12;
+  // trousers, a tuxedo's too, lie on their own shoe, laces and all: only the other leg's comes before them
+  if (u.on === "feet" && (t.on === "bottom" || t.also?.includes("bottom"))) return 0.12;
   // (overalls: the top's hem is in them)
-  if (t.on === "bottom" && u.on === "top") return 0.085;
-  // a chain goes in under a hood, over any other top it lies whole
-  if (t.on === "necklace" && u.hood) return behind ? -0.04 : 0;
+  if (t.on === "bottom" && u.on === "top") return 0.16;
+  // a chain goes in under a hood behind; before, and on any other top, it lies whole, as a rucksack's straps do (on a
+  // hood these are partly under it); a scarf is over a hood, a tie's band under the shirt's collar
+  if (t.on === "necklace" && u.hood) return behind ? -0.08 : KEEP;
+  if (u.on === "top" && (t.on === "necklace" || (t.on === "back" && !u.hood))) return 0.08;
+  if (t.id === "scarf" && u.hood) return 0.2;
+  if (t.id === "tie" && u.id === "shirt") return 0;
   return KEEP;
 }
 const LIN = Float32Array.from({ length: 256 }, (_, v) =>
@@ -59,13 +63,17 @@ function read(im, x, y, w, h) {
 }
 
 // The sheets being read, unpacked. Unpacking one takes a phone some 50 ms: it is done off the page's own thread, of the
-// file as it came (a picture would be unpacked on it). One not read for a few seconds is let go: it is some 6 MB.
-const REST = 4000,
+// file as it came (a picture would be unpacked on it). One not read for two seconds is let go: it is some 6 MB.
+const REST = 2000,
   open = new Map();
 let sweeping = 0;
 function sweep() {
   const now = performance.now();
-  for (const [file, s] of open) if (now - s.at > REST) open.delete(file);
+  for (const [file, s] of open)
+    if (s.g && now - s.at > REST) {
+      s.g.canvas.width = 0; // (Safari keeps a canvas's memory till it comes to clear up after the page)
+      open.delete(file);
+    }
   sweeping = open.size ? window.setTimeout(sweep, REST) : 0;
 }
 /** A sheet to cut frames out of; null: being unpacked. @param {Blob} file */

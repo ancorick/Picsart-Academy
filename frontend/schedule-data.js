@@ -7,7 +7,11 @@ export const TZ = "Asia/Yerevan";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
 const hmFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-export const dayOf = d => dayFmt.format(d);
+// "2026-12-22" (put together of its parts: some Safaris write this language's date as 12/22/2026)
+export const dayOf = d => {
+  const p = Object.fromEntries(dayFmt.formatToParts(d).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+};
 export const minutesOf = d => {
   const [h, m] = hmFmt.format(d).split(":").map(Number);
   return h * 60 + m;

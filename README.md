@@ -79,8 +79,9 @@ there keeps such people on the map always, with or without the office's list (Ra
 
 Before a push: `node tools/check.mjs` (every script parses, the backend's checks, then the map in headless Chrome:
 no errors through a long run of everything, the stairs walked both ways, a link to a room, the admin panel's editor,
-the hand on the map with Chrome's real mouse and keys, the snow, the first moments, pictures of both floors and a phone in
-`tools/check-out/`). `npm test` runs it after the lint, the types and the format check. Chrome is found where it usually is, or `CHROME=<path>`.
+the hand on the map with Chrome's real mouse and keys, the lessons, the wardrobe, the snow, the first moments, pictures of both floors and a phone in
+`tools/check-out/`). `npm test` runs it after the lint, the types and the format check. Chrome is found where it usually is, or `CHROME=<path>`. `--old` looks at the former map, `--only NAME` at
+the pages with this in their name alone.
 
 The main page has an admin panel (the "Админ" button): the editor (`house-editor.js`), its items kept per floor. Pick an item and drag it, draw new ones, change size and height, turn, duplicate, delete,
 undo, reset, export and import JSON; arrows nudge the selected item, Shift or the right button pan the map. The floor

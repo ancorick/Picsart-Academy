@@ -12,13 +12,15 @@ const h = (tag, props = {}, ...kids) => {
   e.append(...kids.flat().filter(k => k != null && k !== false));
   return e;
 };
-const today = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Yerevan",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+// "2026-12-22" (put together of its parts: some Safaris write this language's date as 12/22/2026)
+const today = () => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yerevan", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(new Date())
+      .map(x => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}`;
+};
 let token = null,
   me = null,
   meta = { kinds: {}, roles: {} };

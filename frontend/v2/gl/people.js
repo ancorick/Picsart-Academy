@@ -76,11 +76,11 @@ const SEATED_BACK_FILTER = { "lead-dev": "brightness(0.3)" };
 
 /**
  * The picture of a person now, as paint.js's drawRobot chooses it.
- * @param {any} rb @param {number} t seconds @param {number} q the camera's quarter
+ * @param {any} rb @param {number} t seconds @param {number} q the camera's quarter @param {boolean} off off the screen
  * @returns {{ pic: any, meta: any, h: number, lift: number, flip: boolean, seated: boolean, av: any } | null}
  */
-function poseOf(rb, t, q) {
-  if (isWhite(rb)) return masterNow(rb);
+function poseOf(rb, t, q, off) {
+  if (isWhite(rb)) return masterNow(rb, off);
   const desk = rb.sitAt && !rb.moving ? rb.sitAt : rb.scoot || null;
   const seated = !!desk;
   const av = avatarOf(rb),
@@ -140,9 +140,9 @@ function poseOf(rb, t, q) {
 }
 
 // (a white robot: its own pictures, of eight sides and of a walk's moments, masterwalk.js; its sway is in them)
-function masterNow(rb) {
+function masterNow(rb, off) {
   const p = masterPose(rb),
-    pic = Pics.personPicture(rb, p);
+    pic = Pics.personPicture(rb, p, off);
   return pic && { pic, meta: pic.meta, h: p.height(pic.meta.h), lift: p.lift, flip: false, seated: p.seated, av: null };
 }
 
@@ -489,6 +489,18 @@ function fillGlow(mesh, list) {
   );
 }
 
+// Where a point of the first floor's part is on the floor shown over it: scene.js's fitted, stretched and moved by UNDER.
+function underOf(i, j, z) {
+  const f = U.uFitFrom.value,
+    to = U.uFitTo.value,
+    a = i <= f.y,
+    x0 = a ? f.x : f.y,
+    x1 = a ? f.y : f.z,
+    y0 = a ? to.x : to.y,
+    y1 = a ? to.y : to.z,
+    u = U.uUnder.value;
+  return [y0 + ((i - x0) * (y1 - y0)) / (x1 - x0) + u.x, j + u.y, z + u.z];
+}
 // (u + v) + the depth of height, of a point of the floor shown, (low) of the first floor's part placed under it or
 // (aside) of the other floor whole, as scene.js's camOf has it, pushed as its pushD: the people drawn from the farthest
 function depthOf(i, j, z, low, aside = false) {
@@ -500,17 +512,7 @@ function depthOf(i, j, z, low, aside = false) {
     z += o.z;
     push = Math.sign(o.z) * LOW_D;
   } else if (low) {
-    const f = U.uFitFrom.value,
-      to = U.uFitTo.value,
-      a = i <= f.y,
-      x0 = a ? f.x : f.y,
-      x1 = a ? f.y : f.z,
-      y0 = a ? to.x : to.y,
-      y1 = a ? to.y : to.z,
-      u = U.uUnder.value;
-    i = y0 + ((i - x0) * (y1 - y0)) / (x1 - x0) + u.x;
-    j += u.y;
-    z += u.z;
+    [i, j, z] = underOf(i, j, z);
   }
   const dx = i - P.CX,
     dy = j - P.CY;
@@ -918,7 +920,14 @@ export function drawPeople(scene, t, part, waving, coming = false, other = null)
     // floor's part's own space, unless the floor shown is one built over it on a change of floors)
     const pv =
       !coming || aside ? 1 : !lower ? In.personNow(rb) : In.lowerToo() ? In.asLower(() => In.personNow(rb)) : 1;
-    const pose = pv > 0 ? poseOf(rb, t, q) : null;
+    // (off the screen: their picture is not seen, a small one will do, and there are no walls by them to work out while
+    // the camera turns; seen a storey down they are not where they are on their own floor's map)
+    const zc = app.cam.z,
+      [ax, ay] = lower ? px(...underOf(rb.i, rb.j, rb.z)) : rb.at,
+      sx = (ax - app.cam.x) * zc + app.W / 2,
+      sy = (ay - app.cam.y) * zc + app.H / 2,
+      off = sx < -60 * zc || sx > app.W + 60 * zc || sy < -20 * zc || sy > app.H + 4 * ROBOT_H * zc;
+    const pose = pv > 0 ? poseOf(rb, t, q, off) : null;
     if (!pose) {
       rb.hit = null;
       continue;
@@ -953,12 +962,7 @@ export function drawPeople(scene, t, part, waving, coming = false, other = null)
     else u.uOther.value.set(0, 0, 0, 0);
     u.uUp.value = up;
     // (the walls by them: of the floor shown, standing on it; on the flight, seen a storey down or of the other floor,
-    // none)
-    // (and none for one off the screen, whose picture is not seen: nothing to work out for them while the camera turns)
-    const zc = app.cam.z,
-      sx = (rb.at[0] - app.cam.x) * zc + app.W / 2,
-      sy = (rb.at[1] - app.cam.y) * zc + app.H / 2,
-      off = sx < -60 * zc || sx > app.W + 60 * zc || sy < -20 * zc || sy > app.H + 4 * ROBOT_H * zc;
+    // none, nor off the screen)
     const walls = lower || fly || aside || off ? null : wallsBy(rb, wr);
     setWalls(u, walls);
     const d = depthOf(rb.i, rb.j, rb.z, lower, aside);

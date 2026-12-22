@@ -46,6 +46,19 @@ export function createFloorBuilder({
     const f = FLOORS[n],
       L = f.layout();
     if (!custom) custom = savedItems(f).map(i => customObject(i, L));
+    // (a bench: a low box on legs; the tables are the taller ones)
+    const bench = o => o.piece === "box" && o.legs && (o.H || 20) < 18,
+      sits = o => o.piece === "chair" || bench(o);
+    // (where the plan has them, and those the admin panel has moved from there: their seats, below)
+    const stood = f
+        .defaults()
+        .map(i => customObject(i, L))
+        .filter(sits),
+      moved = new Set(
+        custom
+          .filter(o => sits(o) && stood.some(q => q.id === o.id && Math.hypot(q.ci - o.ci, q.cj - o.cj) > 0.05))
+          .map(o => o.id),
+      );
     const X = extrasOf(n, L);
     if (n === 2)
       for (const o of custom) {
@@ -864,8 +877,20 @@ export function createFloorBuilder({
     // every chair is somewhere to sit: one with no place of its own yet (one the user put in the admin panel, or a
     // chair the plan had none for) gets a free place, turned to the nearest table (else south), set as the plan sets them
     {
-      // (a bench: a low box on legs; the tables are the taller ones)
-      const bench = o => o.piece === "box" && o.legs && (o.H || 20) < 18;
+      // (the plan's seats on a chair or a bench taken away in the admin panel go with it; one moved gets its places anew,
+      // here below: the seats nearest to it are the old ones)
+      const past = (o, p) => Math.max(0, Math.abs(p.i - o.ci) - o.L / 2, Math.abs(p.j - o.cj) - o.D / 2),
+        far = (o, p) => Math.hypot(p.i - o.ci, p.j - o.cj),
+        left = p => {
+          if (p.standing || p.kind === "stand" || p.kind === "coffee") return true;
+          let own = null;
+          for (const o of L.objects)
+            if (sits(o) && past(o, p) < 0.3 && (!own || (past(o, p) - past(own, p) || far(o, p) - far(own, p)) < 0))
+              own = o;
+          return own ? !(own.custom && moved.has(own.id)) : !stood.some(o => past(o, p) < 0.3);
+        };
+      L.seats = L.seats.filter(left);
+      L.spots = L.spots.filter(left);
       const places = [...L.seats, ...L.spots],
         tables = L.objects.filter(
           o => ((o.piece === "box" && o.legs && !bench(o)) || /desk|table/.test(o.piece || "")) && !o.noDraw,
@@ -1433,6 +1458,7 @@ export function createFloorBuilder({
           const s = sofa.seat(f, side, 0.5),
             [fi, fj] = s.face,
             flip = Math.abs(fi) > Math.abs(fj);
+          if (L.spots.some(q => q.sofa && Math.hypot(q.i - s.i, q.j - s.j) < 0.55)) continue;
           L.spots.push({
             kind: "desk",
             room: "general-s",

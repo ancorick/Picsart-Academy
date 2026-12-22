@@ -67,6 +67,9 @@ export function introTick() {
   return !!began;
 }
 
+/** The first moments going, and nobody of the floor there yet: who is put elsewhere now is not seen to jump. */
+export const nobodyYet = () => !!began && clock < PLAN.person.at;
+
 /** (building.js: does the floor seen under the one shown come piece by piece too?) */
 export const introLower = () => how.lower;
 

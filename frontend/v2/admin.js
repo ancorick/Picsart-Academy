@@ -27,9 +27,9 @@ export function applyCustom() {
     old = app.world;
   app.pendingCustom = null;
   app.world = app.buildFloor(old.n, objs);
-  // the same people, walking on; their paths are found anew round the new furniture (on drop, not at every step)
-  // the same people go on: while an item is dragged they keep the old floor's places, after it they start afresh on
-  // the new one (wherever they stand)
+  app.worlds.set(app.world.n, app.world); // (before the names and the lessons are given: to this floor's people, not the old's)
+  // the same people go on: while an item is dragged by the old floor's places and paths; once it is dropped by the new
+  // one's, whoever sits or stands somewhere staying there while the place is there still (crowd.js)
   app.world.robots = old.robots;
   app.world.live = old.live;
   if (quick) app.world.crowd = old.crowd;
@@ -45,7 +45,6 @@ export function applyCustom() {
     if (app.schedule) app.nameTeachers();
     app.world.crowd.setLessons(app.world.live || new Map());
   }
-  app.worlds.set(app.world.n, app.world);
   app.view = null;
 }
 let heightOf;

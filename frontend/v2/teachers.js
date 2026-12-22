@@ -2,6 +2,8 @@
 // schedule taken again every few minutes (watchSchedule). app.js's state: state.js.
 import { app } from "./state.js";
 import { loadSchedule, dayOf } from "../schedule-data.js";
+import { boot } from "./boot.js";
+import { nobodyYet } from "./intro.js";
 
 // The teachers' names, from the schedule: a teacher belongs to the floor where most of their lessons still to come are
 // (one whose name a room bears, as Vardan Grigoryan's studio, to that room's floor: the room is theirs); each floor's
@@ -46,7 +48,8 @@ export async function watchSchedule() {
       const first = !app.schedule;
       app.schedule = (await loadSchedule()).items;
       nameTeachers();
-      app.syncLessons(first);
+      // (the lessons' people put in their places at once only while nobody is seen yet; the schedule come later, they walk)
+      app.syncLessons(first && (!!boot || nobodyYet()));
     } catch (e) {
       /* no schedule: the office goes on as it was */
     }

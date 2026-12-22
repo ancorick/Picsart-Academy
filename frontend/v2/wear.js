@@ -147,9 +147,9 @@ export function putOn(worn, w) {
 /** A list from anywhere (the page's address, what the browser kept), as it can be worn. @param {string[]} list @returns {string[]} */
 export const asWorn = list => list.reduce(putOn, /** @type {string[]} */ ([]));
 
-/** Whole looks, for the wardrobe's first tab. @type {[string, string[]][]} */
+/** @type {[string, string[]][]} */
 // prettier-ignore
-export const LOOKS = [
+const WHOLE = [
   ["Без вещей", []],
   ["Каждый день", ["sneakers:white", "jeans:blue", "hoodie:violet"]],
   ["Picsart Academy", ["keds:white", "jeans:black", "tee:violet", "backpack:violet"]],
@@ -172,6 +172,8 @@ export const LOOKS = [
   ["Король", ["shoes:black", "tuxedo:burgundy", "pearls:cream", "crown:gold"]],
   ["Звезда", ["lights:white", "tuxedo:violet", "star:gold", "watch:silver"]],
 ];
+/** Whole looks, for the wardrobe's first tab. */
+export const LOOKS = WHOLE.map(([name, list]) => /** @type {[string, string[]]} */ ([name, asWorn(list)]));
 
 // ---------- what people on the map have on ----------
 // Everyone their own look, dealt by their seat's id: the same at every visit. One to four things of one style and one

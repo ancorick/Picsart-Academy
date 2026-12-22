@@ -1873,6 +1873,7 @@ body {
   height: 100%;
   cursor: grab;
   touch-action: pan-y;
+  -webkit-user-select: none;
   user-select: none;
 }
 .wd-look:active {
@@ -1894,7 +1895,12 @@ body {
 /* (whose it is, once it is somebody's: pressed, the names may be written anew) */
 .wd-who {
   gap: 8px;
+  max-width: calc(100% - 24px);
   margin-top: 8px;
+}
+.wd-who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .wardrobe .wd-who {
   color: var(--ink);
@@ -1902,6 +1908,7 @@ body {
   font-weight: 600;
 }
 .wd-who svg {
+  flex: none;
   color: var(--muted);
 }
 /* (the colours and the names have one place, one of them in it at a time: the robot stays where it is) */
@@ -2254,6 +2261,19 @@ body {
     top: 8px;
   }
 }
+/* (there the hanger is at the left, where the title is not seen: at the right it lay on the graduate's cap) */
+@media (max-height: 520px) and (min-width: 561px) {
+  .wd-head h2 {
+    position: absolute;
+    pointer-events: none; /* (it lies over the hanger) */
+  }
+  .wd-steps {
+    width: 100%;
+  }
+  .wd-strip {
+    margin: 0 auto 0 -8px;
+  }
+}
 /* (a phone, or a narrow window: the robot over the tiles, both in sight at once; the tiles alone are scrolled; Save
    always at the bottom, under the thumb) */
 @media (max-width: 760px) and (orientation: portrait), (max-width: 560px) {
@@ -2378,6 +2398,13 @@ body {
   }
   .wd-save {
     height: 48px;
+  }
+}
+/* (under a finger) */
+@media (pointer: coarse) {
+  .wd-tab,
+  .wd-chip {
+    height: 40px;
   }
 }
 /* ---------- who else is looking (viewers.js) ----------

@@ -260,11 +260,11 @@ form.addEventListener("submit", e => {
     b = last.ok("Напишите фамилию");
   if (!a || !b) return void (a ? last : first).input.focus();
   saveMe({ first: tidy(first.input.value), last: tidy(last.input.value), wear: worn() });
-  dialog.close();
+  leave();
   showMe();
 });
 find.addEventListener("click", () => {
-  dialog.close();
+  leave();
   showMe();
 });
 away.addEventListener("click", () => {
@@ -458,7 +458,7 @@ const body = h("div", { class: "wd-body" }, sidePane, h("div", { class: "wd-main
 const dialog = /** @type {HTMLDialogElement} */ (
   h("dialog", { class: "wardrobe", id: "wardrobe", "aria-labelledby": "wd-title", tabindex: "-1" }, body, shut)
 );
-shut.addEventListener("click", () => dialog.close());
+shut.addEventListener("click", leave);
 // (the map's keys, input.js, are not for what is typed or pressed here)
 dialog.addEventListener("keydown", e => e.stopPropagation());
 // (Escape, the names being written: back to the colours, not out of the panel)
@@ -469,8 +469,48 @@ dialog.addEventListener("cancel", e => {
   save.focus();
 });
 document.body.append(dialog);
+// Shut by a press: the second one of a double press, in the same place, is not for what is under the panel on the map,
+// nor what comes after it, the finger's way and its letting go. Told by the time the press itself was made: a phone busy
+// with the shutting hears of it late.
+let left = -Infinity, // when it was shut by a press
+  spot = [0, 0], // where it was pressed last
+  deaf = false, // the last press is not the map's
+  finger = -1; // ... and its pointer, while it is down
+function leave() {
+  left = performance.now();
+  dialog.close();
+}
+const hush = e => {
+  e.stopPropagation();
+  e.preventDefault();
+};
+addEventListener(
+  "pointerdown",
+  e => {
+    if (!e.isTrusted) return;
+    deaf = !dialog.open && e.timeStamp - left < 500 && Math.hypot(e.clientX - spot[0], e.clientY - spot[1]) < 40;
+    finger = deaf ? e.pointerId : -1;
+    if (deaf) hush(e);
+    else if (dialog.open) spot = [e.clientX, e.clientY];
+  },
+  true,
+);
+for (const t of ["pointermove", "pointerup", "pointercancel"])
+  addEventListener(
+    t,
+    e => {
+      if (/** @type {PointerEvent} */ (e).pointerId !== finger) return;
+      hush(e);
+      if (t !== "pointermove") finger = -1;
+    },
+    true,
+  );
+// (by a key, or by a script: no place of its own, detail 0)
+for (const t of ["click", "dblclick"])
+  addEventListener(t, e => deaf && e.isTrusted && /** @type {MouseEvent} */ (e).detail && hush(e), true);
 morph(dialog, { from: () => document.getElementById("settings-btn"), shown: () => dialog.open });
-addEventListener("resize", () => dialog.open && showLook());
+// (whatever makes the robot's place larger or smaller: the window, a name's error on two lines)
+new ResizeObserver(() => dialog.open && showLook()).observe(look);
 
 function showLook() {
   const { width, height } = look.getBoundingClientRect();
@@ -502,6 +542,7 @@ function open() {
   }
   naming(false);
   painted = "";
+  dialog.inert = false; // (opened again while it still goes back into its button, morph.js)
   dialog.showModal();
   openTab("looks");
   show();
@@ -530,15 +571,27 @@ export function openWardrobe() {
   enter();
   open();
 }
-// (shut by its button, Escape or Save: the step back is made here; shut by "back" itself, it is made already)
+// (shut by its button, Escape or Save: the step back is made here; shut by "back" itself, it is made already. Both the
+// word that it is shut and the step come a moment later, on a busy phone after the next press: one step only for each
+// shutting, and none once it is open again, else the page itself was left)
+let undone = false, // shut by "back"
+  leaving = false; // a step back made here, on its way
 dialog.addEventListener("close", () => {
-  if (here()) history.back();
+  const made = undone || leaving;
+  undone = false;
+  if (made || dialog.open || !here()) return;
+  leaving = true;
+  history.back();
 });
 if (PROFILE) {
   addEventListener("popstate", () => {
+    const ours = leaving;
+    leaving = false;
     if (here() === dialog.open) return;
-    if (dialog.open) dialog.close();
-    else open();
+    if (!dialog.open) return void open();
+    if (ours) return void enter(); // (opened again before the step back was made)
+    undone = true;
+    dialog.close();
   });
   if (new URLSearchParams(location.search).has("wardrobe")) {
     // (come by the link: the map is put behind it, for "back" to have where to go; loaded anew, it is there already)
