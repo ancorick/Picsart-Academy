@@ -37,7 +37,7 @@ export function whoOf(rb) {
   if (rb.worker) return { kind: "staff", name: rb.person, role: rb.person };
   if (rb.teacher || rb.lessonTeacher)
     return { kind: "teacher", name: rb.person && (rb.lessonTeacher || rb.realName) ? rb.person : `Учитель ${rb.no}` };
-  return { kind: "student", name: `Студент ${rb.no}` };
+  return { kind: "student", name: rb.me ? rb.person : `Студент ${rb.no}` };
 }
 
 // src: { worlds() -> the floors, schedule() -> the schedule's items, moment() -> Date, office(day) -> { groups },

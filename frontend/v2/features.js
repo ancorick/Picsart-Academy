@@ -3,6 +3,9 @@ export const FEATURES = {
   // everyone is the white robot rendered from its 3D model (masterwalk.js), bare or in a tuxedo, in headphones, in both
   // (wear.js). false: each their own drawn robot (v1's pictures), the white one only among the floor's workers
   whiteRobots: true,
+  // a student's own person, made in the settings: a name and a surname, what they have on; one more of the building's
+  // people, kept in this browser only (me.js, settings.js). false: the settings are the picture's quality alone
+  profile: true,
   // the floors change gently: the upper one comes down from above, or rises away showing the one under it (floorfade.js)
   floorFade: true,
   // a floor built piece by piece when the floors change, the first staying under the second (floorbuild.js); false:
@@ -147,9 +150,11 @@ export const LQ = (() => {
   return found || nav.deviceMemory <= 2 || nav.hardwareConcurrency <= 2;
 })();
 // (the light version keeps what costs its frames nothing: the small map, the roofs and the rim, which are in its one
-// picture of the floor, the first visit's card, a room or a person looked at closely, the search and the glass by the
+// picture of the floor, the first visit's card, one's own person, a room or a person looked at closely, the search and the glass by the
 // hour)
 if (LQ)
   for (const k of Object.keys(FEATURES))
-    if (!["whiteRobots", "minimap", "roofs", "floorRim", "hello", "focus", "search", "nightGlass"].includes(k))
+    if (
+      !["whiteRobots", "profile", "minimap", "roofs", "floorRim", "hello", "focus", "search", "nightGlass"].includes(k)
+    )
       FEATURES[k] = false;

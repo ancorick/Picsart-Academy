@@ -1573,7 +1573,8 @@ body {
 }
 
 /* ---------- the settings (settings.js) ----------
-   A round button at the top left, of the buttons' family; under it a small card: the picture's quality, one of three. */
+   A round button at the top left, of the buttons' family; under it a small card: a list of what there is to set: the
+   picture's quality, one of three, on a page of its own in the card; one's own person, a panel of its own (below). */
 .settings-btn {
   position: fixed;
   left: 16px;
@@ -1616,6 +1617,10 @@ body {
   top: 64px;
   z-index: 4;
   width: min(280px, calc(100vw - 24px));
+  max-height: calc(100vh - 80px);
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  scrollbar-width: thin;
   padding: 14px;
   background: #fff;
   color: var(--ink, #1b2130);
@@ -1671,6 +1676,479 @@ body {
   margin: 10px 2px 0;
   color: #6b7488;
   font-size: 12px;
+}
+.settings [hidden] {
+  display: none;
+}
+/* (a page's title, the way back before it) */
+.st-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.st-top .st-head {
+  margin: 0;
+}
+.st-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px 0 -6px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.st-back:hover {
+  background: var(--wash);
+}
+/* (the list's rows: what it is, how it is set now, an arrow on) */
+.st-list .st-row {
+  position: relative;
+  padding-right: 36px;
+}
+.st-row small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-row svg {
+  position: absolute;
+  right: 11px;
+  top: calc(50% - 9px);
+  color: var(--muted);
+}
+
+/* ---------- one's own person (wardrobe.js) ----------
+   A panel over the whole screen: the robot at the left, large, with its name and Save; at the right the tabs and the
+   tiles, each thing on the robot itself. The map's navy, deeper on the shelf; dark at any hour, as the panels. */
+.wardrobe {
+  --indigo: #6366f1;
+  --pale: #a5b4fc;
+  --soft: #aab5ca;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #16233b;
+  color: #eef2fa;
+  color-scheme: dark;
+  font-size: 14px;
+}
+.wardrobe[open] {
+  display: grid;
+  grid-template: 64px minmax(0, 1fr) / minmax(300px, 27%) minmax(0, 1fr);
+}
+.wardrobe:focus {
+  outline: none;
+}
+.wardrobe [hidden] {
+  display: none;
+}
+.wd-head {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.wd-head h2 {
+  margin: 0;
+  padding-left: 32px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.wd-tabs {
+  display: flex;
+  align-self: stretch;
+  gap: 28px;
+  padding: 0 72px 0 28px;
+}
+.wd-tab {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wd-tab:hover,
+.wd-tab[aria-selected="true"] {
+  color: #fff;
+}
+.wd-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 8px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--pale);
+}
+.wd-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #dbe3f2;
+  cursor: pointer;
+}
+.wd-icon:hover:not(:disabled) {
+  background: rgb(148 163 184 / 0.18);
+}
+.wd-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.wd-shut {
+  position: absolute;
+  right: 16px;
+  top: 12px;
+}
+.wd-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 32px 24px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.wd-stage {
+  flex: 1 1 300px;
+  display: flex;
+  flex-direction: column;
+  min-height: 240px;
+  max-height: 460px;
+}
+.wd-look {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+}
+.wd-tools {
+  display: flex;
+  margin: 4px -10px 0;
+}
+.wd-tools i {
+  flex: 1;
+}
+.wd-names {
+  display: grid;
+  gap: 12px;
+}
+.wd-field {
+  display: grid;
+  gap: 5px;
+}
+.wd-field label {
+  font-weight: 600;
+}
+.wd-field input {
+  width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid rgb(148 163 184 / 0.45);
+  border-radius: 10px;
+  background: #0d1628;
+  color: inherit;
+  font: inherit;
+  font-size: 16px; /* (smaller, an iPhone zooms the page in) */
+}
+.wd-field input[aria-invalid="true"] {
+  border-color: #f87171;
+}
+.wd-err {
+  color: #fca5a5;
+  font-size: 13px;
+}
+.wd-err:empty {
+  display: none;
+}
+.wd-save {
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 999px;
+  background: #4f46e5;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wd-save:hover {
+  background: var(--indigo);
+}
+.wd-more {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wd-quiet {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wd-quiet:hover {
+  color: #fff;
+}
+.wd-note {
+  margin: 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+.wd-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 172px);
+  align-content: start;
+  gap: 24px 20px;
+  padding: 28px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border-top-left-radius: 20px;
+  background: #0b1323;
+}
+/* (a place on the body: its name over its things) */
+.wd-part {
+  grid-column: 1 / -1;
+  margin: 8px 0 -8px;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+.wd-part:first-child {
+  margin-top: 0;
+}
+/* a thing's colours, under it while it is on (their room is kept: nothing moves as it is put on) */
+.wd-dots {
+  display: flex;
+  margin: 2px 0 0 -5px;
+  visibility: hidden;
+}
+.wd-dots.on {
+  visibility: visible;
+}
+.wd-dot {
+  width: 34px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.wd-dot::before {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+}
+.wd-dot:hover::before {
+  filter: brightness(1.15);
+}
+.wd-dot[aria-pressed="true"]::before {
+  outline: 2px solid var(--pale);
+  outline-offset: 2px;
+}
+.wd-tile {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.wd-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 184px;
+  border-radius: 14px;
+  background: #1a2741;
+}
+.wd-pic canvas {
+  width: 172px;
+  height: 184px;
+  max-width: 100%;
+  border-radius: 14px;
+}
+.wd-hill canvas {
+  width: 150px;
+  height: 160px;
+}
+/* (a whole look stands on a hill, each on its own) */
+.wd-hill .wd-pic {
+  --sky: #2b3854;
+  --hill: #8fa3c7;
+  height: 228px;
+  align-items: end;
+  padding-bottom: 20px;
+  background: radial-gradient(130% 62% at 50% 100%, var(--hill) 99%, transparent) var(--sky);
+}
+.wd-hill:nth-child(4n + 2) .wd-pic {
+  --sky: #33265e;
+  --hill: #8b7cf0;
+}
+.wd-hill:nth-child(4n + 3) .wd-pic {
+  --sky: #123f4a;
+  --hill: #35b5b0;
+}
+.wd-hill:nth-child(4n) .wd-pic {
+  --sky: #51341a;
+  --hill: #f0a53a;
+}
+.wd-tile:hover .wd-pic {
+  filter: brightness(1.12);
+}
+.wd-tile[aria-pressed="true"] .wd-pic {
+  outline: 3px solid var(--pale);
+  outline-offset: 3px;
+}
+.wd-tile[aria-pressed="true"] .wd-pic::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--indigo)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 12.5 3.4 3.4L17 9'/%3E%3C/svg%3E");
+}
+.wardrobe :is(button, input):focus-visible {
+  outline: 2px solid var(--pale);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wardrobe[open] {
+    animation: wd-in 0.18s ease-out;
+  }
+  @keyframes wd-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+/* (a phone, or a narrow window: one column, scrolled whole, Save always at the bottom, under the thumb) */
+@media (max-width: 760px) {
+  .wardrobe[open] {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    scroll-padding: 240px 0 76px;
+  }
+  .wd-head {
+    display: contents;
+  }
+  .wd-head h2 {
+    padding: 14px 64px 0 16px;
+  }
+  .wd-shut {
+    position: fixed;
+    right: 8px;
+    top: 6px;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+  }
+  .wd-side {
+    display: contents;
+  }
+  /* (the robot in sight while the tiles go by under it) */
+  .wd-stage {
+    flex: none;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 230px;
+    min-height: 0;
+    padding: 8px 16px 0;
+    background: #16233b;
+  }
+  .wd-tools .wd-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .wd-names {
+    order: 1;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    padding: 8px 16px 0;
+  }
+  .wd-tabs {
+    order: 2;
+    align-self: auto;
+    flex: none;
+    height: 52px;
+    margin-top: 8px;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .wd-tab {
+    font-size: 13px;
+  }
+  .wd-shelf {
+    order: 3;
+    flex: 1 0 auto;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 12px;
+    padding: 16px;
+    border-radius: 0;
+  }
+  .wd-more {
+    order: 4;
+    padding: 12px 16px 0;
+    background: #0b1323;
+  }
+  .wd-quiet {
+    min-height: 44px;
+  }
+  .wd-note {
+    order: 5;
+    padding: 8px 16px 16px;
+    background: #0b1323;
+  }
+  .wd-send {
+    order: 6;
+    position: sticky;
+    bottom: 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: #16233b;
+  }
 }
 /* ---------- who else is looking (viewers.js) ----------
    A pill beside the settings' button: an eye and how many are looking; pressed off, the eye is struck through. The
@@ -1822,6 +2300,8 @@ body {
   .settings {
     left: 8px;
     top: 60px;
+    max-height: calc(100vh - 68px);
+    max-height: calc(100dvh - 68px);
   }
   .now:not(.open) {
     left: 60px;

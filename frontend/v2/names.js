@@ -110,9 +110,9 @@ export function goRoom(name) {
   }
   return false;
 }
-// a person by the name shown for them: a teacher's, one of the staff's
+// a person by the name shown for them: a teacher's, one of the staff's, the visitor's own (me.js)
 export const nameOfPerson = rb =>
-  rb.staff ? rb.staff.name : (rb.lessonTeacher || (rb.teacher && rb.realName)) && rb.person ? rb.person : "";
+  rb.staff ? rb.staff.name : (rb.me || rb.lessonTeacher || (rb.teacher && rb.realName)) && rb.person ? rb.person : "";
 let floorOfPerson;
 export function goPerson(name) {
   const key = nameKey(name);
@@ -251,40 +251,38 @@ export function drawNames() {
     else cardAnim.set(key, v);
   }
   // the teachers, by name over their heads, always (the students have no names): small white pills, an amber dot;
-  // under the rooms' plates
-  if (!tight)
-    for (const rb of app.world.robots) {
-      if (
-        !app.SHOW_TEACHER_NAMES ||
-        !(rb.lessonTeacher || (rb.teacher && rb.realName)) ||
-        !rb.person ||
-        !rb.at ||
-        rb.out
-      )
-        continue;
-      const sx = app.W / 2 + (rb.at[0] - app.cam.x) * z,
-        sy = app.H / 2 + (rb.at[1] - app.cam.y) * z - overHead(rb) * z - 8;
-      if (sx < -100 || sx > app.W + 100 || sy < -40 || sy > app.H + 40) continue;
-      if (!popAt(rb.at, sx, sy)) continue;
-      const f = Math.min(13, Math.max(9, 10 * z)),
-        d = f * 0.45;
-      const w = widthOf(font(600, f), rb.person) + f * 1.3 + d + f * 0.4,
-        x = sx - w / 2,
-        hh = f * 1.8;
-      app.ctx.font = font(600, f);
-      softShadow(x, sy - hh / 2, w, hh, hh / 2, 1);
-      app.ctx.fillStyle = "rgba(255, 255, 255, .92)";
-      app.ctx.beginPath();
-      app.ctx.roundRect(x, sy - hh / 2, w, hh, hh / 2);
-      app.ctx.fill();
-      app.ctx.fillStyle = "#f59e0b";
-      app.ctx.beginPath();
-      app.ctx.arc(x + f * 0.65 + d / 2, sy, d / 2, 0, Math.PI * 2);
-      app.ctx.fill();
-      app.ctx.fillStyle = "#1b2130";
-      app.ctx.fillText(rb.person, x + f * 0.65 + d + f * 0.4, sy);
-      app.ctx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
-    }
+  // under the rooms' plates. The visitor's own person (me.js): in their own colour, and from afar too
+  for (const rb of app.world.robots) {
+    if (
+      !(rb.me || (!tight && app.SHOW_TEACHER_NAMES && (rb.lessonTeacher || (rb.teacher && rb.realName)))) ||
+      !rb.person ||
+      !rb.at ||
+      rb.out
+    )
+      continue;
+    const sx = app.W / 2 + (rb.at[0] - app.cam.x) * z,
+      sy = app.H / 2 + (rb.at[1] - app.cam.y) * z - overHead(rb) * z - 8;
+    if (sx < -100 || sx > app.W + 100 || sy < -40 || sy > app.H + 40) continue;
+    if (!popAt(rb.at, sx, sy)) continue;
+    const f = Math.min(13, Math.max(9, 10 * z)),
+      d = f * 0.45;
+    const w = widthOf(font(600, f), rb.person) + f * 1.3 + d + f * 0.4,
+      x = sx - w / 2,
+      hh = f * 1.8;
+    app.ctx.font = font(600, f);
+    softShadow(x, sy - hh / 2, w, hh, hh / 2, 1);
+    app.ctx.fillStyle = rb.me ? rb.color : "rgba(255, 255, 255, .92)";
+    app.ctx.beginPath();
+    app.ctx.roundRect(x, sy - hh / 2, w, hh, hh / 2);
+    app.ctx.fill();
+    app.ctx.fillStyle = rb.me ? "#c7d2fe" : "#f59e0b";
+    app.ctx.beginPath();
+    app.ctx.arc(x + f * 0.65 + d / 2, sy, d / 2, 0, Math.PI * 2);
+    app.ctx.fill();
+    app.ctx.fillStyle = rb.me ? "#ffffff" : "#1b2130";
+    app.ctx.fillText(rb.person, x + f * 0.65 + d + f * 0.4, sy);
+    app.ctx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
+  }
   // what a teacher or a member of staff wrote to show over their character: a speech bubble over the head (over the
   // teacher's name), its tail pointing down at them; long lines wrap, up to three
   if (!tight && says.size)

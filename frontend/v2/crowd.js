@@ -10,6 +10,7 @@
 // them those marked absent (present: how many came) are not there: they walk out of the building (to the floor's exit:
 // the main door, the stairs) and are gone until the lesson is over or the mark is taken back, then they walk in again.
 // The office's staff (setStaff) are people of the floor with their names and roles; they keep out of the lessons.
+// The visitor's own person (rb.me, me.js) comes in by join and lives as anybody free: no lesson takes them, nor the staff.
 import { walkGridAll, findPath, roomAtPoint, SPEED, CELL } from "../house-walk.js";
 
 // (how long a person stays where they sat down or stopped, seconds: long enough that at any moment only a few of the
@@ -316,6 +317,15 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
     });
     if (!robots.includes(rb)) robots.push(rb);
   }
+  // one more person of the floor (me.js): in at its door, on from there as anybody; else at a free place already
+  function join(rb, atDoor) {
+    const d = exitPlace() || places[0];
+    rb.no = robots.length + 1;
+    give(rb, d.i, d.j);
+    const p = atDoor ? null : wanderPlace(rb);
+    if (p) put(rb, p);
+    else if (log) log({ type: "in", rb, to: nameOf(rb.room) });
+  }
   // a teacher of this floor sent to the stairs at a run: a lesson of theirs on the other floor begins (true: on the way)
   function send(rb) {
     if (rb.trip && rb.called) return true;
@@ -333,7 +343,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
     if (!p) return 0;
     for (const rb of robots) {
       if (sent >= n) break;
-      if (rb.teacher || rb.trip || !mayTravel(rb)) continue;
+      if (rb.teacher || rb.me || rb.trip || !mayTravel(rb)) continue;
       if (go(rb, p, RUSH, "lesson")) {
         rb.trip = true;
         rb.called = true;
@@ -514,7 +524,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
   function setLessons(live, now = false) {
     const next = new Map(),
       busy = new Set();
-    const students = robots.filter(rb => !rb.teacher && !rb.staff && !rb.worker && !rb.ghost),
+    const students = robots.filter(rb => !rb.teacher && !rb.staff && !rb.worker && !rb.me && !rb.ghost),
       teachers = robots.filter(rb => rb.teacher && !rb.ghost);
     const pick = (list, key, n) =>
       list
@@ -886,7 +896,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
       }
     const taken = new Set(robots.filter(rb => rb.staff).map(rb => rb.staff.id));
     const free = () =>
-      robots.filter(rb => !rb.teacher && !rb.staff && !rb.worker && !rb.lesson && !rb.absent && !rb.ghost);
+      robots.filter(rb => !rb.teacher && !rb.staff && !rb.worker && !rb.me && !rb.lesson && !rb.absent && !rb.ghost);
     for (const [id, p] of want) {
       const own = robots.find(rb => rb.staff && rb.staff.id === id);
       const stay = stayPlace(id, p.stay);
@@ -921,6 +931,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
     lessons: () => lessons,
     take,
     give,
+    join,
     call,
     send,
     door: () => exitPlace(),
@@ -933,7 +944,7 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
       }
       return n;
     },
-    spare: () => robots.filter(rb => !rb.teacher && !rb.trip && mayTravel(rb)).length,
+    spare: () => robots.filter(rb => !rb.teacher && !rb.me && !rb.trip && mayTravel(rb)).length,
   };
 }
 // a name as the schedule has it, its spaces tidied (some are written with a space at the end)

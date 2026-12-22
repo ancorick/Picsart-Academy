@@ -33,6 +33,7 @@ export function createFloorBuilder({
   glassEnds,
   linkWalls,
   load,
+  loadThing,
   logEvent,
   padlock,
   savedItems,
@@ -1208,10 +1209,10 @@ export function createFloorBuilder({
         });
       });
     // (every pose ahead of need: asked once the card of the first moments goes, pictures.js; those drawn under it, now)
-    dressAll(robots);
-    const things = [...new Set(robots.flatMap(rb => rb.wear))];
-    for (const k of robots.length ? [...MASTER, ...POSES] : [])
-      for (const n of [k, ...things.map(id => `${k}.${id}`)]) load(n, true);
+    // (of the things, what somebody here has on only)
+    dressAll(robots, n);
+    for (const k of robots.length ? [...MASTER, ...POSES] : []) load(k, true);
+    for (const id of new Set(robots.flatMap(rb => rb.wear.map(w => w.split(":")[0])))) loadThing(id, true);
     if (!FEATURES.whiteRobots) {
       for (const rb of robots)
         for (const k of ["idle", "typing", "walk1", "walk2", "coffee", "sofa", "back"])

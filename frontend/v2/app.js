@@ -36,10 +36,23 @@ import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuildi
 import { plates, cardBox, goRoom, nameOfPerson, goPerson, lessonsNow, setupNames } from "./names.js";
 import { GRAIN, SEATED_BACKS, setupPaint } from "./paint.js";
 import { exactTurn, currentView, prewarm, bakeSome } from "./view.js";
-import { img, load, COLUMN2, UNDER, FLIGHT, LANDING, flightOf, flightUp, extrasOf, setupPictures } from "./pictures.js";
+import {
+  img,
+  load,
+  loadThing,
+  COLUMN2,
+  UNDER,
+  FLIGHT,
+  LANDING,
+  flightOf,
+  flightUp,
+  extrasOf,
+  setupPictures,
+} from "./pictures.js";
 import { hover, setupInput } from "./input.js";
 import { office, syncLessons } from "./lessons.js";
 import { nameTeachers, watchSchedule } from "./teachers.js";
+import { setupMe } from "./me.js";
 import { setupTimeBox } from "./timebox.js";
 import { editors, adminOpen, applyCustom, drawEditing, setupAdmin } from "./admin.js";
 // GL: the map drawn by WebGL (gl/gl.js), as it is shown to all; ?old in the address: the map's former version, drawn
@@ -528,6 +541,7 @@ const buildFloor = createFloorBuilder({
   glassEnds,
   linkWalls,
   load,
+  loadThing,
   logEvent,
   padlock,
   savedItems,
@@ -557,6 +571,7 @@ setupTimeBox();
 // ---------- the start ----------
 resize();
 for (const n of [1, 2]) worldOf(n);
+setupMe(); // the visitor's own person, if they have made one: me.js
 let start = 1;
 try {
   start = localStorage.getItem("office-v2-floor") === "2" ? 2 : 1;

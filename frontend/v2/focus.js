@@ -389,7 +389,7 @@ function drawPerson(g) {
   if (!seated(rb)) ring(g, sx, sy, z, Math.max(1.5, 2.2 * z), hue);
   g.globalAlpha = 1;
   // the plate over the head (over a teacher's name, where there is one): who, and what they are doing
-  const named = app.SHOW_TEACHER_NAMES && (rb.lessonTeacher || (rb.teacher && rb.realName)) && rb.person,
+  const named = (rb.me || (app.SHOW_TEACHER_NAMES && (rb.lessonTeacher || (rb.teacher && rb.realName)))) && rb.person,
     whoIs = rb.staff ? rb.staff.name : rb.worker || named ? rb.person : rb.teacher ? "Учитель" : "Студент",
     here = app.world.L.byId[rb.room],
     to = rb.place && app.world.L.byId[rb.place.room];

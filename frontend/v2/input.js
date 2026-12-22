@@ -131,7 +131,7 @@ export function hover(sx, sy) {
   // (the dot before the name, as on the plates: a teacher's in their colour, the staff green, a student violet)
   app.tip.style.setProperty(
     "--dot",
-    rb.staff ? "#34d399" : rb.teacher || rb.lessonTeacher ? rb.color || "#f59e0b" : "#818cf8",
+    rb.staff ? "#34d399" : rb.me || rb.teacher || rb.lessonTeacher ? rb.color || "#f59e0b" : "#818cf8",
   );
   if (rb.staff) {
     app.tip.replaceChildren(
@@ -146,8 +146,8 @@ export function hover(sx, sy) {
   app.tip.replaceChildren(
     Object.assign(document.createElement("b"), {
       textContent:
-        // (a worker: their trade, "Клинер")
-        rb.worker
+        // (a worker: their trade, "Клинер"; the visitor's own person: their name)
+        rb.worker || rb.me
           ? rb.person
           : (rb.lessonTeacher || (rb.teacher && rb.realName)) && app.SHOW_TEACHER_NAMES
             ? rb.person
@@ -156,7 +156,7 @@ export function hover(sx, sy) {
               : "Студент",
     }),
     Object.assign(document.createElement("span"), {
-      textContent: `${room.name || ""}${rb.lesson ? " · на уроке" : ""}${rb.moving ? " · идёт" : ""}`,
+      textContent: `${rb.me ? "это вы · " : ""}${room.name || ""}${rb.lesson ? " · на уроке" : ""}${rb.moving ? " · идёт" : ""}`,
     }),
   );
   placeTip(sx, sy);

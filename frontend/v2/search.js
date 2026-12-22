@@ -53,7 +53,7 @@ function everything() {
       out.push({
         kind: "person",
         name,
-        sub: rb.staff ? rb.staff.role : rb.lesson ? `учитель · ведёт ${rb.lesson}` : "учитель",
+        sub: rb.me ? "это вы" : rb.staff ? rb.staff.role : rb.lesson ? `учитель · ведёт ${rb.lesson}` : "учитель",
         color: rb.staff ? "#34d399" : rb.color || "#f59e0b",
         go: () => {
           if (trackPerson(rb) && FOCUS) followPerson(rb);

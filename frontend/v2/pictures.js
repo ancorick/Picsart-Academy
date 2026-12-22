@@ -33,7 +33,7 @@ import { makeWorkspace2West } from "./workspace2w.js";
 import { makeHack } from "./hack.js";
 import { ROBOT_H } from "./projection.js";
 import { nameKey } from "./words.js";
-import { layerFile, dress } from "./wear.js";
+import { bare, frameOf, sheetOf, dressed } from "./dress.js";
 import { FEATURES } from "./features.js";
 
 // ---------- pictures: v1's furniture models and robots ----------
@@ -60,9 +60,8 @@ export function releaseAhead() {
   held.clear();
 }
 export function load(name, ahead = false) {
-  // (a layer of what a white robot wears, "master3d-front-stand.tuxedo": wear.js)
-  const [of, layer] = name.split("."),
-    meta = layer ? PIECES[of] && { file: layerFile(PIECES[of].file, layer) } : PIECES[name];
+  // (a sheet of what the white robots wear, "wear/hoodie-s", or where things lie in it, "wear/hoodie.json": robotPicture)
+  const meta = name.startsWith("wear/") ? { file: name.endsWith(".json") ? name : `${name}.webp` } : PIECES[name];
   if (!meta || asked.has(name)) return;
   if (ahead && holding) {
     held.add(name);
@@ -70,6 +69,19 @@ export function load(name, ahead = false) {
   }
   held.delete(name);
   asked.add(name);
+  if (name.startsWith("wear/")) {
+    const json = name.endsWith(".json");
+    imgAsked++;
+    fetch(DIR + meta.file + STAMP, ahead ? /** @type {any} */ ({ priority: "low" }) : undefined)
+      .then(r => (r.ok ? (json ? r.json() : r.blob()) : null))
+      .catch(() => null) // (a thing that is not there: the robot without it, not no robot)
+      .then(got => {
+        if (json) places[name.slice(5, -5)] = got;
+        else img[name] = got;
+        imgDone++;
+      });
+    return;
+  }
   for (const [key, file] of [
     [name, meta.file],
     [`${name}.scarf`, meta.scarf],
@@ -85,7 +97,7 @@ export function load(name, ahead = false) {
       imgDone++;
     };
     im.onerror = () => {
-      img[key] = null; // (a layer that is not there: the robot without it, not no robot: robotPicture)
+      img[key] = null;
       imgDone++;
     };
     im.src = DIR + file + STAMP;
@@ -97,38 +109,148 @@ export function load(name, ahead = false) {
 const AVATARS = new Map([["rafayel zakharyan", "celestial"]]);
 export let avatarOf;
 export let overHead;
-// A white robot's picture (masterwalk.js) with what they have on laid over it (wear.js), made once for each set of
-// things; null until all of it is here, or they would be seen undressed for a moment. px: how high the picture is on
-// the screen, in its pixels. A floor full of people is seen from afar, so half the size is made for that, and the whole
-// size only for the few looked at closely, the ones not drawn for the longest let go (dropped: their textures too,
-// gl/people.js).
-const FULL_MAX = 40,
-  full = new Map();
+// A white robot's picture (masterwalk.js) with what they have on laid over it (dress.js), made once for each set of things
+// in their colours. A thing's pictures are its sheets (piecesV2/wear): one of every frame at half the size, loaded for
+// what is worn on the floor only; the whole size, by the side it is seen from, only once somebody is looked at closely, the
+// half size shown till it is here. px: how high the robot's own picture is on the screen, in its pixels.
+// The pictures not drawn for the longest are let go (dropped: their textures too, gl/people.js).
+const HALF_MAX = 640,
+  FULL_MAX = 48,
+  half = new Map(),
+  full = new Map(),
+  bares = new Map(), // the robot alone at half the size, by its picture
+  frames = new Map(); // a thing's frames taken out of its sheets
 export const dropped = { then: null };
-export function robotPicture(name, wear, px) {
-  const names = [name, ...wear.map(id => `${name}.${id}`)],
-    on = names.map(n => img[n]);
-  if (!on[0] || on.includes(undefined)) {
-    for (const n of names) load(n);
+/** Where a thing's frames lie in its sheets: { s, f } (things_to_site.py), by its id. */
+const places = {};
+/** What of a thing's the pictures need: its small sheet and where its frames lie. @param {string} id */
+export function loadThing(id, ahead = false) {
+  load(`wear/${id}-s`, ahead);
+  load(`wear/${id}.json`, ahead);
+}
+const MASTER = /^master3d-((?:front|back)(?:-left|-right)?|left|right)-(\w+)$/;
+// the things' frames for this picture; null: not all here yet (asked for); one that failed to load is left out
+function worn(name, wear, small) {
+  const [, side, k] = MASTER.exec(name) || [],
+    of = `${side}-${k}`,
+    on = [];
+  let all = true;
+  for (const w of wear) {
+    const id = w.split(":")[0],
+      sheet = `wear/${id}-${small ? "s" : k === "stand" ? "stand" : side}`,
+      at = places[id];
+    load(sheet);
+    load(`wear/${id}.json`);
+    if (at === undefined || img[sheet] === undefined) {
+      all = false;
+      continue;
+    }
+    const box = at && img[sheet] && at[small ? "s" : "f"][of];
+    if (!box) continue; // (nothing of it is seen from there)
+    const key = `${sheet}|${of}`;
+    let f = frames.get(key);
+    if (!f) {
+      const g = sheetOf(img[sheet]);
+      if (!g) {
+        all = false;
+        continue;
+      }
+      f = frameOf(g, box);
+      keep(frames, key, f, small ? Infinity : CLOSE_MAX);
+    }
+    on.push({ w, f });
+  }
+  return all ? on : null;
+}
+// (the parts of the whole size are big: only the last few are kept)
+const CLOSE_MAX = 96,
+  close = new Set();
+function keep(map, key, v, most) {
+  map.set(key, v);
+  if (most === Infinity) return;
+  close.add(key);
+  if (close.size <= most) return;
+  const [old] = close;
+  close.delete(old);
+  frames.delete(old);
+  bares.delete(old);
+}
+// (made as they are first asked for, but no more than a few milliseconds of it at a time, and after a long one as long a
+// rest: a floor of people seen at once comes in over a few frames, and the map moves on meanwhile)
+const SPARE = 5;
+let since = 0,
+  spent = 0;
+function busy() {
+  const now = performance.now();
+  if (now - since > Math.max(14, spent * 3)) {
+    since = now;
+    spent = 0;
+  }
+  return spent > SPARE;
+}
+/**
+ * @param {string} name @param {string[]} wear @param {number} px
+ * @param {boolean} [now] made at once, however long it takes (the wardrobe)
+ * @returns {any} a canvas, with .meta: its anchor and size in the robot's own picture's pixels, and .rough: a sharper one
+ * is on its way; null: not here yet
+ */
+export function robotPicture(name, wear, px, now = false) {
+  const meta = PIECES[name],
+    small = px * 1.15 <= meta.h / 2,
+    key = [name, ...wear].join("|"),
+    kept = small ? half : full;
+  let c = kept.get(key);
+  if (c) {
+    kept.delete(key);
+    kept.set(key, c); // (the last asked for: the last let go)
+    return c;
+  }
+  if (img[name] === undefined) {
+    load(name);
+    for (const w of wear) loadThing(w.split(":")[0]);
     return null;
   }
-  const small = px * 1.15 <= PIECES[name].h / 2,
-    key = names.join("|") + (small ? "|half" : ""),
-    kept = small ? cache : full;
-  let c = kept.get(key);
-  if (!c) {
-    c = dress(on[0], on.slice(1).filter(Boolean));
-    if (small) c = halved(c);
-  } else if (small) return c;
-  else full.delete(key);
+  if (!img[name]) return null;
+  if (!now && busy()) return null;
+  const on = worn(name, wear, small);
+  if (!on) {
+    // (closer than its pictures here are sharp for: as from afar for a moment)
+    if (small || !wear.every(w => img[`wear/${w.split(":")[0]}-s`])) return null;
+    const far = robotPicture(name, wear, 0, now);
+    if (far) far.rough = true;
+    return far;
+  }
+  const t = performance.now();
+  const own = small ? name : `${name}|full`;
+  let b = bares.get(own);
+  if (!b) keep(bares, own, (b = bare(img[name], small)), small ? Infinity : CLOSE_MAX);
+  const { c: pic, x0, y0 } = dressed(b, on, name.startsWith("master3d-back")),
+    s = small ? 2 : 1;
+  c = pic;
+  c.meta = { anchor: [meta.anchor[0] - x0 * s, meta.anchor[1] - y0 * s], w: c.width * s, h: c.height * s };
+  spent += performance.now() - t;
   kept.set(key, c);
-  if (full.size > FULL_MAX) {
-    const [old, pic] = full.entries().next().value;
-    full.delete(old);
-    if (dropped.then) dropped.then(pic);
+  if (kept.size > (small ? HALF_MAX : FULL_MAX)) {
+    const [old, gone] = kept.entries().next().value;
+    kept.delete(old);
+    if (dropped.then) dropped.then(gone);
   }
   return c;
 }
+/**
+ * A white robot on the map as they are now; while their picture is not made yet, the last one shown.
+ * @param {any} rb @param {{ name: string, stand: string, height: (h: number) => number }} p masterwalk.js's masterPose
+ */
+export function personPicture(rb, p) {
+  const wear = rb.wear || NOTHING;
+  for (const name of [p.name, p.stand]) {
+    const pic = robotPicture(name, wear, p.height(PIECES[name].h) * app.base[0]);
+    if (pic) return (rb.shown = pic);
+    if (rb.shown) return rb.shown;
+  }
+  return null;
+}
+const NOTHING = [];
 function halved(src) {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(src.width / 2));

@@ -141,14 +141,9 @@ function poseOf(rb, t, q) {
 
 // (a white robot: its own pictures, of eight sides and of a walk's moments, masterwalk.js; its sway is in them)
 function masterNow(rb) {
-  const p = masterPose(rb);
-  for (const name of [p.name, p.stand]) {
-    const meta = PIECES[name],
-      h = p.height(meta.h),
-      pic = Pics.robotPicture(name, rb.wear || [], h * app.base[0]);
-    if (pic) return { pic, meta, h, lift: p.lift, flip: false, seated: p.seated, av: null };
-  }
-  return null;
+  const p = masterPose(rb),
+    pic = Pics.personPicture(rb, p);
+  return pic && { pic, meta: pic.meta, h: p.height(pic.meta.h), lift: p.lift, flip: false, seated: p.seated, av: null };
 }
 
 // ---------- the pictures as textures, made once each ----------

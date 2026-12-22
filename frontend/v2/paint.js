@@ -6,7 +6,7 @@ import { drawVase } from "./vase.js";
 import { screenGlow } from "./life.js";
 import { bakeK } from "./intro.js";
 import { PX, ZPX, ROBOT_H, VC, VS, px, depth } from "./projection.js";
-import { img, avatarOf, picture, robotPicture, sized } from "./pictures.js";
+import { img, avatarOf, picture, personPicture, sized } from "./pictures.js";
 import { LQ } from "./features.js";
 import { ringUnder } from "./focus.js";
 import { sceneOf } from "./scenes.js";
@@ -319,13 +319,11 @@ export const WORKER_COLOR = "#94a3b8";
 // (a white robot: its own pictures, of eight sides and of a walk's moments, masterwalk.js; its sway is in them)
 function drawMaster(rb, t) {
   const [x, y] = rb.at,
-    p = masterPose(rb);
-  let name = p.name,
-    pic = robotPicture(name, rb.wear || [], p.height(PIECES[name].h) * app.base[0]);
-  if (!pic) pic = robotPicture((name = p.stand), rb.wear || [], p.height(PIECES[name].h) * app.base[0]);
+    p = masterPose(rb),
+    pic = personPicture(rb, p);
   rb.hit = null;
   if (!pic) return;
-  const meta = PIECES[name],
+  const meta = pic.meta,
     sc = p.height(1),
     h = p.seated ? 0.84 * ROBOT_H : ROBOT_H;
   ringUnder(rb, x, y);

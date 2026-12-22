@@ -12,6 +12,8 @@
 //        lets it go; a click on a person sets the camera on them, a drag lets them go; a phone's fingers: a tap beside
 //        the room looked at lets it go and shuts its card, a mouse left on the map is not looked at once a finger is down;
 //      - the search (search.js): Ctrl+K finds a room of the other floor and the camera goes there; the glass dark at any hour;
+//      - one's own person (me.js): the wardrobe (wardrobe.js) asks for a name and a surname; saved, they are on the map, dressed as
+//        chosen, and there again when the page is opened anew;
 //      - both floors at once (both.js): the key 3 parts them, each whole on the screen; a click on a floor goes to it;
 //      - pictures of both floors and of a phone's screen in tools/check-out/ (to look at; not kept in git).
 // Chrome: found where it usually is, or given by CHROME=<path>. The page asks the schedule service on localhost:3001
@@ -174,6 +176,57 @@ async function browserChecks() {
       await p.shot(join(OUT, "link-room.png"));
       if (!p.errors.length) return;
       report("no errors with a link", false, p.errors.slice(0, 3).join(" | "));
+    });
+    // one's own person: no name, nobody added; both names, in by the door; dressed, in the colours chosen, what cannot be
+    // worn together not on at once, a step back and forward over a colour; there after the page is loaded anew. The others:
+    // each in one to four things, the same at every visit
+    await page(base, "1600,900", async p => {
+      await p.ready();
+      const ME = `[...__office.worlds.values()].flatMap(w => w.robots).filter(r => r.me)
+        .map(r => [r.person, ...r.wear, !!r.lesson].join())`;
+      const r = JSON.parse(
+        await p.eval(`(async () => {
+        const sl = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s), out = {};
+        q("#settings-btn").click(); q("[data-open=me]").click(); await sl(300);
+        const tab = id => q("[data-tab=" + id + "]").click(), thing = id => q("[data-thing=" + id + "]").click(),
+          dot = c => q(".wd-dots.on [data-color=" + c + "]").click(), said = () => q(".wd-look").getAttribute("aria-label");
+        const put = (id, v) => { q(id).value = v; q(id).dispatchEvent(new Event("input", { bubbles: true })); };
+        tab("clothes"); thing("tuxedo"); thing("jeans"); thing("hoodie"); dot("red"); const red = said();
+        q("[aria-label='Отменить']").click(); out.undone = said() !== red;
+        q("[aria-label='Вернуть']").click(); out.redone = said() === red;
+        tab("extras"); thing("headphones"); await sl(500);
+        put("#wd-first", " Арам "); q(".wd-save").click();
+        out.half = ${ME}; out.asked = q("#wd-last-err").textContent;
+        put("#wd-last", "Петросян"); q(".wd-save").click();
+        out.added = ${ME}; out.floor = __office.world.n; await sl(300);
+        return JSON.stringify(out);
+      })()`),
+      );
+      await p.shot(join(OUT, "me.png"));
+      const LOOKS = `[...__office.worlds.values()].flatMap(w => w.robots).filter(r => !r.me).map(r => r.id + r.wear)`;
+      const before = await p.eval(LOOKS);
+      await p.eval(`location.reload()`);
+      await sleep(1500);
+      await p.ready();
+      r.again = await p.eval(ME);
+      const looks = await p.eval(LOOKS);
+      report(
+        "everyone on the map has a look of their own, the same at every visit",
+        looks.length > 20 && looks.sort().join() === before.sort().join() && new Set(looks.map(l => l.length)).size > 3,
+        looks.slice(0, 3).join(" | "),
+      );
+      const want = "Арам Петросян,jeans:blue,hoodie:red,headphones:black,false";
+      report(
+        "one's own person: both names asked for, on the map as dressed, kept",
+        r.undone &&
+          r.redone &&
+          !r.half.length &&
+          !!r.asked &&
+          r.added.join() === want &&
+          r.again.join() === want &&
+          !p.errors.length,
+        JSON.stringify(r) + p.errors.slice(0, 2).join(" | "),
+      );
     });
     // the admin panel's editor: an item copied, turned and taken away, the floor made anew each time
     await page(base, "1600,900", async p => {
