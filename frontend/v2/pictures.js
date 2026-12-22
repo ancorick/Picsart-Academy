@@ -34,6 +34,7 @@ import { makeHack } from "./hack.js";
 import { ROBOT_H } from "./projection.js";
 import { nameKey } from "./words.js";
 import { bare, frameOf, sheetOf, dressed } from "./dress.js";
+import { partsOf } from "./wear.js";
 import { FEATURES } from "./features.js";
 
 // ---------- pictures: v1's furniture models and robots ----------
@@ -124,9 +125,13 @@ export const dropped = { then: null };
 /** Where a thing's frames lie in its sheets: { s, f } (things_to_site.py), by its id. */
 const places = {};
 /** What of a thing's the pictures need: its small sheet and where its frames lie. @param {string} id */
-export function loadThing(id, ahead = false) {
+function loadThing(id, ahead = false) {
   load(`wear/${id}-s`, ahead);
   load(`wear/${id}.json`, ahead);
+}
+/** The things these people have on, asked ahead of need: a floor's, as it is shown (app.js). @param {any[]} robots */
+export function loadWorn(robots) {
+  for (const id of new Set(robots.flatMap(rb => (rb.wear || NOTHING).map(w => w.split(":")[0])))) loadThing(id, true);
 }
 const MASTER = /^master3d-((?:front|back)(?:-left|-right)?|left|right)-(\w+)$/;
 // the things' frames for this picture; null: not all here yet (asked for); one that failed to load is left out
@@ -225,9 +230,11 @@ export function robotPicture(name, wear, px, now = false) {
   let b = bares.get(own);
   if (!b) keep(bares, own, (b = bare(img[name], small)), small ? Infinity : CLOSE_MAX);
   const { c: pic, x0, y0 } = dressed(b, on, name.startsWith("master3d-back")),
-    s = small ? 2 : 1;
+    s = small ? 2 : 1,
+    // (on wheels one stands so much higher; on a chair one sits as ever)
+    up = /-(sit|sofa)$/.test(name) ? 0 : Math.max(0, ...wear.map(w => partsOf(w)?.t.lift || 0));
   c = pic;
-  c.meta = { anchor: [meta.anchor[0] - x0 * s, meta.anchor[1] - y0 * s], w: c.width * s, h: c.height * s };
+  c.meta = { anchor: [meta.anchor[0] - x0 * s, meta.anchor[1] - y0 * s + up], w: c.width * s, h: c.height * s };
   spent += performance.now() - t;
   kept.set(key, c);
   if (kept.size > (small ? HALF_MAX : FULL_MAX)) {

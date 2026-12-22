@@ -1,6 +1,6 @@
 // @ts-check
 // A panel grows out of the button that opens it and goes back into it (FEATURES.panelMorph): the time box, the logs,
-// the admin panel, the settings' card, the search, a phone's "more" menu. Opened, the panel is first no more than its
+// the admin panel, the settings' card, the search, a phone's "more" menu, the wardrobe. Opened, the panel is first no more than its
 // button, lying over it, and from there widens to its place and its size (what is in it comes up as it widens); shut,
 // the same way back, quicker. Opened and shut again half way, it turns round where it is. Nothing is scaled: the panel
 // is cut to a window (clip-path) that grows, and moved (translate), so its words stay sharp and its place and its
@@ -19,7 +19,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
  * The panel `holder` grows out of its button from now on, whoever shows and hides it.
- * @param {HTMLElement} holder  what is shown and hidden: by its `hidden`, or as `shown` says
+ * @param {HTMLElement} holder  what is shown and hidden: by its `hidden` (a dialog: its `open`), or as `shown` says
  * @param {object} how
  * @param {() => (Element | null | undefined)} how.from  its button, the one on the screen now
  * @param {HTMLElement} [how.pane]  what grows, where it is not the holder itself (the search: its card, in a shade)
@@ -109,5 +109,5 @@ export function morph(holder, { from, pane = holder, shown = () => !holder.hidde
       stay(true);
       if (!play(false)) gone();
     }
-  }).observe(holder, { attributes: true, attributeFilter: ["hidden", "class"] });
+  }).observe(holder, { attributes: true, attributeFilter: ["hidden", "class", "open"] });
 }

@@ -6,16 +6,30 @@
 // keeps its lights, white its shadows, a chain is metal in any colour. What lies over what is by the list's turn and by the
 // depth: a hood hides the chain that goes under it, from whichever side one looks.
 // Numbers only: the pictures are loaded and the results kept by pictures.js.
-import { partsOf, shadeOf, ON_HEAD } from "./wear.js";
+import { partsOf, shadeOf, secondOf, ON_HEAD } from "./wear.js";
 
 const DEPTH = 2.6, // (h: what the depth's 0..255 spans)
   SOFT = (0.03 / DEPTH) * 255,
-  // what is under a thing, by the list, shows when it is nearer than this (h), fully by SOFT more. Trousers lie on their
-  // own shoe, laces and all, only the other leg's comes before them; headphones are seen only where they stand out of a
-  // hat, their band goes in under it; a chain goes in under a hood (wear.js: hood), over any other top it lies whole
   KEEP = 0.045,
-  KEEPS = { bottom: 0.12, ears: -0.045 },
-  UNDER_HOOD = [0, -0.04]; // from the front, from behind
+  ALL = 9;
+/**
+ * What is under a thing, by the list, shows when it is nearer than it by this (h), fully by SOFT more.
+ * @param {import("./wear.js").Thing} t the thing @param {import("./wear.js").Thing} u what is under it there
+ * @param {boolean} behind seen from behind
+ */
+export function keepOf(t, u, behind) {
+  // on the head by turn alone; but headphones over a hat are seen only where they stand out of it, their band goes in
+  // under it; over hair as they are, the band sunk in it
+  if (t.on === "ears") return u.on !== "head" ? 0.12 : u.hair ? 0 : -0.1;
+  if (ON_HEAD.includes(t.on) && ON_HEAD.includes(u.on)) return ALL;
+  // trousers lie on their own shoe, laces and all: only the other leg's comes before them
+  if (t.on === "bottom" && u.on === "feet") return 0.12;
+  // (overalls: the top's hem is in them)
+  if (t.on === "bottom" && u.on === "top") return 0.085;
+  // a chain goes in under a hood, over any other top it lies whole
+  if (t.on === "necklace" && u.hood) return behind ? -0.04 : 0;
+  return KEEP;
+}
 const LIN = Float32Array.from({ length: 256 }, (_, v) =>
     v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
   ),
@@ -133,9 +147,10 @@ function grey(d) {
   for (let k = 0, j = 0; k < o.length; k++, j += 4) o[k] = d[j];
   return o;
 }
-/** A thing's frame out of its sheet: at = [x, y, w, h, shine x, y, paint x, y, depth x, y] (things_to_site.py). */
+/** A thing's frame out of its sheet: at = [x, y, w, h, shine x, y, paint x, y, depth x, y, second paint x, y]
+ * (things_to_site.py). */
 export function frameOf(g, at) {
-  const [x, y, w, h, sx, sy, px, py, zx, zy] = at,
+  const [x, y, w, h, sx, sy, px, py, zx, zy, qx = -1, qy] = at,
     part = (a, b, c, d) => g.getImageData(a, b, c, d).data;
   return {
     x,
@@ -144,6 +159,7 @@ export function frameOf(g, at) {
     h,
     shine: part(sx, sy, w, h),
     paint: px < 0 ? null : grey(part(px, py, w, h)),
+    second: qx < 0 ? null : grey(part(qx, qy, w, h)),
     depth: grey(part(zx, zy, w / 2, h / 2)),
   };
 }
@@ -172,16 +188,16 @@ export function dressed(b, on, behind = false) {
   const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d")),
     out = g.createImageData(W, H),
     o = out.data, // (multiplied by alpha till the end)
-    near = new Uint8Array(W * H); // how near what is seen now is; 0: the robot itself
+    near = new Uint8Array(W * H), // how near what is seen now is; 0: the robot itself
+    whose = new Uint8Array(W * H); // and of which thing it is: its place in `on`
   for (let y = 0; y < b.h; y++) o.set(b.px.subarray(y * b.w * 4, (y + 1) * b.w * 4), ((y - y0) * W - x0) * 4);
-  const hood = on.some(({ w }) => partsOf(w)?.t.hood);
-  for (const { w, f } of on) {
+  on.forEach(({ w, f }, n) => {
     const p = partsOf(w);
-    if (!p) continue;
+    if (!p) return;
     const [cr, cg, cb] = linear(shadeOf(p.t, p.color)),
-      { shine, paint, depth } = f,
-      flat = ON_HEAD.includes(p.t.on),
-      keep = ((hood && p.t.on === "necklace" ? UNDER_HOOD[+behind] : (KEEPS[p.t.on] ?? KEEP)) / DEPTH) * 255;
+      [dr, dg, db] = f.second ? linear(secondOf(p.t, p.color)) : [0, 0, 0],
+      { shine, paint, second, depth } = f,
+      keep = on.map(({ w: u }) => (keepOf(p.t, partsOf(u)?.t || p.t, behind) / DEPTH) * 255 + SOFT);
     for (let y = 0, k = 0; y < f.h; y++) {
       let q = (f.y - y0 + y) * W + f.x - x0;
       for (let x = 0; x < f.w; x++, k++, q++) {
@@ -189,19 +205,20 @@ export function dressed(b, on, behind = false) {
         if (!a) continue;
         const z = depth[(y >> 1) * (f.w >> 1) + (x >> 1)],
           under = near[q];
-        if (under && !flat) {
-          const v = (z - under + keep + SOFT) / SOFT;
+        if (under) {
+          const v = (z - under + keep[whose[q]]) / SOFT;
           if (v <= 0) continue;
           if (v < 1) a *= v;
         }
         let r = shine[k * 4],
           gr = shine[k * 4 + 1],
           bl = shine[k * 4 + 2];
-        const e = paint ? PAINT[paint[k]] : 0;
-        if (e > 0) {
-          r = SCREEN[Math.min(FINE, (LIN[r] + e * cr) * FINE) | 0];
-          gr = SCREEN[Math.min(FINE, (LIN[gr] + e * cg) * FINE) | 0];
-          bl = SCREEN[Math.min(FINE, (LIN[bl] + e * cb) * FINE) | 0];
+        const e = paint ? PAINT[paint[k]] : 0,
+          i = second ? PAINT[second[k]] : 0;
+        if (e > 0 || i > 0) {
+          r = SCREEN[Math.min(FINE, (LIN[r] + e * cr + i * dr) * FINE) | 0];
+          gr = SCREEN[Math.min(FINE, (LIN[gr] + e * cg + i * dg) * FINE) | 0];
+          bl = SCREEN[Math.min(FINE, (LIN[bl] + e * cb + i * db) * FINE) | 0];
         }
         const t = q * 4,
           al = a / 255,
@@ -210,10 +227,13 @@ export function dressed(b, on, behind = false) {
         o[t + 1] = gr * al + o[t + 1] * no;
         o[t + 2] = bl * al + o[t + 2] * no;
         o[t + 3] = a + o[t + 3] * no;
-        if (a > 127 && z > under) near[q] = z;
+        if (a > 127) {
+          whose[q] = n;
+          if (z > under) near[q] = z;
+        }
       }
     }
-  }
+  });
   for (let k = 0; k < o.length; k += 4) {
     const a = o[k + 3];
     if (!a || a === 255) continue;

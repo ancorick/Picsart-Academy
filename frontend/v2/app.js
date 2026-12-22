@@ -39,7 +39,7 @@ import { exactTurn, currentView, prewarm, bakeSome } from "./view.js";
 import {
   img,
   load,
-  loadThing,
+  loadWorn,
   COLUMN2,
   UNDER,
   FLIGHT,
@@ -464,6 +464,7 @@ function setFloor(n) {
   if (wasOpen) editors[world.n].toggle(false);
   pendingCustom = null;
   world = worldOf(n);
+  loadWorn(world.robots);
   view = null;
   cam.a = cam.aTo = Math.round(cam.aTo / (Math.PI / 2)) * (Math.PI / 2);
   view = GL ? GL.view() : currentView(); // GL
@@ -541,7 +542,6 @@ const buildFloor = createFloorBuilder({
   glassEnds,
   linkWalls,
   load,
-  loadThing,
   logEvent,
   padlock,
   savedItems,
@@ -580,6 +580,8 @@ try {
 }
 setFloor(start);
 requestAnimationFrame(frame);
+// (the other floor's things ahead of need too; not on a phone: some 3 MB for a floor it may never show)
+if (!matchMedia("(pointer: coarse)").matches) setTimeout(() => loadWorn(worldOf(3 - start).robots), 6000);
 watchSchedule(); // the teachers' names and the schedule kept fresh: teachers.js
 if (!GL_ON) setTimeout(prewarm, 4000); // GL: not
 // (the site's checks, tools/check.mjs: with ?test in the address the page lets them see its insides and set the camera)

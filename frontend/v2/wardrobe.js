@@ -1,15 +1,20 @@
 // @ts-check
 // "My person" (FEATURES.profile, me.js): a panel over the whole screen, opened from the settings (settings.js). At the
-// left the robot, large, as it would be, turned round by its buttons, with a step back and a step forward; under it the
-// name and the surname, both asked for, and Save. At the right, by tabs, what there is to put on, each on a tile of its
-// own on the robot itself: whole looks, then the things of wear.js's list one by one (a new line there is a tile here).
-// A tile pressed is put on, pressed again it is taken off; what cannot be worn with it comes off. Under what is on, its
-// five colours. The steps back and forward go over the colours too.
+// left the robot, large, as it would be, turned round by the hand or by its buttons, with a step back, a step forward and
+// everything off at once; under it the things it has on by name, and the five colours of the one chosen (the last put
+// on, or the one whose name is pressed). At the right, by tabs, what there is to put on, each on a tile of its own on the
+// robot itself: whole looks, then the things of wear.js's list one by one, from near by (a new line there is a tile here).
+// A tile pressed is put on, pressed again it is taken off; what cannot be worn with it comes off.
+// Save: the first time it asks for the name and the surname, in the colours' place; then the name is under the robot, and
+// pressed it may be written anew, the person shown on the map or taken off it.
 // Nothing changes on the map before Save; shut without it, all is as it was.
+// It has an address of its own, ?wardrobe, a step of the browser's history: "back" (a phone's too) shuts the panel and
+// leaves the page open, "forward" opens it again; the page opened with that address opens it once the map is up.
 import { PIECES } from "../house-pieces.js";
 import { robotPicture } from "./pictures.js";
 import { WEAR, LOOKS, SHELVES, COLORS, partsOf, shadeOf, putOn, asWorn } from "./wear.js";
-import { NAME_MAX, profile, tidy, isName, saveMe, showMe, removeMe } from "./me.js";
+import { morph } from "./morph.js";
+import { PROFILE, NAME_MAX, profile, fullName, tidy, isName, saveMe, showMe, removeMe } from "./me.js";
 
 /**
  * @param {string} tag @param {Record<string, string>} [attrs] @param {(Node | string)[]} kids
@@ -34,6 +39,7 @@ const same = (a, b) => a.join() === b.join();
 // ---------- what is being made: a draft, till it is saved ----------
 /** @type {string[][]} what it had on, step by step */
 let steps = [[]];
+let painted = ""; // the thing whose colours are shown
 let at = 0,
   side = 0, // (which way it is turned: one of SIDES)
   tab = "looks";
@@ -42,6 +48,7 @@ const SIDES = ["front", "front-right", "right", "back-right", "back", "back-left
 function put(list) {
   const next = asWorn(list);
   if (same(next, worn())) return;
+  naming(false);
   steps = [...steps.slice(0, at + 1), next];
   at++;
   show();
@@ -53,19 +60,24 @@ const TALL = 482; // the pictures' height; the feet stand at their anchor
 // the right and up from its feet, in its heights).
 /** @type {Record<string, [number, number, number]>} */
 const CLOSE = {
-  top: [1.35, 0, 0.42],
-  bottom: [1.55, 0, 0.26],
-  feet: [1.9, 0, 0.17],
-  bag: [1.35, 0, 0.36],
-  back: [1.35, 0, 0.42],
-  necklace: [1.8, 0, 0.42],
-  tie: [1.6, 0, 0.42],
-  eyes: [1.3, 0, 0.64],
-  head: [1.3, 0, 0.68],
-  ears: [1.25, 0, 0.66],
-  earrings: [1.3, 0, 0.62],
-  above: [1.25, 0, 0.72],
+  top: [1.75, 0, 0.2],
+  bottom: [2.1, 0, 0.15],
+  feet: [2.4, 0, 0.09],
+  bag: [1.6, 0, 0.27],
+  back: [1.4, 0, 0.3],
+  necklace: [2.1, 0, 0.33],
+  tie: [2, 0, 0.3],
+  eyes: [2, 0, 0.59],
+  head: [1.45, 0, 0.7],
+  ears: [1.5, 0, 0.62],
+  earrings: [1.5, 0, 0.54],
+  above: [1.8, 0, 0.84],
+  hands: [2.2, 0.2, 0.2],
+  wrists: [2.3, 0.2, 0.24],
+  bracelets: [2.3, -0.2, 0.24],
 };
+/** @type {[number, number, number]} a whole look: all of it, with room for a hat */
+const WHOLE = [0.86, 0, 0.5];
 /** @type {any} */
 let later = 0;
 /** @type {Map<HTMLCanvasElement, () => boolean>} drawn as soon as their pictures are here */
@@ -113,6 +125,10 @@ function robotOn(c, side, wear, w, hh, foot, close = null) {
 const look = /** @type {HTMLCanvasElement} */ (h("canvas", { class: "wd-look", role: "img" })),
   turnLeft = iconButton("Повернуть влево", "M4 4.5v4h4M4.6 8.5A6.2 6.2 0 1 1 4 12"),
   turnRight = iconButton("Повернуть вправо", "M16 4.5v4h-4M15.4 8.5A6.2 6.2 0 1 0 16 12"),
+  strip = iconButton(
+    "Снять всё",
+    "M8.2 5.2A1.8 1.8 0 1 1 10 7v1.2l6.9 4.9c.9.6.4 1.9-.6 1.9H3.7c-1 0-1.5-1.3-.6-1.9L10 8.2",
+  ),
   undo = iconButton("Отменить", "M7 4 3.5 7.5 7 11M4 7.5h8a4 4 0 0 1 0 8H8"),
   redo = iconButton("Вернуть", "M13 4l3.5 3.5L13 11M16 7.5H8a4 4 0 0 0 0 8h4");
 const turn = d => {
@@ -122,6 +138,23 @@ const turn = d => {
 // (the robot's own way round: its face goes to the side of the screen the arrow points to)
 turnLeft.addEventListener("click", () => turn(-1));
 turnRight.addEventListener("click", () => turn(1));
+// (the hand turns it too: a side for so many pixels of the way)
+const SIDE = 48;
+/** @type {number | null} */
+let held = null;
+look.addEventListener("pointerdown", e => {
+  if (e.button) return;
+  held = e.clientX;
+  look.setPointerCapture(e.pointerId);
+});
+look.addEventListener("pointermove", e => {
+  if (held === null) return;
+  const d = Math.trunc((e.clientX - held) / SIDE);
+  if (!d) return;
+  held += d * SIDE;
+  turn(d);
+});
+for (const end of ["pointerup", "pointercancel"]) look.addEventListener(end, () => (held = null));
 const step = d => {
   at = Math.max(0, Math.min(steps.length - 1, at + d));
   show();
@@ -131,6 +164,12 @@ const step = d => {
 };
 undo.addEventListener("click", () => step(-1));
 redo.addEventListener("click", () => step(1));
+
+strip.classList.add("wd-strip");
+strip.addEventListener("click", () => {
+  put([]); // (a step as any other: the step back puts it all on again)
+  undo.focus();
+});
 
 const nameField = (id, label, auto) => {
   const input = /** @type {HTMLInputElement} */ (
@@ -154,11 +193,11 @@ const nameField = (id, label, auto) => {
   return {
     input,
     say,
-    el: h("div", { class: "wd-field" }, h("label", { for: `wd-${id}` }, label), input, err),
-    // (what is wrong with it said under it; true: nothing is)
+    el: h("div", { class: "wd-field" }, h("label", { for: `wd-${id}` }, label), err, input),
+    // (what is wrong with it said over it; true: nothing is)
     ok(empty) {
       const v = tidy(input.value);
-      say(!v ? empty : isName(v) ? "" : "Только буквы, хотя бы две");
+      say(!v ? empty : isName(v) ? "" : /[^\p{L}\p{M}'’ʼ. -]/u.test(v) ? "Только буквы" : "Хотя бы две буквы");
       return isName(v);
     },
   };
@@ -166,12 +205,57 @@ const nameField = (id, label, auto) => {
 const first = nameField("first", "Имя", "given-name"),
   last = nameField("last", "Фамилия", "family-name"),
   save = h("button", { type: "submit", form: "wd-form", class: "wd-save" }, "Сохранить"),
+  back = button("wd-quiet wd-back", "Назад"),
+  whoName = h("span"),
+  who = h(
+    "button",
+    { type: "button", class: "wd-quiet wd-who", "aria-expanded": "false", "aria-controls": "wd-form" },
+    whoName,
+  ),
   find = button("wd-quiet", "Показать на карте"),
-  away = button("wd-quiet", "Удалить"),
+  away = button("wd-quiet wd-danger", "Удалить"),
   more = h("div", { class: "wd-more" }, find, away),
-  form = h("form", { class: "wd-names", id: "wd-form", novalidate: "" }, first.el, last.el);
+  note = h("p", { class: "wd-note" }, "Имя хранится только в этом браузере, другие посетители его не видят."),
+  form = h("form", { class: "wd-names", id: "wd-form", novalidate: "" }, first.el, last.el, note, more);
+first.input.enterKeyHint = "next";
+last.input.enterKeyHint = "done";
+let asking = false; // the names are being written, in the colours' place
+/** @param {boolean} on */
+function naming(on) {
+  if (asking === on) return;
+  asking = on;
+  sidePane.classList.toggle("naming", on);
+  who.setAttribute("aria-expanded", String(on));
+  if (on) return;
+  // (not saved: as they were)
+  const p = profile();
+  if (p) {
+    first.input.value = p.first;
+    last.input.value = p.last;
+  }
+  first.say("");
+  last.say("");
+}
+who.addEventListener("click", () => {
+  naming(!asking);
+  if (asking) first.input.focus();
+});
+back.addEventListener("click", () => {
+  naming(false);
+  save.focus();
+});
+first.input.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || tidy(last.input.value)) return;
+  e.preventDefault(); // (on to the surname, not saved yet)
+  last.input.focus();
+});
 form.addEventListener("submit", e => {
   e.preventDefault();
+  if (!asking && !profile()) {
+    naming(true);
+    first.input.focus();
+    return;
+  }
   const a = first.ok("Напишите имя"),
     b = last.ok("Напишите фамилию");
   if (!a || !b) return void (a ? last : first).input.focus();
@@ -188,6 +272,53 @@ away.addEventListener("click", () => {
   show();
   first.input.focus();
 });
+
+// ---------- the colours ----------
+const chips = h("div", { class: "wd-chips", role: "group", "aria-label": "Что надето" }),
+  dots = h("div", { class: "wd-dots on", role: "group" }),
+  paint = h("div", { class: "wd-paint" }, chips, dots);
+let chipsOf = "",
+  dotsOf = "";
+/** What is on, by name, and the colours of one of them. */
+function showPaint() {
+  const on = worn().map(w => /** @type {NonNullable<ReturnType<typeof partsOf>>} */ (partsOf(w)));
+  for (const p of on) liked.set(p.id, p.color);
+  // (the one chosen taken off: the top, or whatever else is on)
+  const now = on.find(p => p.id === painted) || on.find(p => p.t.on === "top") || on[0];
+  painted = now ? now.id : "";
+  const ids = on.map(p => p.id).join();
+  if (ids !== chipsOf) {
+    chipsOf = ids;
+    chips.replaceChildren(
+      ...on.map(({ t }) => {
+        const b = button("wd-chip", t.name, { "data-of": t.id });
+        b.addEventListener("click", () => {
+          painted = t.id;
+          showPaint();
+        });
+        return b;
+      }),
+    );
+  }
+  for (const b of chips.children) {
+    b.setAttribute("aria-pressed", String(b.dataset.of === painted));
+    if (b.dataset.of === painted) inSight(chips, b);
+  }
+  if (painted !== dotsOf) {
+    dotsOf = painted;
+    dots.setAttribute("aria-label", now ? `Цвет: ${now.t.name}` : "Цвет");
+    dots.replaceChildren(
+      ...(now ? now.t.colors : []).map(color => {
+        const name = COLORS[color][0],
+          d = button("wd-dot", "", { "aria-label": name, title: name, "data-color": color });
+        d.style.setProperty("--dot", shadeOf(now.t, color).split("*")[0]);
+        d.addEventListener("click", () => put(putOn(worn(), `${now.id}:${color}`)));
+        return d;
+      }),
+    );
+  }
+  for (const d of dots.children) d.setAttribute("aria-pressed", String(d.dataset.color === now?.color));
+}
 
 // ---------- the right side: the tabs and their tiles ----------
 const saying = w => {
@@ -217,59 +348,80 @@ tabs.addEventListener("keydown", e => {
 });
 /** @type {(() => void)[]} each tile's look at what is on now */
 let marks = [];
+// A tile is drawn, and its pictures loaded, once it is scrolled to, or nearly.
+/** @type {Map<Element, () => void>} */
+const unseen = new Map();
+const eye = new IntersectionObserver(
+  all => {
+    for (const { target, isIntersecting } of all) {
+      if (!isIntersecting) continue;
+      eye.unobserve(target);
+      unseen.get(target)?.();
+      unseen.delete(target);
+    }
+    drawAll();
+  },
+  // (what is scrolled is the shelf, or on a phone the whole panel)
+  /** @type {any} */ ({ scrollMargin: "150px" }),
+);
+/** @param {HTMLElement} tile @param {() => void} draw */
+function whenSeen(tile, draw) {
+  if (tile.dataset.seen) return draw();
+  unseen.set(tile, () => {
+    tile.dataset.seen = "1";
+    draw();
+  });
+  eye.observe(tile);
+}
 /** A whole look's tile. @param {string} name @param {string[]} wear */
 function lookTile(name, wear) {
   const c = h("canvas", { "aria-hidden": "true" }),
-    b = button("wd-tile wd-hill", "");
+    b = button("wd-tile", "");
   b.append(h("span", { class: "wd-pic" }, c), h("span", { class: "wd-name" }, name));
   b.addEventListener("click", () => put(wear));
   marks.push(() => b.setAttribute("aria-pressed", String(same(worn(), wear))));
-  robotOn(c, "front", wear, 150, 160, 14);
+  whenSeen(b, () => robotOn(c, "front", wear, c.clientWidth, c.clientHeight, 0, WHOLE));
   return b;
 }
-/** A thing's tile, its colours under it while it is on. @param {import("./wear.js").Thing} t */
+/** A thing's tile. @param {import("./wear.js").Thing} t */
 function thingTile(t) {
   const c = h("canvas", { "aria-hidden": "true" }),
-    b = button("wd-tile", "", { "data-thing": t.id });
+    b = button("wd-tile wd-near", "", { "data-thing": t.id });
   b.append(h("span", { class: "wd-pic" }, c), h("span", { class: "wd-name" }, t.name));
   const isOn = () => partsOf(worn().find(w => w.split(":")[0] === t.id) || "");
-  b.addEventListener("click", () =>
-    put(
-      isOn()
-        ? worn().filter(w => w.split(":")[0] !== t.id)
-        : putOn(worn(), `${t.id}:${liked.get(t.id) || t.colors[0]}`),
-    ),
-  );
-  const dots = t.colors.map(color => {
-    const d = button("wd-dot", "", { "aria-label": COLORS[color][0], title: COLORS[color][0], "data-color": color });
-    d.style.setProperty("--dot", shadeOf(t, color).split("*")[0]);
-    d.addEventListener("click", () => put(putOn(worn(), `${t.id}:${color}`)));
-    return d;
+  b.addEventListener("click", () => {
+    if (isOn()) return put(worn().filter(w => w.split(":")[0] !== t.id));
+    painted = t.id;
+    put(putOn(worn(), `${t.id}:${liked.get(t.id) || t.colors[0]}`));
   });
-  const row = h("div", { class: "wd-dots", role: "group", "aria-label": `Цвет: ${t.name}` }, ...dots);
   let drawn = "";
   marks.push(() => {
     const on = isOn();
-    if (on) liked.set(t.id, on.color);
     const color = liked.get(t.id) || t.colors[0];
     b.setAttribute("aria-pressed", String(!!on));
-    row.classList.toggle("on", !!on);
-    for (const d of dots) d.setAttribute("aria-pressed", String(!!on && d.dataset.color === color));
     if (drawn === color) return;
     drawn = color;
-    robotOn(c, t.seen || "front", [`${t.id}:${color}`], 172, 184, 14, CLOSE[t.on]);
+    whenSeen(b, () =>
+      robotOn(c, t.seen || "front", [`${t.id}:${color}`], c.clientWidth, c.clientHeight, 0, CLOSE[t.on]),
+    );
   });
-  return h("div", { class: "wd-item" }, b, row);
+  return b;
+}
+/** One of a row in its middle, by the row's own scroll: the panel stays where it is. @param {any} row @param {any} b */
+function inSight(row, b) {
+  row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
 }
 function openTab(id) {
   tab = id;
   for (const b of tabs.children) {
     b.setAttribute("aria-selected", String(b.dataset.tab === id));
     b.tabIndex = b.dataset.tab === id ? 0 : -1;
-    if (b.dataset.tab === id) b.scrollIntoView({ block: "nearest", inline: "center" });
+    if (b.dataset.tab === id) inSight(tabs, b);
   }
   shelf.setAttribute("aria-labelledby", `wd-tab-${id}`);
   marks = [];
+  eye.disconnect();
+  unseen.clear();
   const places = SHELVES.find(s => s[0] === id)?.[2];
   shelf.replaceChildren(
     ...(places
@@ -287,44 +439,59 @@ function openTab(id) {
 // ---------- the panel ----------
 const shut = iconButton("Закрыть", "m5 5 10 10M15 5 5 15");
 shut.classList.add("wd-shut");
-const dialog = /** @type {HTMLDialogElement} */ (
+who.insertAdjacentHTML("beforeend", icon("m12.5 4.5 3 3L7 16H4v-3z").replace(/(width|height)="20"/g, '$1="16"'));
+const sidePane = h(
+  "div",
+  { class: "wd-side" },
   h(
-    "dialog",
-    { class: "wardrobe", id: "wardrobe", "aria-labelledby": "wd-title", tabindex: "-1" },
-    h("header", { class: "wd-head" }, h("h2", { id: "wd-title" }, "Мой персонаж"), tabs, shut),
-    h(
-      "div",
-      { class: "wd-side" },
-      h("div", { class: "wd-stage" }, look, h("div", { class: "wd-tools" }, turnLeft, turnRight, h("i"), undo, redo)),
-      form,
-      h("div", { class: "wd-send" }, save),
-      more,
-      h("p", { class: "wd-note" }, "Профиль хранится только в этом браузере. Другие посетители его не видят."),
-    ),
-    shelf,
-  )
+    "header",
+    { class: "wd-head" },
+    h("h2", { id: "wd-title" }, "Мой персонаж"),
+    h("div", { class: "wd-steps" }, strip, undo, redo),
+  ),
+  h("div", { class: "wd-stage" }, look, h("div", { class: "wd-turn" }, turnLeft, turnRight)),
+  who,
+  h("div", { class: "wd-foot" }, paint, form),
+  h("div", { class: "wd-send" }, back, save),
+);
+const body = h("div", { class: "wd-body" }, sidePane, h("div", { class: "wd-main" }, tabs, shelf));
+const dialog = /** @type {HTMLDialogElement} */ (
+  h("dialog", { class: "wardrobe", id: "wardrobe", "aria-labelledby": "wd-title", tabindex: "-1" }, body, shut)
 );
 shut.addEventListener("click", () => dialog.close());
 // (the map's keys, input.js, are not for what is typed or pressed here)
 dialog.addEventListener("keydown", e => e.stopPropagation());
+// (Escape, the names being written: back to the colours, not out of the panel)
+dialog.addEventListener("cancel", e => {
+  if (!asking) return;
+  e.preventDefault();
+  naming(false);
+  save.focus();
+});
 document.body.append(dialog);
+morph(dialog, { from: () => document.getElementById("settings-btn"), shown: () => dialog.open });
 addEventListener("resize", () => dialog.open && showLook());
 
 function showLook() {
   const { width, height } = look.getBoundingClientRect();
-  robotOn(look, SIDES[side], worn(), width, height, 16);
+  robotOn(look, SIDES[side], worn(), width, height, 26);
   look.setAttribute("aria-label", `Ваш робот: ${nameOf(worn())}`);
   drawAll();
 }
 function show() {
   undo.disabled = at === 0;
   redo.disabled = at === steps.length - 1;
-  more.hidden = !profile();
+  strip.disabled = !worn().length;
+  const p = profile();
+  more.hidden = who.hidden = !p;
+  note.hidden = !!p;
+  if (p) whoName.textContent = fullName(p);
+  showPaint();
   for (const m of marks) m();
   showLook(); // (draws the tiles that have changed too)
 }
 /** The panel opened, with the profile as it is kept (none yet: a bare robot and a name to write). */
-export function openWardrobe() {
+function open() {
   const p = profile();
   steps = [p ? p.wear : []];
   at = 0;
@@ -333,13 +500,60 @@ export function openWardrobe() {
     first.input.value = p.first;
     last.input.value = p.last;
   }
-  first.say("");
-  last.say("");
+  naming(false);
+  painted = "";
   dialog.showModal();
-  dialog.scrollTop = 0;
   openTab("looks");
   show();
-  // (not on a phone: its keyboard would come up at once)
-  if (!p && matchMedia("(hover: hover)").matches) first.input.focus();
-  else dialog.focus();
+  dialog.focus();
+}
+
+// ---------- its address ----------
+const here = () => !!history.state?.wardrobe;
+/** This page's address, with the panel open or without. @param {boolean} on */
+function address(on) {
+  const u = new URL(location.href);
+  if (on) u.searchParams.set("wardrobe", "");
+  else u.searchParams.delete("wardrobe");
+  u.search = u.search.replace(/=(?=&|$)/g, "");
+  return u;
+}
+function enter() {
+  try {
+    if (!here()) history.pushState({ ...history.state, wardrobe: true }, "", address(true));
+  } catch {
+    /* a file:// page: the panel without an address */
+  }
+}
+/** The panel opened from the settings: a step on in the history. */
+export function openWardrobe() {
+  enter();
+  open();
+}
+// (shut by its button, Escape or Save: the step back is made here; shut by "back" itself, it is made already)
+dialog.addEventListener("close", () => {
+  if (here()) history.back();
+});
+if (PROFILE) {
+  addEventListener("popstate", () => {
+    if (here() === dialog.open) return;
+    if (dialog.open) dialog.close();
+    else open();
+  });
+  if (new URLSearchParams(location.search).has("wardrobe")) {
+    // (come by the link: the map is put behind it, for "back" to have where to go; loaded anew, it is there already)
+    if (!here())
+      try {
+        history.replaceState(history.state, "", address(false));
+      } catch {
+        /* a file:// page */
+      }
+    enter();
+    const up = () => {
+      const boot = document.getElementById("boot");
+      if (boot && !boot.classList.contains("done")) return void setTimeout(up, 100);
+      if (here() && !dialog.open) open();
+    };
+    up();
+  }
 }
