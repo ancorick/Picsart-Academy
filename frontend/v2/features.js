@@ -1,5 +1,8 @@
 // The map's extras, each switched on here: false turns one off, and the map is then as it was before it came.
 export const FEATURES = {
+  // everyone is the white robot rendered from its 3D model (masterwalk.js), bare or in a tuxedo, in headphones, in both
+  // (wear.js). false: each their own drawn robot (v1's pictures), the white one only among the floor's workers
+  whiteRobots: true,
   // the floors change gently: the upper one comes down from above, or rises away showing the one under it (floorfade.js)
   floorFade: true,
   // a floor built piece by piece when the floors change, the first staying under the second (floorbuild.js); false:
@@ -148,4 +151,5 @@ export const LQ = (() => {
 // hour)
 if (LQ)
   for (const k of Object.keys(FEATURES))
-    if (!["minimap", "roofs", "floorRim", "hello", "focus", "search", "nightGlass"].includes(k)) FEATURES[k] = false;
+    if (!["whiteRobots", "minimap", "roofs", "floorRim", "hello", "focus", "search", "nightGlass"].includes(k))
+      FEATURES[k] = false;

@@ -48,6 +48,7 @@ export function createFlights({ worlds, M, FLIGHT, logEvent }) {
     path: null,
     moving: false,
     hit: null,
+    walk3d: null,
     was: null,
     ord: null,
   });

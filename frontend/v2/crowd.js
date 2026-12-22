@@ -183,7 +183,8 @@ export function createCrowd(L, robots, rng = Math.random, exit = null, log = nul
         roomFloor(room).filter(c => Math.abs(along(c) - at) <= w && Math.abs(across(c) - mid) <= 3 * M);
       cells = strip(0.4 * M);
       if (cells.length < 3) cells = strip(0.8 * M);
-      cells = cells.map(c => ({ ...c, front: true }));
+      // (standing there they face the students: against the way those look)
+      cells = cells.map(c => ({ ...c, front: true, flip: f[0] !== 0, back: f[0] + f[1] > 0 }));
     }
     frontOf.set(room, cells);
     return cells;

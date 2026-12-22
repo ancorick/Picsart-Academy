@@ -63,6 +63,8 @@ export function sceneOf(rb, x, y, t) {
   const g = app.ctx,
     s = seedOf(rb),
     H = ROBOT_H;
+  // (the white robots have neither a broom nor a tool in hand)
+  if (rb.worker && FEATURES.whiteRobots) return;
   if (rb.worker && rb.sprite === "friday-cleanup") return dust(g, x, y, t, s, H);
   if (rb.worker && rb.sprite === "incident-check") return sparks(g, x, y, t, s, H);
   if (rb.lessonTeacher && rb.lesson) return writing(g, rb, x, y, t, s, H);

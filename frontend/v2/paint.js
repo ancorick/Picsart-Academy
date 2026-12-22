@@ -6,10 +6,11 @@ import { drawVase } from "./vase.js";
 import { screenGlow } from "./life.js";
 import { bakeK } from "./intro.js";
 import { PX, ZPX, ROBOT_H, VC, VS, px, depth } from "./projection.js";
-import { img, avatarOf, picture, sized } from "./pictures.js";
+import { img, avatarOf, picture, robotPicture, sized } from "./pictures.js";
 import { LQ } from "./features.js";
 import { ringUnder } from "./focus.js";
 import { sceneOf } from "./scenes.js";
+import { masterPose, isWhite } from "./masterwalk.js";
 
 // ---------- drawing ----------
 const blot = (() => {
@@ -307,8 +308,7 @@ const SEATED_BACK = {
 };
 const SEATED_BACK_FILTER = { "lead-dev": "brightness(0.3)" };
 // The floor's workers (floor.js, crowd.js): a cleaner with a broom, a repairman in a hard hat, and a plain white robot
-// about the floor, the only one with pictures of itself from six sides (MASTER): walking it is seen from the side it
-// shows the camera, standing from the front.
+// about the floor (all of them white robots now, features.js whiteRobots).
 /** @type {[string, string][]} */
 export const WORKERS = [
   ["friday-cleanup", "Клинер"],
@@ -316,16 +316,27 @@ export const WORKERS = [
   ["master", "Робот"],
 ];
 export const WORKER_COLOR = "#94a3b8";
-export const MASTER = ["front", "front-left", "left", "right", "back", "back-right"];
-// the white robot walking: its picture by the way it goes on screen (sx, sy), and whether it is mirrored
-function masterSide(sx, sy) {
-  const ax = Math.abs(sx),
-    ay = Math.abs(sy);
-  if (ax > 2 * ay) return [sx > 0 ? "master-right" : "master-left", false];
-  if (sy > 0) return ax * 2 < ay ? ["master-front", false] : ["master-front-left", sx > 0];
-  return ax * 2 < ay ? ["master-back", false] : ["master-back-right", sx < 0];
+// (a white robot: its own pictures, of eight sides and of a walk's moments, masterwalk.js; its sway is in them)
+function drawMaster(rb, t) {
+  const [x, y] = rb.at,
+    p = masterPose(rb);
+  let name = p.name,
+    pic = robotPicture(name, rb.wear || [], p.height(PIECES[name].h) * app.base[0]);
+  if (!pic) pic = robotPicture((name = p.stand), rb.wear || [], p.height(PIECES[name].h) * app.base[0]);
+  rb.hit = null;
+  if (!pic) return;
+  const meta = PIECES[name],
+    sc = p.height(1),
+    h = p.seated ? 0.84 * ROBOT_H : ROBOT_H;
+  ringUnder(rb, x, y);
+  shadowAt(x, y - p.lift, (p.seated ? 0.3 : 0.38) * PX, 0.2);
+  if (p.seated && rb.lap) screenGlow(app.ctx, rb.lap, t);
+  blit(pic, meta, x, y - p.lift, sc, false);
+  sceneOf(rb, x, y, t);
+  rb.hit = { x, y: y - h / 2, r: h / 2 };
 }
 export function drawRobot(rb, t, q) {
+  if (isWhite(rb)) return drawMaster(rb, t);
   // a person sitting at a chair faces its table (the chair's own way); one moving along a bench sits on it, facing
   // its table (scootOn); anyone else stands
   const desk = rb.sitAt && !rb.moving ? rb.sitAt : rb.scoot || null;
@@ -347,16 +358,12 @@ export function drawRobot(rb, t, q) {
       if (sx * sx + sy * sy > 1e-6) {
         rb.away = sy < 0;
         rb.right = sx > 0;
-        if (sp === "master") rb.side = masterSide(sx, sy);
       }
     }
     rb.was = { x, y, a: app.cam.a };
     const k = Math.floor(t * 4) % 2;
-    if (sp === "master") [name, flip] = rb.side || ["master-front", false];
-    else {
-      name = rb.away ? (av ? `${av}-away${k ? 1 : 2}` : "master-back-right") : `${sp}-${k ? "walk1" : "walk2"}`;
-      flip = rb.away ? !rb.right : rb.right;
-    }
+    name = rb.away ? (av ? `${av}-away${k ? 1 : 2}` : "master-back-right") : `${sp}-${k ? "walk1" : "walk2"}`;
+    flip = rb.away ? !rb.right : rb.right;
     lift = Math.abs(Math.sin(t * 8)) * 1.5;
   } else {
     rb.was = null;
@@ -381,15 +388,14 @@ export function drawRobot(rb, t, q) {
       }
       h = ROBOT_H * 0.84;
       lift = 9;
-    } else if (sp === "master") name = "master-front";
-    else name = rb.cup && PIECES[`${sp}-coffee`] ? `${sp}-coffee` : `${sp}-idle`;
+    } else name = rb.cup && PIECES[`${sp}-coffee`] ? `${sp}-coffee` : `${sp}-idle`;
   }
   // only v1's robots: a pose without its picture (or not loaded yet) shows the person standing, as v1 does, and a
   // person with no picture at all is not drawn
   let meta = PIECES[name],
     pic = meta && picture(name, filter, rb.color);
   if (!pic) {
-    name = sp === "master" ? "master-front" : `${sp}-idle`;
+    name = `${sp}-idle`;
     meta = PIECES[name];
     pic = meta && picture(name, null, rb.color);
     h = ROBOT_H;

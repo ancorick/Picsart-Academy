@@ -33,6 +33,8 @@ import { makeWorkspace2West } from "./workspace2w.js";
 import { makeHack } from "./hack.js";
 import { ROBOT_H } from "./projection.js";
 import { nameKey } from "./words.js";
+import { layerFile, dress } from "./wear.js";
+import { FEATURES } from "./features.js";
 
 // ---------- pictures: v1's furniture models and robots ----------
 const DIR = new URL("../piecesV2/", import.meta.url).href;
@@ -58,7 +60,9 @@ export function releaseAhead() {
   held.clear();
 }
 export function load(name, ahead = false) {
-  const meta = PIECES[name];
+  // (a layer of what a white robot wears, "master3d-front-stand.tuxedo": wear.js)
+  const [of, layer] = name.split("."),
+    meta = layer ? PIECES[of] && { file: layerFile(PIECES[of].file, layer) } : PIECES[name];
   if (!meta || asked.has(name)) return;
   if (ahead && holding) {
     held.add(name);
@@ -81,6 +85,7 @@ export function load(name, ahead = false) {
       imgDone++;
     };
     im.onerror = () => {
+      img[key] = null; // (a layer that is not there: the robot without it, not no robot: robotPicture)
       imgDone++;
     };
     im.src = DIR + file + STAMP;
@@ -92,6 +97,47 @@ export function load(name, ahead = false) {
 const AVATARS = new Map([["rafayel zakharyan", "celestial"]]);
 export let avatarOf;
 export let overHead;
+// A white robot's picture (masterwalk.js) with what they have on laid over it (wear.js), made once for each set of
+// things; null until all of it is here, or they would be seen undressed for a moment. px: how high the picture is on
+// the screen, in its pixels. A floor full of people is seen from afar, so half the size is made for that, and the whole
+// size only for the few looked at closely, the ones not drawn for the longest let go (dropped: their textures too,
+// gl/people.js).
+const FULL_MAX = 40,
+  full = new Map();
+export const dropped = { then: null };
+export function robotPicture(name, wear, px) {
+  const names = [name, ...wear.map(id => `${name}.${id}`)],
+    on = names.map(n => img[n]);
+  if (!on[0] || on.includes(undefined)) {
+    for (const n of names) load(n);
+    return null;
+  }
+  const small = px * 1.15 <= PIECES[name].h / 2,
+    key = names.join("|") + (small ? "|half" : ""),
+    kept = small ? cache : full;
+  let c = kept.get(key);
+  if (!c) {
+    c = dress(on[0], on.slice(1).filter(Boolean));
+    if (small) c = halved(c);
+  } else if (small) return c;
+  else full.delete(key);
+  kept.set(key, c);
+  if (full.size > FULL_MAX) {
+    const [old, pic] = full.entries().next().value;
+    full.delete(old);
+    if (dropped.then) dropped.then(pic);
+  }
+  return c;
+}
+function halved(src) {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(src.width / 2));
+  c.height = Math.max(1, Math.round(src.height / 2));
+  const g = c.getContext("2d");
+  g.imageSmoothingQuality = "high";
+  g.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
 // a picture recoloured once (a CSS filter, as v1's house style does) or with the scarf in the room's colour
 export function picture(name, filter, scarf) {
   const im = img[name];
@@ -140,13 +186,7 @@ export function sized(src, px) {
     if (!lv[k + 1]) {
       if (app.budget <= 0) break;
       app.budget--;
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(lv[k].width / 2));
-      c.height = Math.max(1, Math.round(lv[k].height / 2));
-      const g = c.getContext("2d");
-      g.imageSmoothingQuality = "high";
-      g.drawImage(lv[k], 0, 0, c.width, c.height);
-      lv[k + 1] = c;
+      lv[k + 1] = halved(lv[k]);
     }
     k++;
   }
@@ -300,6 +340,7 @@ export function extrasOf(n, L) {
 // (what the stretch did as the page started, called by app.js where it was)
 export function setupPictures() {
   avatarOf = rb => {
+    if (FEATURES.whiteRobots) return null;
     const who = app.nameOfPerson(rb);
     return (who && AVATARS.get(nameKey(who))) || null;
   };

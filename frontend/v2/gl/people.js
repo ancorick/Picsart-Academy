@@ -27,6 +27,7 @@ const [
   Sc,
   In,
   { rel, fpOf },
+  { masterPose, isWhite },
 ] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
@@ -42,6 +43,7 @@ const [
   import(`./scenes.js${V}`),
   import(`./intro.js${V}`),
   import(`../order.js${V}`),
+  import(`../masterwalk.js${V}`),
 ]);
 const { ROBOT_H, PX, px } = P,
   { picture, quarterOf } = Pics,
@@ -71,13 +73,6 @@ const SEATED_BACK = {
   researcher: "scout",
 };
 const SEATED_BACK_FILTER = { "lead-dev": "brightness(0.3)" };
-function masterSide(sx, sy) {
-  const ax = Math.abs(sx),
-    ay = Math.abs(sy);
-  if (ax > 2 * ay) return [sx > 0 ? "master-right" : "master-left", false];
-  if (sy > 0) return ax * 2 < ay ? ["master-front", false] : ["master-front-left", sx > 0];
-  return ax * 2 < ay ? ["master-back", false] : ["master-back-right", sx < 0];
-}
 
 /**
  * The picture of a person now, as paint.js's drawRobot chooses it.
@@ -85,6 +80,7 @@ function masterSide(sx, sy) {
  * @returns {{ pic: any, meta: any, h: number, lift: number, flip: boolean, seated: boolean, av: any } | null}
  */
 function poseOf(rb, t, q) {
+  if (isWhite(rb)) return masterNow(rb);
   const desk = rb.sitAt && !rb.moving ? rb.sitAt : rb.scoot || null;
   const seated = !!desk;
   const av = avatarOf(rb),
@@ -103,16 +99,12 @@ function poseOf(rb, t, q) {
       if (sx * sx + sy * sy > 1e-6) {
         rb.away = sy < 0;
         rb.right = sx > 0;
-        if (sp === "master") rb.side = masterSide(sx, sy);
       }
     }
     rb.was = { x, y, a: app.cam.a };
     const k = Math.floor(t * 4) % 2;
-    if (sp === "master") [name, flip] = rb.side || ["master-front", false];
-    else {
-      name = rb.away ? (av ? `${av}-away${k ? 1 : 2}` : "master-back-right") : `${sp}-${k ? "walk1" : "walk2"}`;
-      flip = rb.away ? !rb.right : rb.right;
-    }
+    name = rb.away ? (av ? `${av}-away${k ? 1 : 2}` : "master-back-right") : `${sp}-${k ? "walk1" : "walk2"}`;
+    flip = rb.away ? !rb.right : rb.right;
     lift = Math.abs(Math.sin(t * 8)) * 1.5;
   } else {
     rb.was = null;
@@ -133,13 +125,12 @@ function poseOf(rb, t, q) {
       }
       h = ROBOT_H * 0.84;
       lift = 9;
-    } else if (sp === "master") name = "master-front";
-    else name = rb.cup && PIECES[`${sp}-coffee`] ? `${sp}-coffee` : `${sp}-idle`;
+    } else name = rb.cup && PIECES[`${sp}-coffee`] ? `${sp}-coffee` : `${sp}-idle`;
   }
   let meta = PIECES[name],
     pic = meta && picture(name, filter, rb.color);
   if (!pic) {
-    name = sp === "master" ? "master-front" : `${sp}-idle`;
+    name = `${sp}-idle`;
     meta = PIECES[name];
     pic = meta && picture(name, null, rb.color);
     h = ROBOT_H;
@@ -148,8 +139,25 @@ function poseOf(rb, t, q) {
   return pic ? { pic, meta, h, lift, flip, seated, av } : null;
 }
 
+// (a white robot: its own pictures, of eight sides and of a walk's moments, masterwalk.js; its sway is in them)
+function masterNow(rb) {
+  const p = masterPose(rb);
+  for (const name of [p.name, p.stand]) {
+    const meta = PIECES[name],
+      h = p.height(meta.h),
+      pic = Pics.robotPicture(name, rb.wear || [], h * app.base[0]);
+    if (pic) return { pic, meta, h, lift: p.lift, flip: false, seated: p.seated, av: null };
+  }
+  return null;
+}
+
 // ---------- the pictures as textures, made once each ----------
 const textures = new WeakMap();
+Pics.dropped.then = pic => {
+  const tex = textures.get(pic);
+  if (tex) tex.dispose();
+  textures.delete(pic);
+};
 function textureOf(pic) {
   let tex = textures.get(pic);
   if (!tex) {
