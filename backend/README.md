@@ -51,6 +51,9 @@ Besides the schedule the service keeps the office's own data in a SQLite databas
 - **courses**: the schedule's groups (the group's name is the key) with how many students they have (a number, or the
   list of their students by name);
 - **attendance**: per group and day, who is absent (ticked off the list) or simply how many came;
+- **characters**: the students' own robots, made in the map's wardrobe ("Мой персонаж"). While the approval is on (it is
+  till an admin turns it off in the panel's tab "Персонажи") a new one, or one renamed, waits for an admin's yes or no;
+  off, everybody's is in at once. The browser that made one keeps its key; the names are told to the admins only;
 - **accounts**: `admin` (everything) and `teacher` (their own groups: the schedule names them as the teacher).
 
 The panel for all this is the site's `/admin/` page ("Управление"). The map reads `GET /api/office`:
@@ -80,6 +83,7 @@ the header `x-api-key: INTEGRATION_KEY` (and `x-source: <their name>`), by their
 | `GET /api/history`, `/api/history/:date` | the days with a saved snapshot, and one snapshot |
 | `POST /api/refresh` | take the schedule again now (header `x-token` if `REFRESH_TOKEN` is set) |
 | `GET /api/office` | the office's numbers for the map |
+| `/api/character`, `/api/characters` | a student's own character; all of them, for an admin (`lib/office.ts` lists them) |
 | `WS /api/live` | the map's viewers |
 
 ## Settings

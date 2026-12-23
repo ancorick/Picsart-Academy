@@ -403,6 +403,66 @@ try {
     (await call("POST", "/api/auth/logout", undefined, T)).status === 200 &&
       (await call("GET", "/api/auth/me", undefined, T)).status === 401,
   );
+  // the students' own characters: an application, an admin's yes and no, the approval off, deleted by either
+  interface Character {
+    id: string;
+    first: string;
+    wear: string[];
+    status: string;
+    key?: string;
+  }
+  interface Characters {
+    approval: boolean;
+    characters: Character[];
+  }
+  const aram = { first: "Арам", last: "Петросян", wear: ["hoodie:red", "jeans:blue"] },
+    apply = async (c: object = aram) => (await call<Character>("POST", "/api/character", c)).body,
+    own = async (c: Character | null) => await call<Character>("GET", "/api/character", undefined, c?.key),
+    all2 = async () => (await call<Characters>("GET", "/api/characters", undefined, A)).body;
+  const c1 = await apply(),
+    c2 = await apply({ ...aram, first: "Ани" });
+  ok("character: waits for an admin", c1?.status === "pending" && !!c1.key && (await own(c1)).body?.status === "pending");
+  ok("character: the approval is on from the start", (await get<{ approval: boolean }>("/api/character/mode")).body.approval);
+  for (const bad of [{}, { ...aram, first: "<b>" }, { ...aram, last: "я" }, { ...aram, wear: "x" }, { ...aram, wear: ["<img>:red"] }])
+    ok("character: nonsense is refused", (await call("POST", "/api/character", bad)).status === 400, JSON.stringify(bad));
+  // (the teacher of above is signed out by now)
+  const T2 = (await call<Login>("POST", "/api/auth/login", { login: "teach1", password: "teacher-pw-1" })).body?.token;
+  const seen2 = await all2();
+  ok("character: an admin sees them all, no keys", seen2?.characters.length === 2 && !JSON.stringify(seen2).includes("key"));
+  ok(
+    "character: the list is the admins' only",
+    (await call("GET", "/api/characters")).status === 401 &&
+      (await call("GET", "/api/characters", undefined, T2)).status === 403 &&
+      (await call("PATCH", `/api/characters/${c1?.id}`, { status: "approved" }, T2)).status === 403 &&
+      (await call("DELETE", `/api/characters/${c1?.id}`, undefined, c1?.key)).status === 401 &&
+      (await call("PUT", "/api/characters/approval", { on: false }, T2)).status === 403,
+  );
+  await call("PATCH", `/api/characters/${c1?.id}`, { status: "approved" }, A);
+  await call("PATCH", `/api/characters/${c2?.id}`, { status: "declined" }, A);
+  ok("character: let in, declined", (await own(c1)).body?.status === "approved" && (await own(c2)).body?.status === "declined");
+  await call("PATCH", `/api/characters/${c1?.id}`, { wear: ["cap:red"] }, A);
+  const dressed = (await own(c1)).body;
+  ok("character: dressed by an admin", dressed?.wear.join() === "cap:red" && dressed.status === "approved");
+  const resend = async (c: object, key?: string) => (await call<Character>("PUT", "/api/character", c, key)).body?.status;
+  ok("character: dressed anew stays in", (await resend({ ...aram, wear: [] }, c1?.key)) === "approved");
+  ok("character: another name waits again", (await resend({ ...aram, first: "Нарек" }, c1?.key)) === "pending");
+  ok("character: a declined one may ask again", (await resend(aram, c2?.key)) === "pending");
+  const off = (await call<Characters>("PUT", "/api/characters/approval", { on: false }, A)).body;
+  ok(
+    "character: the approval off, all are in at once",
+    off?.approval === false && off.characters.every(c => c.status === "approved") && (await apply())?.status === "approved",
+  );
+  ok("character: on again", (await call<Characters>("PUT", "/api/characters/approval", { on: true }, A)).body?.approval === true);
+  await call("DELETE", `/api/characters/${c1?.id}`, undefined, A);
+  ok("character: deleted by an admin, its browser is told", (await own(c1)).status === 410);
+  ok(
+    "character: deleted by its owner, or never there",
+    (await call("DELETE", "/api/character", undefined, c2?.key)).status === 200 &&
+      (await own(c2)).status === 404 &&
+      (await own(null)).status === 404 &&
+      (await all2())?.characters.length === 1,
+  );
+
   // the map's viewers (lib/viewers.js): two pages of an allowed site get each other's point and how many they are; one
   // that hides is gone from the other's map and still counted; a page of another site, or no page at all, is not let
   // in; one that floods, or sends what is not the viewers' talk, is closed

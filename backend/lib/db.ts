@@ -7,6 +7,8 @@
 // - enrollments: which students are in a group (when they are known by name);
 // - attendance: per group and day, who is absent (or just how many are present);
 // - says: the line a teacher (or a member of staff) put over their character on the map, by the person's name;
+// - characters: the students' own robots, made in the map's wardrobe, and whether an admin has let them in;
+// - settings: what an admin turned on or off in the panel;
 // - accounts and sessions: who may change all this (admin: everything; teacher: the attendance and the students of their
 //   own groups).
 import { DatabaseSync } from "node:sqlite";
@@ -67,6 +69,20 @@ CREATE TABLE IF NOT EXISTS says (
   text TEXT NOT NULL,
   by TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS characters (
+  id TEXT PRIMARY KEY,
+  key TEXT NOT NULL UNIQUE,
+  first TEXT NOT NULL,
+  last TEXT NOT NULL,
+  wear TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'declined', 'removed')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+  name TEXT PRIMARY KEY,
+  value TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,

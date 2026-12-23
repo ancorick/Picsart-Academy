@@ -3,6 +3,9 @@ import type { Call } from "./client";
 import type {
   Account,
   AccountRole,
+  Character,
+  Characters,
+  CharacterStatus,
   Course,
   DayAnswer,
   Done,
@@ -65,6 +68,12 @@ export const officeApi = (call: Call) => ({
   putMark: (key: string, date: string, m: { absent: string[]; present: number | null }) =>
     call<Omit<Mark, "roster">>("PUT", attendance(key, date), m),
   dropMark: (key: string, date: string) => call<Done>("DELETE", attendance(key, date)),
+
+  characters: () => call<Characters>("GET", "/api/characters"),
+  setApproval: (on: boolean) => call<Characters>("PUT", "/api/characters/approval", { on }),
+  changeCharacter: (id: string, c: { status?: CharacterStatus; wear?: readonly string[] }) =>
+    call<Character>("PATCH", `/api/characters/${id}`, c),
+  dropCharacter: (id: string) => call<Done>("DELETE", `/api/characters/${id}`),
 
   accounts: () => call<Account[]>("GET", "/api/accounts"),
   addAccount: (a: NewAccount) => call<Account>("POST", "/api/accounts", a),

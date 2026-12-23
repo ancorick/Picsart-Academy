@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { FloorNo } from "../config/types";
 import type { Profile } from "../config/profile";
 import type { ScheduleItem } from "../config/schedule";
+import type { CharacterStatus } from "../events/api/types";
 import type { QualityLevel, QualityMode } from "./quality";
 
 /** the panels of which only one is open at a time */
@@ -34,6 +35,10 @@ export interface OfficeState {
   /** what teachers and staff say today, by their name in groupKey() and lower case: the bubbles over their heads */
   says: ReadonlyMap<string, string>;
 
+  /** the visitor's own person with the office's service; removed: an admin deleted them; null: not sent to it */
+  mine: CharacterStatus | "removed" | null;
+  /** a new person waits for an admin; null: not known */
+  approval: boolean | null;
   /** an admin of the office is signed in here: the logs and the editor are theirs (app/signedIn.ts) */
   admin: boolean;
   panel: Panel | null;
@@ -73,6 +78,8 @@ export const useOffice = create<OfficeState>()(() => ({
   schedule: null,
   numbers: null,
   says: new Map(),
+  mine: null,
+  approval: null,
   admin: false,
   panel: null,
   lessons: false,

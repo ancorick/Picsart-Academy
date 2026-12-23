@@ -2064,6 +2064,23 @@ body {
   background: rgb(248 113 113 / 0.12);
   color: #fca5a5;
 }
+/* (how things stand with the admin; nothing to say: no place taken) */
+.wd-state {
+  flex: none;
+  margin: 0 0 10px;
+  max-width: 320px;
+  color: #fcd34d;
+  font-size: 12.5px;
+  line-height: 17px;
+  text-align: center;
+  text-wrap: balance;
+}
+.wd-state:empty {
+  display: none;
+}
+.wd-state.wd-bad {
+  color: #fca5a5;
+}
 .wd-send {
   flex: none;
   display: flex;

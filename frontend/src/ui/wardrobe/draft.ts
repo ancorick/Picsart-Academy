@@ -120,5 +120,7 @@ export function nameIt(on: boolean): void {
   if (draft().naming !== on) set({ naming: on, errors: FINE });
 }
 export const say = (errors: Partial<Record<NameField, string>>): void => set((s) => ({ errors: { ...s.errors, ...errors } }));
+/** Sent, the panel still open: from now on this is what is kept. */
+export const keptNow = (kept: Profile): void => set({ kept, naming: false, errors: FINE });
 /** Their person is deleted: the draft stays, one Save brings them back. */
 export const forgetKept = (): void => set({ kept: null });

@@ -1,12 +1,20 @@
-import { useRef, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { fullName, nameError, tidy } from "../../config/profile";
 import { removeProfile, saveProfile, showMe } from "../../view/profile";
+import { office, useOffice, type OfficeState } from "../../view/store";
 import { act } from "./dom";
-import { canRedo, canUndo, draft, forgetKept, nameIt, put, say, step, useDraft, worn } from "./draft";
+import { canRedo, canUndo, draft, forgetKept, keptNow, nameIt, put, say, step, useDraft, worn } from "./draft";
 import { ICONS, Icon, IconButton } from "./Icon";
 import { Names } from "./Names";
 import { Stage } from "./Stage";
 import { Worn } from "./Worn";
+
+/** How things stand with the admin. */
+const STATE: Readonly<Partial<Record<NonNullable<OfficeState["mine"]>, string>>> = {
+  pending: "Заявка отправлена. Персонаж появится на карте, когда администратор её одобрит.",
+  declined: "Администратор отклонил заявку. Измените персонажа и отправьте её снова.",
+  removed: "Администратор удалил вашего персонажа. Можно создать нового.",
+};
 
 /** The left of the panel: the robot, whose it is, its colours or its names, Save. */
 export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null>; leave(): void }) {
@@ -18,7 +26,24 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
     ahead = useDraft(canRedo),
     bare = useDraft((s) => worn(s).length === 0),
     naming = useDraft((s) => s.naming),
-    kept = useDraft((s) => s.kept);
+    kept = useDraft((s) => s.kept),
+    mine = useOffice((s) => s.mine),
+    asks = useOffice((s) => s.approval === true && s.mine !== "approved" && s.mine !== "pending");
+  /** what went wrong with the service; busy: it is being asked */
+  const [failed, setFailed] = useState(""),
+    busy = useRef(false);
+  async function send(work: () => Promise<void>): Promise<void> {
+    if (busy.current) return; // (pressed twice)
+    busy.current = true;
+    act(() => setFailed(""));
+    try {
+      await work();
+    } catch (e) {
+      act(() => setFailed(e instanceof Error ? e.message : String(e)));
+    } finally {
+      busy.current = false;
+    }
+  }
 
   const go = (d: -1 | 1): void => {
     act(() => step(d));
@@ -41,18 +66,32 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
       b = nameError(last.current.value, "last");
     act(() => say({ first: a, last: b }));
     if (a || b) return (a ? first : last).current?.focus();
-    saveProfile({ first: tidy(first.current.value), last: tidy(last.current.value), wear: worn(draft()) });
-    leave();
-    showMe();
+    const p = { first: tidy(first.current.value), last: tidy(last.current.value), wear: worn(draft()) },
+      { round } = draft();
+    void send(async () => {
+      const { mine } = await saveProfile(p);
+      // (shut while the service was asked: it stays shut)
+      if (draft().round !== round || !office().wardrobe) return;
+      if (mine === null || mine === "approved") {
+        leave();
+        showMe();
+        return;
+      }
+      // (not on the map yet: the panel stays, and says why)
+      act(() => keptNow(p));
+      save.current?.focus();
+    });
   };
   const show = (): void => {
     leave();
     showMe();
   };
   const away = (): void => {
-    removeProfile(); // (the draft stays: taken away by mistake, they are one Save from being back)
-    act(forgetKept);
-    first.current?.focus();
+    void send(async () => {
+      await removeProfile(); // (the draft stays: taken away by mistake, they are one Save from being back)
+      act(forgetKept);
+      first.current?.focus();
+    });
   };
   return (
     <div className={naming ? "wd-side naming" : "wd-side"}>
@@ -73,6 +112,9 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
         <Worn />
         <Names first={first} last={last} onSave={keep} onShow={show} onDelete={away} />
       </div>
+      <p className={failed ? "wd-state wd-bad" : "wd-state"} role="status">
+        {failed || (mine && STATE[mine])}
+      </p>
       <div className="wd-send">
         <button
           type="button"
@@ -85,7 +127,7 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
           Назад
         </button>
         <button type="submit" form="wd-form" className="wd-save" ref={save}>
-          Сохранить
+          {asks ? "Отправить заявку" : "Сохранить"}
         </button>
       </div>
     </div>

@@ -185,6 +185,51 @@ export default [
     },
   },
   {
+    // the real service: an application, a yes, clothes changed by the admin, deleted by the admin
+    name: "a person let in by an admin",
+    service: true,
+    async run(p, report) {
+      await p.ready();
+      const h = at(p),
+        r = {},
+        base = await p.eval(`new URLSearchParams(location.search).get("backend")`),
+        call = async (method, path, body, token) =>
+          (await fetch(base + "/api" + path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) })).json(),
+        { token } = await call("POST", "/auth/login", { login: "admin", password: "only-for-this-check" }),
+        said = () => p.eval(`document.querySelector(".wd-state")?.textContent ?? ""`),
+        // (the page asks by itself every 20 s and every minute)
+        soon = good => p.waitFor(h.seen, good, 75000).then(v => !!good(v));
+      await h.wardrobe();
+      await h.press("[data-tab=clothes]");
+      await h.press("[data-thing=hoodie]");
+      r["the button says what it does"] = !!(await p.waitFor(() => p.eval(`document.querySelector(".wd-save").textContent === "Отправить заявку"`), Boolean, WAIT));
+      await h.press(".wd-save");
+      await h.write("#wd-first", "Анна");
+      await h.write("#wd-last", "Ян");
+      await p.picture(p.out("person-apply.png"));
+      await h.press(".wd-save");
+      r["sent: the panel stays and says so"] = !!(await p.waitFor(said, t => t.startsWith("Заявка отправлена"), WAIT)) && (await h.is(v => v.open && !v.naming && !v.me && v.who === "Анна Ян"));
+      await p.picture(p.out("person-pending.png"));
+      const [c] = (await call("GET", "/characters", undefined, token)).characters;
+      r["the button is for changes now"] = await p.eval(`document.querySelector(".wd-save").textContent === "Сохранить"`);
+      r["the service has it"] = c?.status === "pending" && c.first === "Анна";
+      await h.press(".wd-shut");
+      await p.again();
+      r["not on the map after a reload either"] = await h.is(v => !v.me && !!v.kept);
+      await call("PATCH", `/characters/${c.id}`, { status: "approved" }, token);
+      r["let in: on the map by itself"] = await soon(v => v.me === 1 && v.name === "Анна Ян");
+      await call("PATCH", `/characters/${c.id}`, { wear: ["cap:red"] }, token);
+      await p.again();
+      r["dressed by the admin"] = await h.is(v => v.wear === "cap:red");
+      await call("DELETE", `/characters/${c.id}`, undefined, token);
+      await p.again();
+      r["deleted by the admin: gone here too"] = await h.is(v => v.me === 0 && v.kept === null);
+      await h.wardrobe();
+      r["and told so"] = (await said()).startsWith("Администратор удалил");
+      report("one's own person and the admin: sent, waits, let in, dressed, deleted", !wrong(r).length, { wrong: wrong(r) });
+    },
+  },
+  {
     name: "a person changed and taken away",
     before: kept(JSON.stringify(ARAM)),
     async run(p, report) {

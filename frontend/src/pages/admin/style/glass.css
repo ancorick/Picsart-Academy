@@ -9,6 +9,10 @@ body[data-tab="people"] {
   --hue: 129 140 248;
   --hue-deep: 49 46 129;
 }
+body[data-tab="characters"] {
+  --hue: 56 189 248;
+  --hue-deep: 12 74 110;
+}
 body[data-tab="courses"] {
   --hue: 251 146 60;
   --hue-deep: 124 45 18;
@@ -67,6 +71,10 @@ body {
 .tabs button[data-tab="people"] {
   --dot: 129 140 248;
   --dot-deep: 49 46 129;
+}
+.tabs button[data-tab="characters"] {
+  --dot: 56 189 248;
+  --dot-deep: 12 74 110;
 }
 .tabs button[data-tab="courses"] {
   --dot: 251 146 60;

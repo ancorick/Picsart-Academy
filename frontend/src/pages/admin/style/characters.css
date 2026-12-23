@@ -1,0 +1,249 @@
+/* the students' characters: the switch, the robots in the list, the dressing */
+.switch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.switch small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 12.5px;
+}
+.switch b {
+  font-size: 14px;
+}
+.switch input,
+.switch input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(148 163 184 / 0.35);
+  cursor: pointer;
+  transition: background-color 0.16s;
+}
+.switch input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.16s ease-out;
+}
+.switch input:checked {
+  background: #6366f1;
+}
+.switch input:checked::before {
+  transform: translateX(18px);
+}
+.robot {
+  display: block;
+  flex: none;
+}
+.who-is {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tag.pending {
+  background: rgb(245 158 11 / 0.18);
+  color: #fcd34d;
+}
+.tag.pending::before {
+  background: #f59e0b;
+}
+.tag.approved {
+  background: rgb(34 197 94 / 0.2);
+  color: #86efac;
+}
+.tag.approved::before {
+  background: #22c55e;
+}
+.tag.declined {
+  background: rgb(248 113 113 / 0.16);
+  color: #fca5a5;
+}
+.tag.declined::before {
+  background: #f87171;
+}
+/* (how many wait, on the tab) */
+.tabs .count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #1c1300;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+.dress {
+  scroll-margin-top: 72px; /* (the bar at the top) */
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.dress-robot {
+  flex: none;
+  position: sticky;
+  top: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.dress-things {
+  flex: 1;
+  min-width: 0;
+}
+.dress fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.dress legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.dress-worn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  min-height: 30px;
+  margin-bottom: 16px;
+}
+.dress-worn .note {
+  margin: 4px 0;
+}
+.dress-on {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dress-on span {
+  margin-right: 4px;
+}
+button.chip,
+button.chip:hover {
+  height: 30px;
+  padding: 0 12px;
+  border-color: transparent;
+  background: rgb(148 163 184 / 0.12);
+  color: var(--ink);
+  font-weight: 500;
+}
+button.chip:hover {
+  background: rgb(148 163 184 / 0.22);
+}
+button.chip[aria-pressed="true"] {
+  background: rgb(var(--hue) / 0.3);
+  border-color: rgb(var(--hue) / 0.75);
+}
+button.dot-of,
+button.dot-of:hover {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+button.dot-of::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+}
+button.dot-of[aria-pressed="true"]::before {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.25),
+    0 0 0 2px #16233b,
+    0 0 0 4px var(--ink);
+}
+@media (max-width: 640px) {
+  .dress {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .dress-robot {
+    position: static;
+  }
+  button.chip,
+  button.chip:hover {
+    height: 40px;
+  }
+  button.dot-of,
+  button.dot-of:hover {
+    width: 40px;
+    height: 40px;
+  }
+  .dress-on {
+    flex-wrap: wrap;
+  }
+  .dress-on span {
+    flex: 1 0 100%;
+  }
+}
+@media (max-width: 520px) {
+  .tabs button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+/* (a phone: the list as cards, a character's four buttons do not fit a row) */
+@media (max-width: 640px) {
+  .list.characters thead {
+    display: none;
+  }
+  .list.characters,
+  .list.characters tbody {
+    display: block;
+  }
+  .list.characters tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .list.characters td {
+    border-bottom: 0;
+  }
+  .list.characters td.act {
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    white-space: normal;
+  }
+  .list.characters td.act button {
+    flex: 1 0 40%;
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch input,
+  .switch input::before {
+    transition: none;
+  }
+}

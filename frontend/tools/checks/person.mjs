@@ -33,7 +33,7 @@ export default [
         await press(".wd-save"); put("#wd-first", " Арам "); await press(".wd-save");
         out.half = ${ME}; out.asked = q("#wd-last-err").textContent;
         put("#wd-last", "Петросян"); q(".wd-save").click();
-        for (let k = 0; k < 40 && !${ME}.length; k++) await sl(10);
+        for (let k = 0; k < 400 && !${ME}.length; k++) await sl(10);
         out.added = ${ME};
         const me = __office.worlds.get(1).robots.find(r => r.me), door = __office.worlds.get(1).door;
         out.door = me ? Math.hypot(me.i - door[0], me.j - door[1]) : null;

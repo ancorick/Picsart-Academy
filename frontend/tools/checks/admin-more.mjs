@@ -438,6 +438,68 @@ export default [
     );
   }),
 
+  manage("characters", async (t, report, p) => {
+    await t.admin();
+    const add = async first => (await t.api("POST", "/character", { first, last: "Петросян", wear: ["hoodie:red", "jeans:blue"] })).body,
+      of = async c => (await t.api("GET", "/characters")).body.characters.find(x => x.id === c.id) ?? null,
+      row = name =>
+        p.json(
+          `(() => { const r = __row("#c-list", ${JSON.stringify(name)}); return !r ? null : { status: r.querySelector(".tag").textContent, buttons: [...r.querySelectorAll("button")].map(b => b.textContent).join() }; })()`,
+        );
+    const aram = await add("Арам"),
+      ani = await add("Ани"),
+      narek = await add("Нарек");
+    await t.push(".tabs [data-tab=characters]");
+    await t.must(`__row("#c-list", "Арам Петросян")`);
+    const r = { row: await row("Арам Петросян"), count: await p.eval(`__$(".tabs .count")?.textContent`) };
+    // (the robot itself, not an empty canvas)
+    r.drawn = await t.till(
+      `(() => { const c = __row("#c-list", "Арам Петросян").querySelector("canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 200) n++; return n > d.length / 40; })()`,
+    );
+    await p.picture(p.out("characters.png"));
+    report(
+      "characters: those waiting are listed, counted on the tab, drawn",
+      r.row?.status === "ждёт решения" && r.row.buttons === "Разрешить,Отклонить,Переодеть,Удалить" && r.count === "3" && r.drawn,
+      r,
+    );
+    await t.press("#c-list", "Арам Петросян", "Разрешить");
+    await t.press("#c-list", "Ани Петросян", "Отклонить");
+    const s = { aram: (await of(aram)).status, ani: (await of(ani)).status, row: await row("Арам Петросян"), count: await p.eval(`__$(".tabs .count")?.textContent`) };
+    report("characters: let in, declined", s.aram === "approved" && s.ani === "declined" && s.row.status === "разрешён" && s.count === "1", s);
+
+    await t.press("#c-list", "Арам Петросян", "Переодеть");
+    await t.must(`__$("#c-form")`);
+    await t.push("#c-form [data-thing=hoodie]");
+    await t.push("#c-form [data-thing=cap]");
+    await p.eval(`new Promise(r => setTimeout(r, 1500))`);
+    await p.picture(p.out("characters-dress.png"));
+    await t.push("#c-form [type=submit]");
+    const d = { wear: (await of(aram)).wear.map(w => w.split(":")[0]).sort().join(), form: await p.eval(`!!__$("#c-form")`) };
+    report("characters: dressed by an admin", d.wear === "cap,jeans" && !d.form, d);
+
+    await t.push("#c-approval");
+    const o = { narek: (await of(narek)).status, next: (await add("Мгер")).status, told: await p.eval(`__told.at(-1)`), on: await p.eval(`__$("#c-approval").checked`) };
+    report("characters: the approval off, all are in at once", o.narek === "approved" && o.next === "approved" && o.told.includes("(1)") && !o.on, o);
+    await t.push("#c-approval");
+    const back = { next: (await add("Лилит")).status, on: await p.eval(`__$("#c-approval").checked`) };
+    report("characters: on again", back.next === "pending" && back.on, back);
+
+    await p.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await t.press("#c-list", "Арам Петросян", "Переодеть");
+    const phone = await p.eval(`document.documentElement.scrollWidth <= innerWidth`);
+    const robot = await t.till(
+      `(() => { const c = __$("#c-form canvas"), b = c.getBoundingClientRect(), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 200) n++; return n > d.length / 40 && b.top > 50 && b.bottom < innerHeight; })()`,
+    );
+    await p.eval(`new Promise(r => setTimeout(r, 1000))`);
+    await p.picture(p.out("characters-phone.png"));
+    await t.act(`[...document.querySelectorAll("#c-form button")].find(b => b.textContent === "Отмена").click(); scrollTo(0, 0)`);
+    await p.picture(p.out("characters-phone-list.png"));
+    report("characters: a phone: nothing wider than it, the robot in sight while dressed", robot && phone && (await p.eval(`document.documentElement.scrollWidth <= innerWidth`)));
+
+    await t.press("#c-list", "Арам Петросян", "Удалить");
+    report("characters: deleted", (await of(aram)) === null && (await row("Арам Петросян")) === null, await p.eval(`__told.at(-1)`));
+  }),
+
   manage("the session", async (t, report, p) => {
     const at = () =>
       p.json(

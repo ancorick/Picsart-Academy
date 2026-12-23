@@ -93,6 +93,26 @@ export interface SayNow {
   readonly by: string;
 }
 
+/** pending: waits for an admin; only an approved one is on its owner's map */
+export type CharacterStatus = "pending" | "approved" | "declined";
+/** A student's own robot, made in the wardrobe. */
+export interface Character {
+  readonly id: string;
+  readonly first: string;
+  readonly last: string;
+  /** "hoodie:red" each (config/wear.ts) */
+  readonly wear: readonly string[];
+  readonly status: CharacterStatus;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+export interface Characters {
+  /** a new one waits for an admin; false: it is in at once */
+  readonly approval: boolean;
+  /** those waiting first, then the newest */
+  readonly characters: readonly Character[];
+}
+
 export interface DayAnswer {
   readonly date: string;
   readonly rooms: readonly Room[];

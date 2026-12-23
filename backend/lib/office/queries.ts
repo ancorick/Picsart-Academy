@@ -1,6 +1,6 @@
 // Every question to the database that the addresses share, prepared once.
 import { query } from "../db.ts";
-import type { AccountListRow, AccountRow, CourseRow, Db, MarkRow, PersonRow, SayRow } from "../types.ts";
+import type { AccountListRow, AccountRow, CharacterRow, CourseRow, Db, MarkRow, PersonRow, SayRow } from "../types.ts";
 
 export const createQueries = (db: Db) => ({
   // people
@@ -68,5 +68,28 @@ export const createQueries = (db: Db) => ({
     "INSERT INTO says (name, text, by, updated_at) VALUES (?, ?, ?, ?)",
   ),
   dropSay: db.prepare("DELETE FROM says WHERE name = ?"),
+
+  // the students' own characters
+  characters: query<CharacterRow>(
+    db,
+    "SELECT * FROM characters WHERE status <> 'removed' ORDER BY status <> 'pending', created_at DESC",
+  ),
+  charactersCount: query<{ n: number }>(db, "SELECT COUNT(*) n FROM characters WHERE status <> 'removed'"),
+  character: query<CharacterRow>(db, "SELECT * FROM characters WHERE id = ?"),
+  characterByKey: query<CharacterRow>(db, "SELECT * FROM characters WHERE key = ?"),
+  addCharacter: db.prepare(
+    "INSERT INTO characters (id, key, first, last, wear, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+  ),
+  setCharacter: db.prepare(
+    "UPDATE characters SET first = ?, last = ?, wear = ?, status = ?, updated_at = ? WHERE id = ?",
+  ),
+  letAllIn: db.prepare("UPDATE characters SET status = 'approved', updated_at = ? WHERE status = 'pending'"),
+  dropCharacter: db.prepare("DELETE FROM characters WHERE id = ?"),
+
+  // what an admin turned on or off
+  setting: query<{ value: string }>(db, "SELECT value FROM settings WHERE name = ?"),
+  putSetting: db.prepare(
+    "INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+  ),
 });
 export type Queries = ReturnType<typeof createQueries>;

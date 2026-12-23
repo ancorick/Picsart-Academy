@@ -30,7 +30,8 @@ export function Settings() {
     // (the choice that is kept: what the address asks for this visit is not one)
     mode = useOffice((s) => s.qualityMode),
     low = useOffice((s) => s.quality === "low"),
-    profile = useOffice((s) => s.profile);
+    profile = useOffice((s) => s.profile),
+    mine = useOffice((s) => s.mine);
   const [page, setPage] = useState<"list" | "quality">("list"),
     [was, setWas] = useState(open);
   const back = useRef<HTMLButtonElement>(null),
@@ -77,7 +78,7 @@ export function Settings() {
             </button>
             <button type="button" className="st-row" data-open="me" onClick={toWardrobe}>
               <span>Мой персонаж</span>
-              <small>{profile ? fullName(profile) : "Добавить себя"}</small>
+              <small>{!profile ? "Добавить себя" : mine === "pending" ? "Заявка ждёт решения" : mine === "declined" ? "Заявка отклонена" : fullName(profile)}</small>
               <Arrow d="m8 4.5 5.5 5.5L8 15.5" />
             </button>
           </div>

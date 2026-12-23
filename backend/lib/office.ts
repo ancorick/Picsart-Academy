@@ -16,6 +16,11 @@
 //   GET  /api/say?name=                  PUT /api/say {text, name?}   (an empty text takes the line away)
 //   GET  /api/says                       the lines showing now (an admin: everybody's; a teacher: their own)
 //   DELETE /api/say?name=                takes a line away. A line stays two hours at most (SAY_HOURS).
+//   the students' own characters, no login: the browser that made one has its key (Authorization: Bearer <key>)
+//   GET  /api/character/mode {approval}  POST /api/character {first, last, wear} -> {…, status, key}
+//   GET  /api/character                  PUT {first, last, wear}    DELETE     (410: an admin deleted it)
+//   GET  /api/characters (admin)         PATCH /api/characters/:id {status?, wear?}    DELETE /api/characters/:id
+//   PUT  /api/characters/approval {on}   on: a new one waits for an admin; off: it is in at once, those waiting too
 //   accounts (admin): GET /api/accounts  POST {login, password, role, personId?, name?}  PATCH /api/accounts/:id  DELETE
 //   for parent sites (header x-api-key: INTEGRATION_KEY), by their own ids:
 //   POST /api/import/people [{externalId, name, kind, role?, email?, floor?, active?}]
@@ -38,6 +43,7 @@ import { peopleRoutes } from "./office/people.ts";
 import { coursesRoutes } from "./office/courses.ts";
 import { attendanceRoutes } from "./office/attendance.ts";
 import { accountsRoutes } from "./office/accounts.ts";
+import { charactersRoutes } from "./office/characters.ts";
 import { importRoutes } from "./office/import.ts";
 
 export { KINDS, ROLES, SAY_MAX, SAY_HOURS } from "./office/names.ts";
@@ -75,6 +81,7 @@ export function officeRouter({ db, auth, items, integrationKey = "", demo = fals
   coursesRoutes(r, office);
   attendanceRoutes(r, office);
   accountsRoutes(r, office);
+  charactersRoutes(r, office);
   importRoutes(r, office);
   return r;
 }

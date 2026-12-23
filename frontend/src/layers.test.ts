@@ -18,6 +18,8 @@ const MAY: Record<string, readonly string[]> = {
   app: ["config", "office", "sim", "events", "view", "scene", "ui", "app"],
   pages: ["config", "events", "pages"],
 };
+/** The one thing beside its layers a file may ask for: the management page shows the characters it dresses. */
+const BESIDE: Record<string, readonly string[]> = { "pages/admin/characters/Robot.tsx": ["../../../view/robots/picture"] };
 const DRAWING = new Set(["scene", "ui", "app", "pages"]);
 const PURE = new Set(["config", "office", "sim"]);
 const THREE_OR_REACT = /^(three|react|react-dom|postprocessing|@react-three)(\/|$)/;
@@ -109,7 +111,7 @@ describe("layers", () => {
 
   it("a file imports from its own layer or one to the left; scene and ui never each other", () => {
     // (a test may read what lies outside: the old site, the pictures)
-    const wrong = files.flatMap(f => asks(f.tree).filter(w => ![...(MAY[f.layer] ?? []), ...(f.test ? [".."] : [])].includes(layerOf(f.name, w) ?? f.layer)).map(w => `${f.name} -> ${w}`));
+    const wrong = files.flatMap(f => asks(f.tree).filter(w => ![...(MAY[f.layer] ?? []), ...(f.test ? [".."] : [])].includes(layerOf(f.name, w) ?? f.layer) && !BESIDE[f.name]?.includes(w)).map(w => `${f.name} -> ${w}`));
     expect(wrong).toEqual([]);
   });
 

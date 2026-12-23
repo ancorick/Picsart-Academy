@@ -77,11 +77,40 @@ export async function serve(dirs, { isolated = false } = {}) {
   const alone = isolated
     ? { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp", "Cache-Control": "no-store" }
     : {};
-  const missing = new Set();
-  const server = createServer((req, res) => {
+  const missing = new Set(),
+    /** the visitors' characters by their keys: all let in at once, as with the approval off */
+    characters = new Map();
+  /** what the made-up service says of /api/character: [status, answer] */
+  async function characterOf(req, path) {
+    if (path === "api/character/mode") return [200, { approval: false }];
+    const key = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
+    if (req.method === "POST" || (req.method === "PUT" && characters.has(key))) {
+      let text = "";
+      for await (const part of req) text += part;
+      const mine = req.method === "POST" ? `made-up-${characters.size}` : key;
+      characters.set(mine, { ...JSON.parse(text), id: mine, status: "approved" });
+      return [200, { ...characters.get(mine), key: mine }];
+    }
+    if (!characters.has(key)) return [404, { error: "none" }];
+    const c = characters.get(key);
+    if (req.method === "DELETE") characters.delete(key);
+    return [200, c];
+  }
+  const server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, "http://x").pathname),
       [, name, ...rest] = path.split("/"),
       cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
+    if (name === "backend" && req.method === "OPTIONS") {
+      res.writeHead(204, { ...cors, "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE" });
+      res.end();
+      return;
+    }
+    if (name === "backend" && rest[1] === "character") {
+      const [status, answer] = await characterOf(req, rest.join("/"));
+      res.writeHead(status, { ...cors, "Content-Type": "application/json" });
+      res.end(JSON.stringify(answer));
+      return;
+    }
     if (name === "backend") {
       const answer = { "api/schedules": SCHEDULE, "api/office": OFFICE, "api/auth/me": ADMIN }[rest.join("/")];
       res.writeHead(answer ? 200 : 404, { ...cors, "Content-Type": "application/json" });

@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import type { Me, Meta } from "../../events/api/types";
 import { AccountsTab } from "./accounts/AccountsTab";
 import { AttendanceTab } from "./attendance/AttendanceTab";
+import { CharactersTab } from "./characters/CharactersTab";
 import { CoursesTab } from "./courses/CoursesTab";
 import { PeopleTab } from "./people/PeopleTab";
 import { SayCard } from "./say/SayCard";
 
-type Tab = "people" | "courses" | "attendance" | "accounts";
+type Tab = "people" | "characters" | "courses" | "attendance" | "accounts";
 const TABS: readonly { readonly name: Tab; readonly text: string; readonly admin: boolean }[] = [
   { name: "people", text: "Люди", admin: true },
+  { name: "characters", text: "Персонажи", admin: true },
   { name: "courses", text: "Курсы", admin: false },
   { name: "attendance", text: "Посещаемость", admin: false },
   { name: "accounts", text: "Аккаунты", admin: true },
@@ -22,11 +24,13 @@ export function Panel({ me, meta }: { me: Me; meta: Meta }) {
   const [tab, setTab] = useState<Tab>(first),
     [visits, setVisits] = useState<Readonly<Record<Tab, number>>>({
       people: 0,
+      characters: 0,
       courses: 0,
       attendance: 0,
       accounts: 0,
       [first]: 1,
-    });
+    }),
+    [pending, setPending] = useState(0);
   // (each tab has its own colour; it stays after the way out)
   useEffect(() => {
     document.body.dataset.tab = tab;
@@ -38,6 +42,7 @@ export function Panel({ me, meta }: { me: Me; meta: Meta }) {
 
   const bodies: Record<Tab, React.ReactNode> = {
     people: <PeopleTab visit={visits.people} meta={meta} />,
+    characters: <CharactersTab visit={visits.characters} onPending={setPending} />,
     courses: <CoursesTab visit={visits.courses} />,
     attendance: <AttendanceTab visit={visits.attendance} />,
     accounts: <AccountsTab visit={visits.accounts} meta={meta} meId={me.account.id} />,
@@ -57,6 +62,11 @@ export function Panel({ me, meta }: { me: Me; meta: Meta }) {
             onClick={() => open(t.name)}
           >
             {t.text}
+            {t.name === "characters" && pending > 0 && (
+              <span className="count" title="Ждут решения">
+                {pending}
+              </span>
+            )}
           </button>
         ))}
       </nav>

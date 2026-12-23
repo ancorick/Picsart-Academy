@@ -2,6 +2,7 @@
 // The dialog itself is asked whether it is open, never the store: the browser shuts it by itself (Escape), and its word of
 // it comes late. The store's `wardrobe` follows the dialog; set by somebody else, it opens and shuts it too.
 import { flushSync } from "react-dom";
+import { askApproval } from "../../view/profile";
 import { forgetPictures } from "../../view/robots/picture";
 import { office, setOffice, useOffice } from "../../view/store";
 import { createMorph } from "../dom/morph";
@@ -30,6 +31,7 @@ export function controlWardrobe(dialog: HTMLDialogElement): Control {
     dialog.showModal();
     follow();
     flushSync(() => begin(office().profile));
+    void askApproval();
     dialog.focus();
   };
   const shut = (): void => {

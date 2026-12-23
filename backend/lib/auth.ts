@@ -17,7 +17,7 @@ export const checkPassword = (pw: string, stored: string): boolean => {
     b = Buffer.from(hash, "hex");
   return a.length === b.length && timingSafeEqual(a, b);
 };
-const digest = (t: string): string => createHash("sha256").update(t).digest("hex");
+export const digest = (t: string): string => createHash("sha256").update(t).digest("hex");
 
 type WithHeaders = Pick<Request, "get">;
 /** The token a request came with, "" without one. */

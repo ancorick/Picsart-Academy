@@ -82,6 +82,18 @@ export interface SayRow {
   updated_at: string;
 }
 
+export type CharacterStatus = "pending" | "approved" | "declined" | "removed";
+export interface CharacterRow {
+  id: string;
+  key: string;
+  first: string;
+  last: string;
+  wear: string;
+  status: CharacterStatus;
+  created_at: string;
+  updated_at: string;
+}
+
 /** A room of the schedule. */
 export interface Room {
   name: string;

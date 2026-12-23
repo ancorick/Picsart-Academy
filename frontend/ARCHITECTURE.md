@@ -13,6 +13,7 @@ The sample of the stack, `C:\Users\user\Desktop\self-projects\ai-brain-town`, ma
 ```
 config -> office -> sim -> events -> view -> { scene | ui } -> app      pages/ stand alone on config + events
 ```
+- One exception: the management page draws the students' characters by `view/robots/picture.ts` (`pages/admin/characters/Robot.tsx`).
 - A file imports only from its own layer or one to the left. `scene/` and `ui/` never import each other; what both need is in `view/`.
 - `three`, `react` only in `scene/`, `ui/`, `app/`, `pages/` (`view/` may use zustand's hook, nothing else of React).
 - `config office sim`: no `Date.now`, `performance`, `Math.random`, `window`, `document`, `localStorage`, `location` when imported or run.

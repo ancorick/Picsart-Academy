@@ -1,5 +1,5 @@
 // The visitor's own person: a name, a surname and what their robot has on. What is right and what is not is here; it is
-// kept (in this browser only, never sent) by view/profile.ts.
+// kept in this browser and sent to the office's service, for its admins only, by view/profile.ts.
 import { asWorn } from "./wear";
 
 export interface Profile {

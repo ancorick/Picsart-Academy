@@ -1,6 +1,7 @@
 import { useLayoutEffect, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { NAME_MAX, tidy } from "../../config/profile";
 import { act } from "./dom";
+import { useOffice } from "../../view/store";
 import { draft, say, useDraft, type NameField } from "./draft";
 
 type InputRef = RefObject<HTMLInputElement | null>;
@@ -49,7 +50,9 @@ function Field({ id, label, auto, next, input, onKeyDown }: {
 export function Names({ first, last, onSave, onShow, onDelete }: Props) {
   const naming = useDraft((s) => s.naming),
     round = useDraft((s) => s.round),
-    kept = useDraft((s) => s.kept);
+    kept = useDraft((s) => s.kept),
+    approval = useOffice((s) => s.approval),
+    away = useOffice((s) => s.mine === "pending" || s.mine === "declined");
   // (shut without Save: as they were. Without a profile what was typed stays, for the next time too)
   useLayoutEffect(() => {
     const p = draft().kept;
@@ -71,10 +74,10 @@ export function Names({ first, last, onSave, onShow, onDelete }: Props) {
       <Field id="first" label="Имя" auto="given-name" next="next" input={first} onKeyDown={onKey} />
       <Field id="last" label="Фамилия" auto="family-name" next="done" input={last} />
       <p className="wd-note" hidden={!!kept}>
-        Имя хранится только в этом браузере, другие посетители его не видят.
+        {approval ? "Заявку рассмотрит администратор. " : ""}Имя видит только администратор, другие посетители — нет.
       </p>
       <div className="wd-more" hidden={!kept}>
-        <button type="button" className="wd-quiet" onClick={onShow}>
+        <button type="button" className="wd-quiet" disabled={away} onClick={onShow}>
           Показать на карте
         </button>
         <button type="button" className="wd-quiet wd-danger" onClick={onDelete}>

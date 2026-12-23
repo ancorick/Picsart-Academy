@@ -24,6 +24,9 @@ body {
 body[data-tab="people"] {
   --hue-deep: 199 210 254;
 }
+body[data-tab="characters"] {
+  --hue-deep: 186 230 253;
+}
 body[data-tab="courses"] {
   --hue-deep: 254 215 170;
 }
