@@ -140,6 +140,9 @@ requests. `npm run migrate` and `npm run build` are run at each publishing. The 
 `DATABASE_URL`. Of the other settings none is needed but `TEACHER_PASSWORD`, for new teachers to come by themselves: once an
 hour the host's timer has the schedule taken again (`schedules` in `../vercel.json`).
 
+Publishing never empties anything: the data is in Neon's database, not in the code, and the schema (`lib/db.ts`) only adds what
+is not there yet; `check.ts` starts the service twice over the same data and looks that all of it stayed.
+
 The first admin, once, from here (the login and the password from `.env`, the database's address from Neon's or Vercel's page,
 in the terminal only):
 

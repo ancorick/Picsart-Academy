@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AccountRole, DayLesson } from "./lib/types.ts";
+import { SCHEMA } from "./lib/db.ts";
 import { loginOf } from "./lib/office/join.ts";
 import { fitting } from "./lib/office/teachers.ts";
 import { createViewers, type Seen } from "./lib/viewers.ts";
@@ -841,14 +842,15 @@ try {
   // new teachers come by themselves (lib/office/join.ts): a service with a password for them, from the schedule to the map
   const dir2 = mkdtempSync(join(tmpdir(), "sched-")),
     source2 = await startSource();
-  const auto = await startService(import.meta.dirname, {
+  const settings = {
     SOURCE_URL: source2.url,
     DATA_DIR: dir2,
     ADMIN_PASSWORD: "check-admin-pw",
     REFRESH_TOKEN: "check-token",
     CRON_SECRET: "check-timer",
     TEACHER_PASSWORD: "check-teacher",
-  });
+  };
+  let auto = await startService(import.meta.dirname, settings);
   try {
     const ask = async <T>(method: string, path: string, body?: unknown, token?: string) => {
       const r = await fetch(`http://127.0.0.1:${auto.port}${path}`, {
@@ -893,6 +895,14 @@ try {
     source2.mode = "grown";
     await again();
     ok("new teachers: one an admin deleted is not made again", (await golden()).join() === "Гоар Учитель", auto.log().slice(-300));
+
+    // published anew: the new code starts over the same data, the schema is run over it once more
+    const kept = async () => JSON.stringify([await accounts(), await rows(), (await ask<Shown>("GET", "/api/character/all")).body.characters]),
+      before = await kept();
+    await auto.stop();
+    auto = await startService(import.meta.dirname, settings);
+    ok("published anew: the accounts, the teachers, the characters and who is signed in are as they were", (await kept()) === before && before.length > 1000);
+    ok("published anew: the schema only adds", !/\b(DROP (?!NOT NULL)|TRUNCATE|DELETE FROM|UPDATE \w+ SET)/i.test(SCHEMA));
   } finally {
     await auto.stop();
     source2.close();

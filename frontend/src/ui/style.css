@@ -24,6 +24,23 @@ body {
   display: block;
   cursor: grab;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* (a finger's double tap held and dragged zooms the map: an iPhone would select the page meanwhile, whatever is near) */
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
 }
 #map.drag {
   cursor: grabbing;

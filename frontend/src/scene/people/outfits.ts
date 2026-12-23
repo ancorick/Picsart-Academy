@@ -1,5 +1,6 @@
 // What everybody wears, as rows of the shader's table, and who may be seen already: nobody half dressed. One whose
-// things are on their way is not drawn; one changing clothes stays in the old ones until all the new ones are here.
+// things are on their way is not drawn; one changing clothes stays in the old ones until all the new ones are here. But
+// nobody is waited for without end: after PATIENCE they are seen in what has come, the rest is put on as it comes.
 import type { FloorNo } from "../../config/types";
 import type { OfficeSim, Person } from "../../sim/types";
 import { liftOf, NO_THING, thingsOf, writeOutfit } from "../../view/robots/tables";
@@ -7,6 +8,9 @@ import { OUTFIT_MAX, THING, type RobotFeed } from "../../view/robots/types";
 import type { RobotTextures } from "./textures";
 
 type Things = Pick<RobotTextures, "states" | "outfits" | "roomFor"> & { uniforms: { uOutfits: { value: { needsUpdate: boolean } } } };
+
+/** ms */
+const PATIENCE = 5000;
 
 export class Outfits {
   /** by uid: 1: all they wear is here (or cannot be had): draw them */
@@ -16,6 +20,10 @@ export class Outfits {
   private readonly wants: (readonly string[] | null)[] = [];
   /** by uid: whose it is; the number of one who left goes to the next who comes */
   private readonly whose: Person[] = [];
+  /** by uid: since when what they wear is waited for; 0: it is not */
+  private readonly since: number[] = [];
+  /** when somebody's patience is over next */
+  private due = Infinity;
   private readonly row = new Uint16Array(OUTFIT_MAX);
   private readonly has = (t: number): boolean => this.textures.states[t] === THING.here;
   private people: readonly Person[] = [];
@@ -49,6 +57,7 @@ export class Outfits {
       if (this.whose[p.uid] !== p) this.ready[p.uid] = 0;
       this.whose[p.uid] = p;
       this.wants[p.uid] = p.wear;
+      this.since[p.uid] = 0;
       other = this.stale = true;
     }
     if (other) {
@@ -58,8 +67,9 @@ export class Outfits {
       this.all = all;
       this.ask(ahead);
     }
-    if (this.stale) {
+    if (this.stale || performance.now() >= this.due) {
       this.stale = false;
+      this.due = Infinity;
       for (const p of sim.people) this.dress(p);
     }
   }
@@ -101,15 +111,29 @@ export class Outfits {
     this.ready = ready;
     this.lift = lift;
   }
-  private dress({ uid, wear }: Person): void {
-    const { states, outfits, uniforms } = this.textures,
-      at = uid * OUTFIT_MAX;
-    for (const t of thingsOf(wear))
-      if (states[t] === THING.none || states[t] === THING.asked) {
-        // (what they have on may have been let go of meanwhile)
-        for (let k = at; k < at + OUTFIT_MAX && outfits[k] !== NO_THING; k++) if (!this.has(outfits[k]! & 255)) this.ready[uid] = 0;
-        return;
-      }
+  /** Is there still time to wait for what one of the shown floor wears? (The other floor's may not be asked for yet.) */
+  private waits(p: Person): boolean {
+    if (!this.isNow(p)) {
+      this.since[p.uid] = 0;
+      return true;
+    }
+    const now = performance.now(),
+      over = (this.since[p.uid] ||= now) + PATIENCE;
+    if (now >= over) return false;
+    this.due = Math.min(this.due, over);
+    return true;
+  }
+  private dress(p: Person): void {
+    const { uid, wear } = p,
+      { states, outfits, uniforms } = this.textures,
+      at = uid * OUTFIT_MAX,
+      coming = thingsOf(wear).some((t) => states[t] === THING.none || states[t] === THING.asked);
+    if (!coming) this.since[uid] = 0;
+    else if (this.waits(p)) {
+      // (what they have on may have been let go of meanwhile)
+      for (let k = at; k < at + OUTFIT_MAX && outfits[k] !== NO_THING; k++) if (!this.has(outfits[k]! & 255)) this.ready[uid] = 0;
+      return;
+    }
     writeOutfit(wear, this.has, this.row);
     let same = true;
     for (let k = 0; k < OUTFIT_MAX; k++)

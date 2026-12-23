@@ -46,6 +46,10 @@ export class OpenSheets {
     this.open(file, blob).catch(() => this.broken.add(file));
     return this.kept.get(file)!.picture;
   }
+  /** This one let go now: it is not wanted a second time soon. */
+  done(file: string): void {
+    this.drop(file);
+  }
   /** Everything let go. */
   close(): void {
     for (const file of [...this.kept.keys()]) this.drop(file);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { WebGLRenderer } from "three";
 import { FRAME_COUNT } from "../../config/robotFrames";
 import { WEAR } from "../../config/wear";
@@ -150,6 +150,21 @@ describe("outfits", () => {
     expect(tick()).toBe(1);
     expect(textures.outfits[0]! & 255).toBe(0);
     expect(textures.outfits[1]).toBe(NO_THING);
+  });
+  it("what does not come is not waited for without end: they are seen without it, and put it on when it comes", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const { textures, o, tick } = setup([`${one.id}:x`, `${two.id}:x`]);
+    textures.states[0] = THING.here;
+    textures.states[1] = THING.asked;
+    expect(tick()).toBe(0);
+    clock.mockReturnValue(7000);
+    expect(tick()).toBe(1);
+    expect([textures.outfits[0]! & 255, textures.outfits[1]]).toEqual([0, NO_THING]);
+    textures.states[1] = THING.here;
+    o.thing();
+    expect(tick()).toBe(1);
+    expect(textures.outfits[1]! & 255).toBe(1);
+    clock.mockRestore();
   });
   it("changing clothes they stay in the old ones until the new ones are here", () => {
     const { person, textures, needs, o, tick } = setup([one.id]);

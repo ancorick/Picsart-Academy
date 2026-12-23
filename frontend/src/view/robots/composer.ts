@@ -41,6 +41,10 @@ export async function compose(w: Work): Promise<Done> {
     });
   } catch {
     return null;
+  } finally {
+    // (read once; a phone's memory for canvases is small, and all of these come in the first seconds)
+    if (w.kind === "base") sheets.done(w.own.file);
+    else if (w.kind === "thing") sheets.done(w.sheet.file);
   }
 }
 

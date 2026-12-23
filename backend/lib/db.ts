@@ -1,7 +1,7 @@
 // The office's own database (Postgres): the people of the office and what the schedule does not know.
 // - people: staff (directors, HR, cleaners, video editors, SMM, …), teachers and students. Each comes from somewhere:
 //   `manual` (the admin panel) or a parent site (`api`, with its own id: external_id). The schedule's teachers were
-//   among them once (`classrooms`): the schema's last lines take them out, their accounts keep the name;
+//   among them once (`classrooms`), taken out for good on 2026-12-23;
 // - courses: what the office adds to a group of the schedule (the group's name is its key): how many students it has;
 // - enrollments: which students are in a group (when they are known by name);
 // - attendance: per group and day, who is absent (or just how many are present);
@@ -20,6 +20,8 @@
 // published service does not carry the second.
 import { AsyncLocalStorage } from "node:async_hooks";
 
+// Run over the published database at every publishing: it only ever adds. Nothing in it may drop, empty or rewrite what is
+// there (check.ts looks); a table or a column that has to go is another matter, done by hand with a copy kept.
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS people (
   id TEXT PRIMARY KEY,
@@ -126,8 +128,6 @@ CREATE TABLE IF NOT EXISTS schedules (
   hash TEXT NOT NULL,
   items TEXT NOT NULL
 );
-UPDATE accounts SET name = p.name FROM people p WHERE accounts.person_id = p.id AND p.source = 'classrooms';
-DELETE FROM people WHERE source = 'classrooms';
 `;
 
 export type Value = string | number | null;
