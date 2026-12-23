@@ -69,7 +69,7 @@ What the service keeps (the database, the schedule's copies) is in `backend/data
 - **Together**: the site's build asks for the service at the address in `VITE_BACKEND_URL`, or at the one written in
   `frontend/src/config/backend.ts`.
 
-Before real people's data is kept, set `DEMO_LOGIN=0`: until then anybody can enter the panel as the admin.
+The panel's admin is `ADMIN_LOGIN` / `ADMIN_PASSWORD`, set in Render's dashboard and never written in the repository.
 
 ## The old version
 

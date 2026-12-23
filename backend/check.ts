@@ -56,6 +56,7 @@ const service = await startService(import.meta.dirname, {
   SOURCE_URL: source.url,
   DATA_DIR: dir,
   ADMIN_PASSWORD: "check-admin-pw",
+  DEMO_LOGIN: "1",
   INTEGRATION_KEY: "check-key",
 });
 const base = `http://127.0.0.1:${service.port}`;

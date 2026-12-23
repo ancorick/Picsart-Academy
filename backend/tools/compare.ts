@@ -1170,6 +1170,8 @@ try {
   console.log(`old: ${DIRS.old}\nnew: ${DIRS.new}`);
   await start({
     ADMIN_PASSWORD: "compare-pw",
+    // (on by itself in the old one, off in the new)
+    DEMO_LOGIN: "1",
     INTEGRATION_KEY: "compare-key",
     CORS_ORIGINS: " https://office.example , https://two.example,",
   });
@@ -1239,7 +1241,7 @@ try {
 
   // nothing on the disk, nothing from the source, no password given
   for (const s of sides) mkdirSync((s.data = join(root, `${s.name}-empty`)));
-  await start({ ADMIN_LOGIN: "boss", VIEWERS_MAX: "1" });
+  await start({ ADMIN_LOGIN: "boss", DEMO_LOGIN: "1", VIEWERS_MAX: "1" });
   for (const path of [
     "/api/health",
     "/api/schedules",

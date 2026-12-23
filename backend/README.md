@@ -58,9 +58,9 @@ the staff walk about the floors under their names, a lesson has as many students
 of the building (the main door, the stairs) and come back when the mark is taken back.
 
 The first start makes an admin: `ADMIN_LOGIN` (admin) / `ADMIN_PASSWORD`; without a password one is made up, printed in
-the log and written to `DATA_DIR/admin-password.txt` (change it in the panel). While this is a demo the panel also has
-a quick way in ("Быстрый вход как администратор", no password: `POST /api/auth/demo`); `DEMO_LOGIN=0` turns it off,
-which is to be done once real people's data is kept. Parent sites can send their data in with
+the log and written to `DATA_DIR/admin-password.txt` (change it in the panel). The panel is entered by login and
+password; `DEMO_LOGIN=1` adds a quick way in with no password ("Быстрый вход как администратор", `POST /api/auth/demo`),
+for trying things on one's own machine only. Parent sites can send their data in with
 the header `x-api-key: INTEGRATION_KEY` (and `x-source: <their name>`), by their own ids:
 
     POST /api/import/people       [{ "externalId": "s-17", "name": "…", "kind": "student", "role": "", "floor": 1, "active": true }]
@@ -97,7 +97,7 @@ one is. All may be left out. What is set in the environment wins over the file; 
 | `REFRESH_TOKEN` | asked for by `POST /api/refresh` |
 | `ADMIN_LOGIN`, `ADMIN_PASSWORD` | the first admin, made while there is none |
 | `INTEGRATION_KEY` | for parent sites (`/api/import/*`) |
-| `DEMO_LOGIN` | the quick way in; `0` turns it off |
+| `DEMO_LOGIN` | the quick way in with no password: off, `1` turns it on |
 | `VIEWERS_MAX` | 200: how many browsers may be on `/api/live` at once; `0` turns the map's viewers off |
 
 ## The map's viewers (`/api/live`)
