@@ -10,10 +10,9 @@ import type { FloorNo } from "../config/types";
 import { BACK_H, HEIGHT_SCALE } from "../office/storeys";
 import { useOffice } from "../view/store";
 import { hullsOf } from "./camera/mapCamera";
-import { SKY } from "./ground/rimMaterial";
 import { onMode } from "./place";
 import type { QualityProfile } from "./quality/levels";
-import { ASIDE_Z, SHARED, SUN_DIR } from "./shared";
+import { ASIDE_Z, SHARED, SKY, SUN_DIR } from "./shared";
 
 /** of each of the two lights: with white they make a face turned to the light its own colour */
 const INTENSITY = 0.55 * Math.PI;

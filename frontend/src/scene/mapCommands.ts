@@ -5,7 +5,7 @@ import { FEATURES } from "../config/features";
 import type { FloorNo, Vec2 } from "../config/types";
 import { nameKey } from "../config/words";
 import type { Person } from "../sim/types";
-import { both, bothShown, carryGap, endBoth, enterBoth, farOf, gapPx, leaveBoth } from "../view/both";
+import { both, bothShown, carryGap, endBoth, enterBoth, farOf, fitNow, gapPx, leaveBoth } from "../view/both";
 import { swapShift } from "../view/camera/bounds";
 import { CLOSE_FOUND, findRoom, floorOfPerson, personPoint, personZoom, roomGoal, type Goal } from "../view/camera/places";
 import { setTurn } from "../view/camera/projection";
@@ -31,6 +31,13 @@ const query = (): URLSearchParams => new URLSearchParams(location.search);
 
 // ---------------------------------------------------------------- between two frames
 const CROSS: LeftHow = { ms: CROSS_MS, ease: "cubic", follow: false };
+/**
+ * Floor 2 over floor 1's part, and both floors with no way between them yet: one picture but for small things (the flight
+ * between the floors, the light line), so the frame left goes with the camera and soon. PART: they begin to part slowly,
+ * the frame is gone before that is seen; MEET: they stand already.
+ */
+const PART: LeftHow = { ms: 180, ease: "smooth", follow: true },
+  MEET: LeftHow = { ms: 300, ease: "smooth", follow: true };
 let waiting = 0;
 const after: (() => void)[] = [];
 
@@ -145,15 +152,16 @@ function toBoth(): void {
   const shown = office().floor,
     calm = isCalm();
   const enter = (): void => {
-    const lift = gapPx(both, fullNow());
+    const lift = gapPx(both, fullNow()),
+      fit = fitNow(both);
     enterBoth(both, shown, shown === 1 ? farNow() : 0, calm);
-    carryGap(both, lift, fullNow());
+    carryGap(both, lift, fullNow(), fit);
     setOffice({ both: true, tip: null, openRoom: null });
     syncMode();
     camera.fitView(calm);
   };
-  // (from floor 2 the first was only its part seen through the void: now the whole of it)
-  if (shown === 2 && both.e <= 0) change(enter, CROSS);
+  // (from floor 2 the first was only its part seen through the void: the rest comes on the way, view/both.ts goneBy)
+  if (shown === 2 && both.e <= 0) change(enter, PART);
   else enter();
 }
 function fromBoth(n?: FloorNo): void {
@@ -161,6 +169,7 @@ function fromBoth(n?: FloorNo): void {
   const calm = isCalm(),
     full = fullNow(),
     lift = gapPx(both, full),
+    fit = fitNow(both),
     to = leaveBoth(both, calm, n);
   if (to !== office().floor) {
     swapShown(to, lift);
@@ -168,17 +177,17 @@ function fromBoth(n?: FloorNo): void {
   }
   // (the way back is the floor it goes to: the second comes down on to the first, or rises away from over it)
   if (to === 1) both.far = farNow();
-  carryGap(both, lift, full);
+  carryGap(both, lift, full, fit);
   setOffice({ both: false });
   syncMode();
   camera.fitView(calm);
 }
 /**
- * The floors have come together (view/both.ts tickBoth, asked by FrameDriver). Under floor 2 the first is only its part
- * again, which is another picture; this frame is still drawn with the whole of it.
+ * The floors have come together (view/both.ts tickBoth, asked by FrameDriver). The first is stretched under the second and
+ * its rest gone by now; the little that differs still (MEET) fades.
  */
 export function cameTogether(): void {
-  if (both.from === 2) change(syncMode, CROSS);
+  if (both.from === 2) change(syncMode, MEET);
   else syncMode();
 }
 

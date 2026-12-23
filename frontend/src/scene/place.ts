@@ -4,9 +4,10 @@
 // floor, their lines, glass and shadows move as one.
 import { Group, type BufferGeometry, type Material, type Mesh, type WebGLProgramParametersWithUniforms } from "three";
 import { M, type FloorNo } from "../config/types";
-import { FLIGHT, FLOOR2_AT, STOREY, STRETCH, UNDER } from "../office/storeys";
-import type { FrameMode } from "../view/storeys";
-import { SHARED, storeyU, wallsEndUnder } from "./shared";
+import { FIT_X, FLOOR2_AT, LOWER_PART, STOREY } from "../office/storeys";
+import { goneBy } from "../view/both";
+import { PART_TOL, type FrameMode } from "../view/storeys";
+import { SHARED, SKY, storeyU, wallsEndUnder } from "./shared";
 
 /** What stands on each storey: tiles inside, OfficeCanvas puts both into the group scaled (1, HEIGHT_SCALE, 1). */
 export const storeyGroups: Readonly<Record<FloorNo, Group>> = { 1: new Group(), 2: new Group() };
@@ -47,13 +48,17 @@ export function applyMode(next: FrameMode, floor: FloorNo): void {
   mode = next;
   shown = floor;
   storeyGroups[2].visible = mode !== "one";
-  storeyU[1].uFit.value = mode === "two" ? 1 : 0;
   for (const [mesh, { n, blocks }] of ranged) range(mesh.geometry, n, blocks);
   listeners.forEach((fn) => fn(mode, shown));
 }
 export const modeNow = (): FrameMode => mode;
-/** Every frame: floor 2 goes up with the gap, floor 1's walls end under it. */
-export function setGap(gap: number): void {
+/** How much floor 1 is as it is seen under floor 2 now, 0 .. 1. */
+export const fitIs = (): number => storeyU[1].uFit.value;
+/** Every frame: floor 2 goes up with the gap, floor 1's walls end under it. between: fitNow of view/both.ts. */
+export function setGap(gap: number, between: number): void {
+  const fit = mode === "both" ? between : mode === "two" ? 1 : 0;
+  storeyU[1].uFit.value = fit;
+  storeyU[1].uGone.value = mode === "both" ? goneBy(fit) : 0;
   storeyGroups[2].position.y = STOREY + gap;
   storeyU[1].uTop.value = mode === "one" ? 1000 : wallsEndUnder(gap);
 }
@@ -67,19 +72,33 @@ export interface VertexPart {
 }
 const UNIFORMS = /* glsl */ `
 uniform vec2 uTurn, uTurnV; uniform vec3 uRight; uniform float uPx, uCamPx, uTime, uCalm, uSway;
-uniform float uFit, uTop, uIntro, uStand; uniform vec3 uAside; uniform sampler2D uThings, uLive;
+uniform float uFit, uGone, uTop, uIntro, uStand; uniform vec3 uAside; uniform sampler2D uThings, uLive;
 `;
 const f = (n: number): string => (Number.isInteger(n) ? `${n}.` : String(n));
-/** where the stretch bends (tiles of floor 1): the flight comes to floor 2's own */
-const BEND = 16.475 * M;
-if (Math.abs(STRETCH(BEND) - (FLIGHT.x0 - UNDER[0]) * M) > 1e-9) throw new Error("scene/place.ts: the stretch bends elsewhere");
-/** STRETCH of office/storeys.ts for the graphics card, its own numbers printed */
+/** fitX of office/storeys.ts for the graphics card, in tiles, its own numbers printed: a line of ? : by its points */
 const FIT = /* glsl */ `
-float fitX(float x) { return ${f(STRETCH(BEND))} + (x - ${f(BEND)}) * (x <= ${f(BEND)} ? ${f(STRETCH(1) - STRETCH(0))} : ${f(STRETCH(41) - STRETCH(40))}); }
+float fitX(float x) { return ${FIT_X.slice(0, -1)
+  .map(([a, to], k) => {
+    const [b, end] = FIT_X[k + 1]!,
+      line = `${f(to * M)} + (x - ${f(a * M)}) * ${f((end - to) / (b - a))}`;
+    return k < FIT_X.length - 2 ? `x <= ${f(b * M)} ? ${line}` : line;
+  })
+  .join(" : ")}; }
 `;
-const PLACE = /* glsl */ `if (uFit > .5) transformed.x = fitX(transformed.x);`;
+/** the x of a point as floor 1 is stretched now */
+const FITTED = /* glsl */ `
+float fitted(float x) { return uFit > 0. ? mix(x, fitX(x), uFit) : x; }
+`;
+const PLACE = /* glsl */ `transformed.x = fitted(transformed.x);`;
 
-export const vertexHead = (parts: readonly VertexPart[]): string => UNIFORMS + FIT + parts.map((p) => p.head).join("\n");
+const [PX0, PZ0, PX1, PZ1] = LOWER_PART[0]!.map((v, k) => v * M + (k < 2 ? -PART_TOL : PART_TOL)) as [number, number, number, number];
+/** goneAt(a point of the plan): how much of what stands there has gone, for either shader (uniform float uGone) */
+export const GONE = /* glsl */ `
+float goneAt(vec2 at) { return uGone > 0. && (at.x < ${f(PX0)} || at.x > ${f(PX1)} || at.y < ${f(PZ0)} || at.y > ${f(PZ1)}) ? uGone : 0.; }
+const vec3 SKY = vec3(${SKY.map((v) => (v / 255).toFixed(6)).join(", ")});
+`;
+
+export const vertexHead = (parts: readonly VertexPart[]): string => UNIFORMS + FIT + FITTED + GONE + parts.map((p) => p.head).join("\n");
 export const vertexBody = (parts: readonly VertexPart[]): string => parts.map((p) => p.body).join("\n") + "\n" + PLACE;
 /** All uniforms the chain reads, of storey n: for a ShaderMaterial of one's own. */
 export const buildingUniforms = (n: FloorNo) => ({ ...SHARED, ...storeyU[n] });

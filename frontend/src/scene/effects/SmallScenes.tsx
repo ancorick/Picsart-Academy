@@ -29,7 +29,7 @@ import { useOffice } from "../../view/store";
 import { placeOf, type BuildingPoint } from "../../view/storeys";
 import { grown, PLAN } from "../../view/timeline";
 import { AHEAD } from "../people/card";
-import { modeNow } from "../place";
+import { fitIs, modeNow } from "../place";
 import { SHARED } from "../shared";
 import { hopClock, PUFFS, WRAP } from "./clock";
 import { talkNow, writingCycle, writingNow } from "./sceneTimes";
@@ -248,7 +248,7 @@ class Cards {
     }
     const now = hopClock(),
       up = lessonWaves.lift(b.floor, b.i, b.j, now) + tapHops.lift(p.uid, now);
-    placeOf(b.floor, b.i, b.j, b.z + up, modeNow(), screen.gap, this.at);
+    placeOf(b.floor, b.i, b.j, b.z + up, fitIs(), screen.gap, this.at);
     return true;
   }
   private talk(office: Session, who: Person, other: Person, a: number): void {
@@ -264,7 +264,7 @@ class Cards {
     let k = 1;
     if (intro.clock >= 0) k = grown("thing", intro.clock, startAt(intro.how, "thing", s.at[0], s.at[1], reachOf(office.floors[n])));
     if (k <= 0) return;
-    placeOf(n, s.at[0], s.at[1], s.at[2] * k, modeNow(), screen.gap, this.at);
+    placeOf(n, s.at[0], s.at[1], s.at[2] * k, fitIs(), screen.gap, this.at);
     this.put(STEAM, 1, s.seed, s.h * ZPX * k, OVER_KETTLE, WHITE);
   }
   private put(what: number, a: number, b: number, rise: number, ahead: number, ink: Color): void {

@@ -5,7 +5,7 @@ import { nameKey } from "../../config/words";
 import { FLOOR2_AT, WALL_H } from "../../office/storeys";
 import type { FloorModel, Room } from "../../office/types";
 import { POSE, type Body, type Person } from "../../sim/types";
-import { floorHeight, placeOf, type BuildingPoint, type FrameMode } from "../storeys";
+import { floorHeight, placeOf, type BuildingPoint } from "../storeys";
 import type { CameraModel } from "./model";
 import { project, ROBOT_H, ZPX, type Turn } from "./projection";
 import { HUD } from "./rules";
@@ -26,7 +26,8 @@ const FLIGHT_UPPER = 0.5;
 const at: BuildingPoint = [0, 0, 0];
 /**
  * A point of floor n (0: the flight, given in floor 1's plan) as it is seen now, in the shown floor's camera space.
- * t: the turn round the shown floor's centre; gap: tiles between the floors over a storey's height, 0 but in "both".
+ * t: the turn round the shown floor's centre; fit: how much floor 1 is stretched under floor 2, 0 .. 1;
+ * gap: tiles between the floors over a storey's height, 0 but in "both".
  */
 export function pointOn(
   t: Turn,
@@ -35,13 +36,13 @@ export function pointOn(
   i: number,
   j: number,
   h: number,
-  mode: FrameMode,
+  fit: number,
   gap: number,
   out: Vec2,
 ): Vec2 {
   // (a point of the shown floor needs no way through the building: nothing is lost on it)
   if (n === shown) return project(t, i, j, h, out);
-  placeOf(n, i, j, h, mode, gap, at);
+  placeOf(n, i, j, h, fit, gap, at);
   const k = shown === 2 ? 1 : 0;
   return project(t, at[0] - k * FLOOR2_AT[0], at[2] - k * FLOOR2_AT[1], at[1] - floorHeight(shown, gap), out);
 }
@@ -118,7 +119,7 @@ export function floorOfPerson(who: Pick<Person, "gone">, body: Pick<Body, "floor
 }
 /** The point the camera keeps in the middle: a little under the middle of their height. One floor is shown (never both). */
 export function personPoint(t: Turn, shown: FloorNo, body: Pick<Body, "floor" | "i" | "j" | "z">, out: Vec2): Vec2 {
-  pointOn(t, shown, body.floor, body.i, body.j, body.z, shown === 2 ? "two" : "one", 0, out);
+  pointOn(t, shown, body.floor, body.i, body.j, body.z, shown === 2 ? 1 : 0, 0, out);
   out[1] -= ROBOT_H * 0.45;
   return out;
 }

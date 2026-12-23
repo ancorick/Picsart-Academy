@@ -4,8 +4,8 @@
 import type { FloorNo, Rect, Vec2 } from "../../config/types";
 import { SHADE_DEEP } from "../../office/ground/shade";
 import { PART } from "../../office/ground/surfaces";
-import type { GroundBlocks, GroundQuad, RimLines, RimSeg, RimSet } from "../../office/ground/types";
-import { STOREY } from "../../office/storeys";
+import type { RimPieces } from "../../office/ground/rim";
+import type { GroundBlocks, GroundQuad } from "../../office/ground/types";
 
 /** attribute name -> [numbers a vertex, the array, normalized] */
 export type Attributes = Record<string, readonly [size: number, data: Float32Array | Uint8Array, normalized: boolean]>;
@@ -107,77 +107,47 @@ export function groundArrays({ quads, a, b }: GroundBlocks, n: FloorNo): Arrays 
 /** the room's colour over its boards: the old "1c" at the end of its css colour */
 const TINT_BYTE = 0x1c;
 
-/** Ranges of the index for each of RimLines' sets. */
-export interface RimArrays {
-  attributes: Attributes;
-  index: Uint16Array;
-  own: readonly RimSet[];
-  part: readonly RimSet[] | null;
-  both: RimSet;
-}
 /**
- * The light line: a quad a stroke, spread by the shader round the line from aFrom to aTo. aCorner: along it (0 from, 1
- * to), across it (-1, 1). aJoin: 1 at an end where another stroke goes on another way (round there, else cut straight).
+ * The light line: a quad a piece of the house, spread by the shader round what is seen of it. aSize: from the piece's
+ * foot (its corner of the least x and z) to its opposite top; aCorner: of the quad; aGoes: RIM_KIND, RAISE, no higher than.
  */
-export function rimArrays(lines: RimLines): RimArrays {
-  type Stroke = { from: readonly number[]; to: readonly number[]; join: readonly [number, number] };
-  const strokes: Stroke[] = [];
-  const of = (s: RimSeg): Stroke[] => {
-    const a = [s.a[0], 0, s.a[1]],
-      b = [s.b[0], 0, s.b[1]],
-      up = (p: readonly number[]) => [p[0]!, STOREY, p[2]!];
-    return [
-      ...(s.up0 ? [{ from: a, to: up(a), join: [1, 0] as const }] : []),
-      { from: a, to: b, join: [s.up0 ? 1 : 0, s.up1 ? 1 : 0] },
-      ...(s.up1 ? [{ from: b, to: up(b), join: [1, 0] as const }] : []),
-    ];
-  };
-  // (a set may stand in more than one place: its strokes once)
-  const made = new Map<number, RimSet>();
-  const set = (r: RimSet): RimSet => {
-    const kept = made.get(r.from);
-    if (kept) return kept;
-    const at = strokes.length;
-    for (let k = 0; k < r.count; k++) strokes.push(...of(lines.segs[r.from + k]!));
-    const out = { from: at * 6, count: (strokes.length - at) * 6 };
-    made.set(r.from, out);
-    return out;
-  };
-  const both = set(lines.both),
-    own = lines.own.map(set),
-    part = lines.part?.map(set) ?? null;
-  const N = strokes.length * 4,
-    from = new Float32Array(N * 3),
-    to = new Float32Array(N * 3),
+export function rimArrays({ pieces, a, b }: RimPieces): Arrays {
+  const N = pieces.length * 4,
+    position = new Float32Array(N * 3),
+    size = new Float32Array(N * 3),
     corner = new Float32Array(N * 2),
-    join = new Uint8Array(N * 2);
-  strokes.forEach((s, k) => {
-    (
-      [
-        [0, -1],
-        [0, 1],
-        [1, 1],
-        [1, -1],
-      ] as const
-    ).forEach((c, q) => {
+    wallN = new Float32Array(N * 4),
+    goes = new Float32Array(N * 3),
+    thing = new Float32Array(N);
+  pieces.forEach((p, k) => {
+    const [x0, y0, x1, y1, z0, z1] = p.b;
+    CORNERS.forEach((c, q) => {
       const v = k * 4 + q;
-      from.set(s.from, v * 3);
-      to.set(s.to, v * 3);
+      position.set([x0, z0, y0], v * 3);
+      size.set([x1 - x0, z1 - z0, y1 - y0], v * 3);
       corner.set(c, v * 2);
-      join.set(s.join, v * 2);
+      wallN.set(p.n, v * 4);
+      goes.set([p.kind, p.raise, p.most], v * 3);
+      thing[v] = p.thing;
     });
   });
   return {
     attributes: {
-      // (three asks for one: the count of points comes from it)
-      position: [3, from, false],
-      aTo: [3, to, false],
+      position: [3, position, false],
+      aSize: [3, size, false],
       aCorner: [2, corner, false],
-      aJoin: [2, join, false],
+      aWallN: [4, wallN, false],
+      aGoes: [3, goes, false],
+      aThing: [1, thing, false],
     },
-    index: quadIndex(strokes.length),
-    own,
-    part,
-    both,
+    index: quadIndex(pieces.length),
+    a: a * 6,
+    b: b * 6,
   };
 }
+const CORNERS = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+] as const;

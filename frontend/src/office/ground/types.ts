@@ -69,26 +69,3 @@ export interface MarksMesh {
   a: number;
   b: number;
 }
-
-/** A piece of the light line round the house, on the floor. up0, up1: at that end a line goes up by STOREY. */
-export interface RimSeg {
-  a: Vec2;
-  b: Vec2;
-  up0: boolean;
-  up1: boolean;
-}
-export interface RimSet {
-  from: number;
-  count: number;
-}
-/**
- * All the lines a floor may need, one after another. own: the floor by itself (floor 2: over floor 1's part), by the
- * nearest quarter of the camera's turn; part: floor 1 as the part under floor 2 (null for floor 2), the same way;
- * both: with both floors shown, whole. Points of the part are in floor 1's plan: stretched where they are drawn.
- */
-export interface RimLines {
-  segs: readonly RimSeg[];
-  own: readonly RimSet[];
-  part: readonly RimSet[] | null;
-  both: RimSet;
-}

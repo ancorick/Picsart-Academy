@@ -6,7 +6,7 @@ import type { Box6, FloorNo, Normal, Rect, Rgb, Vec2 } from "../config/types";
 import { cutRuns, footprint, overlap, sidePoint } from "./geometry";
 import type { Run } from "./geometry";
 import { POD_COLUMN } from "./models/pod";
-import { WALL_H, WALL_T } from "./storeys";
+import { UNDER, WALL_H, WALL_T } from "./storeys";
 import type { PlanObject, Room, RoomSide, Thing, WallBox } from "./types";
 
 export const PLASTER: Rgb = rgbOf("#e9edf3");
@@ -331,7 +331,8 @@ const VOID: readonly { at: Rect; n: Normal; always?: true }[] = [
   { at: [5.1, 10.1, 5.1, 19.6], n: [-1, 0] }, // Ada Lovelace's west wall, under Shockley's east one
   { at: [5.1, 10.1, 16.4, 10.1], n: [0, -1] }, // its north wall, under the meeting rooms
   { at: [21.75, 9.39, 24.99, 9.39], n: [0, -1] }, // Study Place's north side, under the bay's edge
-  { at: [24.99, 8.68, 24.99, 9.39], n: [1, 0], always: true }, // the corner under the bay's end
+  // Study Place's east wall under floor 2's own there (the bay's, to the end of its square at y 10.3 m): no slit between
+  { at: [24.99, 8.68, 24.99, 10.3 - UNDER[1] + HALF / M], n: [1, 0], always: true },
 ];
 const TOL = 0.05 * M;
 const onLine = (b: Box6, [x0, y0, x1, y1]: Rect): boolean => {
@@ -353,7 +354,12 @@ function cutAt(w: WallBox, at: readonly number[]): WallBox[] {
   return out;
 }
 /** A long wall in equal steps of at most 1.2 tiles: only those lying wholly on the void's side rise. The rest of it stays (0.7 m of Ada Lovelace's north wall by her doorway). */
-function onVoid(w: WallBox): WallBox[] {
+function onVoid(whole: WallBox): WallBox[] {
+  // (what stands a storey high ends exactly where the wall over it does)
+  const ends = VOID.filter(v => v.always && whole.b[0] < v.at[0] * M && whole.b[2] > v.at[0] * M && whole.b[3] - whole.b[1] > WALL_T + 1e-6).map(v => v.at[3] * M);
+  return cutAt(whole, ends).flatMap(inSteps);
+}
+function inSteps(w: WallBox): WallBox[] {
   const L = w.b[2] - w.b[0], D = w.b[3] - w.b[1], from = L >= D ? w.b[0] : w.b[1], len = Math.max(L, D), steps = Math.max(1, Math.ceil(len / 1.2));
   const all = steps > 1 ? cutAt(w, Array.from({ length: steps - 1 }, (_, s) => from + (len * (s + 1)) / steps)) : [w];
   const which = all.map(o => VOID.findLastIndex(v => onLine(o.b, v.at)));

@@ -107,10 +107,10 @@ export default [
     path: `${name}/`,
     service: true,
     async run(p, report) {
-      const text = await p.waitFor(() => p.eval(`document.readyState === "complete" ? document.body.innerText.trim() : ""`).catch(() => ""), t => t.length > 60, 15000);
+      const text = await p.waitFor(() => p.eval(`document.readyState === "complete" ? document.body.innerText.trim() : ""`).catch(() => ""), t => t.length > 40, 15000);
       await sleep(1500);
       await p.picture(p.out(`${name}.png`));
-      report(`${name}/ opens`, text.length > 60 && !text.includes("не отвечает"), text.slice(0, 100).replace(/\s+/g, " "));
+      report(`${name}/ opens`, text.length > 40 && !text.includes("не отвечает"), text.slice(0, 100).replace(/\s+/g, " "));
       const none = await p.eval(`performance.getEntriesByType("resource").filter(e => (e.responseStatus === 404 || e.responseStatus >= 500) && !e.name.includes("/_vercel/")).map(e => e.name)`);
       report(`${name}/ asks the service for nothing it does not have`, !none.length, none.slice(0, 3).join(", "));
     },

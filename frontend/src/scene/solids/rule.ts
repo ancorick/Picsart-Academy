@@ -5,11 +5,30 @@ import { MODE, PANE_PART, PANE_ROWS, RAISE, ROLE } from "../../office/geom/types
 import { FOLD_TO, NOTHING } from "../../office/heights";
 import { BACK_H, WALL_H } from "../../office/storeys";
 import type { VertexPart } from "../place";
+import { WALLS_UNDER } from "../shared";
 
 const f = (n: number): string => (Number.isInteger(n) ? `${n}.` : String(n));
 const is = (what: string, code: number): string => `(${what} > ${f(code - 0.5)} && ${what} < ${f(code + 0.5)})`;
 /** where a shape goes that is not there: all of it in one point, far out of the picture */
 export const NOWHERE = "vec3(0., -1000., 0.)";
+
+/** float wallTop(vec4 n, float own, float raise), and riseOf(), ease01() it is made of: for a shader of one's own too */
+export const WALL_TOP = /* glsl */ `
+float ease01(float k) { k = clamp(k, 0., 1.); return k * k * (3. - 2. * k); }
+float riseOf(vec2 n) { return ${f(WALL_H)} + ${f(BACK_H - WALL_H)} * ease01(-dot(n, uTurnV) / .7); }
+// the top of a wall now; own: how high one stands that rises with no side of the building (n.xy is 0, 0); raise: what it
+// does as a wall of the part under floor 2
+float wallTop(vec4 n, float own, float raise) {
+  float top = dot(n.xy, n.xy) > .5 ? riseOf(n.xy) : own;
+  if ${is("raise", RAISE.rises)} top = mix(top, riseOf(n.zw), uFit);
+  else {
+    if (dot(n.zw, n.zw) > .5) top = max(top, riseOf(n.zw));
+    if ${is("raise", RAISE.always)} top = mix(top, ${f(BACK_H)}, uFit);
+  }
+  // (what stands under a wall of floor 2 comes right up to it: under its floor's edge a hair lower, WALLS_UNDER)
+  return min(top, ${is("raise", RAISE.always)} ? uTop + ${f(WALLS_UNDER)} * uFit : uTop);
+}
+`;
 
 /**
  * vec3 ruled(vec3 p, float role): a point of the shape in its place now. ruleFade: the alpha of what fades; ruleGone:
@@ -24,18 +43,8 @@ uniform vec4 uPanes[${PANE_ROWS}];
 #define RULE_FADE ruleFade
 float ruleFade = 1.;
 bool ruleGone = false;
-float ease01(float k) { k = clamp(k, 0., 1.); return k * k * (3. - 2. * k); }
-float riseOf(vec2 n) { return ${f(WALL_H)} + ${f(BACK_H - WALL_H)} * ease01(-dot(n, uTurnV) / .7); }
+${WALL_TOP}
 float frontOf(vec2 n) { return ease01((dot(n, uTurnV) + .3) / .6); }
-// the top of a wall now; own: how high one stands that rises with no side of the building (n.xy is 0, 0); raise: what it
-// does as a wall of the part under floor 2
-float wallTop(vec4 n, float own, float raise) {
-  float top = dot(n.xy, n.xy) > .5 ? riseOf(n.xy) : own;
-  if (uFit > .5 && ${is("raise", RAISE.always)}) top = ${f(BACK_H)};
-  else if ${is("raise", RAISE.rises)} top = uFit > .5 ? riseOf(n.zw) : top;
-  else if (dot(n.zw, n.zw) > .5) top = max(top, riseOf(n.zw));
-  return min(top, uTop);
-}
 vec3 ruled(vec3 p, float role) {
   float mode = aRule.x, foot = aZ.x, top = aZ.y;
   bool upper = role > ${f((ROLE.foot + ROLE.top) / 2)}, there = true;

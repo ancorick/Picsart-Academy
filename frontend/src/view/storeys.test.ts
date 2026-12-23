@@ -11,13 +11,13 @@ describe("the two floors in one building", () => {
     expect([floorHeight(1, 9), floorHeight(2, 0), floorHeight(2, 5)]).toEqual([0, STOREY, STOREY + 5]);
   });
 
-  it("stretches the part under floor 2 as the old map does, and back", () => {
+  it("stretches the part under floor 2 as the old map does but for the wall by the stairs, and back", () => {
     // metres of floor 1 -> how far it is moved, tiles (07-frame.md 2.3)
     const moved: [number, number][] = [
       [5.1, 0],
       [10, 0.706],
-      [16.4, 1.629],
-      [16.475, 1.64],
+      [15.1, 1.442],
+      [16.4, 1.76], // (Ada Lovelace's east wall: under the middle of the wall over it; it was 1.629)
       [17.025, 1.592],
       [17.575, 1.544],
       [21.75, 1.179],
@@ -30,18 +30,18 @@ describe("the two floors in one building", () => {
   });
 
   it("places points of each floor, x differing from z", () => {
-    expect(placeOf(1, 3, 7, 1, "one", 0, at())).toEqual([3, 1, 7]);
-    expect(placeOf(1, 3, 7, 1, "both", 40, at())).toEqual([3, 1, 7]);
-    expect(placeOf(1, 20, 7, 1, "two", 0, at())).toEqual([fitTiles(20), 1, 7]);
-    const p = placeOf(2, 3, 7, 1, "both", 40, at());
+    expect(placeOf(1, 3, 7, 1, 0, 0, at())).toEqual([3, 1, 7]);
+    expect(placeOf(1, 3, 7, 1, 0, 40, at())).toEqual([3, 1, 7]);
+    expect(placeOf(1, 20, 7, 1, 1, 0, at())).toEqual([fitTiles(20), 1, 7]);
+    const p = placeOf(2, 3, 7, 1, 0, 40, at());
     expect(p[0]).toBeCloseTo(3 + 1.04, 9);
     expect(p[1]).toBeCloseTo(1 + 3.84 + 40, 9);
     expect(p[2]).toBeCloseTo(7 + 2.416, 9);
   });
 
   it("brings the top of the flight to floor 2's landing", () => {
-    const top = placeOf(0, 17.025 * M, 12.25 * M, STOREY, "two", 0, at()),
-      landing = placeOf(2, ((FLIGHT.x0 + FLIGHT.x1) / 2) * M, FLIGHT.top * M, 0, "two", 0, at());
+    const top = placeOf(0, 17.025 * M, 12.25 * M, STOREY, 1, 0, at()),
+      landing = placeOf(2, ((FLIGHT.x0 + FLIGHT.x1) / 2) * M, FLIGHT.top * M, 0, 1, 0, at());
     for (let k = 0; k < 3; k++) expect(Math.abs(top[k]! - landing[k]!)).toBeLessThan(0.03);
   });
 

@@ -23,6 +23,7 @@ ${vertexHead([FLOOR])}
 void main() {
   vColour = aColour;
   bool stands = uStand > .5 && position.x > ${f(PART[0])} && position.x < ${f(PART[2])} && position.z > ${f(PART[1])} && position.z < ${f(PART[3])};
+  vColour.a *= 1. - goneAt(position.xz);
   if (aSpot > .5 && uIntro >= 0. && !stands)
     vColour.a *= clamp((uIntro - ${f(THING.at)} - ${f(THING.spread)} * farOf(position.xz)) / ${f(THING.time * SHADE_PART)}, 0., 1.);
   vec3 transformed = position;
@@ -54,9 +55,11 @@ export function rugMaterial(n: FloorNo, map: Texture): ShaderMaterial {
 ${SHADOWED.vertexHead}
 attribute vec2 aOff, aUv;
 varying vec2 vUv;
+varying float vSeen;
 ${vertexHead([RUGS])}
 void main() {
   vUv = aUv;
+  vSeen = 1. - goneAt(position.xz);
   vec3 transformed = position;
   transformed.xz += uRight.xz * aOff.x + uTurnV * (aOff.y * .7071067812);
   ${vertexBody([RUGS])}
@@ -68,9 +71,10 @@ ${SHADOWED.fragmentHead}
 uniform vec3 uTint;
 uniform sampler2D uMap;
 varying vec2 vUv;
+varying float vSeen;
 void main() {
   vec4 c = texture2D(uMap, vUv);
-  gl_FragColor = vec4(c.rgb * uTint * ${SHADOWED.factor}, c.a);
+  gl_FragColor = vec4(c.rgb * uTint * ${SHADOWED.factor}, c.a * vSeen);
 }
 `,
     transparent: true,

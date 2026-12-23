@@ -1,10 +1,13 @@
 // The uniforms more than one material reads. Every material holds the SAME objects: written once a frame by
 // FrameDriver, before anything is drawn. World units: x = tiles, y = tiles * HEIGHT_SCALE, z = tiles.
 import { Color, DataTexture, FloatType, NearestFilter, RGBAFormat, Vector2, Vector3, type IUniform } from "three";
-import type { FloorNo } from "../config/types";
+import type { FloorNo, Rgb } from "../config/types";
 import { STOREY } from "../office/storeys";
 
 const uniform = <T>(value: T): IUniform<T> => ({ value });
+
+/** What is round the house. The scene's background is this times the hour's tint. */
+export const SKY: Rgb = [22, 35, 59];
 
 const LOW = 1 / Math.tan((65 * Math.PI) / 180);
 /** Towards the light: from a little west of north, as the sun's patches lie on the floor, 65 degrees high. It stands
@@ -37,8 +40,10 @@ export const SHARED = {
 
 /** One set for each storey: its own materials, the same programs. */
 export interface StoreyUniforms {
-  /** 1: this is floor 1's part under floor 2, stretched, its walls raised */
+  /** 1: this is floor 1's part under floor 2, stretched, its walls raised; between: on the way there (view/both.ts) */
   uFit: IUniform<number>;
+  /** floor 1, on that way: how much all that is not in the part has gone into the sky's colour, 0..1 */
+  uGone: IUniform<number>;
   /** walls end under this height, tiles: STOREY + gap - .04 while floor 2 stands over; 1000 else */
   uTop: IUniform<number>;
   /** where this storey was moved while the shadow map was taken, world units */
@@ -63,6 +68,7 @@ const empty = (): DataTexture => {
 };
 const storey = (): StoreyUniforms => ({
   uFit: uniform(0),
+  uGone: uniform(0),
   uTop: uniform(1000),
   uAside: uniform(new Vector3()),
   uIntro: uniform(-1),
@@ -74,4 +80,6 @@ const storey = (): StoreyUniforms => ({
 export const storeyU: Readonly<Record<FloorNo, StoreyUniforms>> = { 1: storey(), 2: storey() };
 /** Floor 2 moved aside while the shadow map is taken, else its floor would shade all of floor 1. */
 export const ASIDE_Z = 36;
-export const wallsEndUnder = (gap: number): number => STOREY + gap - 0.04;
+/** floor 1's walls end so much under floor 2's floor, tiles */
+export const WALLS_UNDER = 0.04;
+export const wallsEndUnder = (gap: number): number => STOREY + gap - WALLS_UNDER;

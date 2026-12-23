@@ -16,11 +16,12 @@ import type { RobotFeed } from "../../view/robots/types";
 import { bodies } from "../../view/sampled";
 import { screen } from "../../view/screen";
 import type { Session } from "../../view/session";
-import { isSeen, placeOf, type BuildingPoint } from "../../view/storeys";
+import { inPart, isSeen, placeOf, type BuildingPoint } from "../../view/storeys";
 import { grown } from "../../view/timeline";
 import { hopClock } from "../effects/clock";
 import { reachOf } from "../effects/things";
-import { modeNow } from "../place";
+import { fitIs, modeNow } from "../place";
+import { storeyU } from "../shared";
 import { AHEAD, placeSeated, placeStanding, roofOver, type CardTurn } from "./card";
 import { CloseCells } from "./closeCells";
 import { CrowdBuffer } from "./crowdBuffer";
@@ -37,7 +38,8 @@ const CLOSE = 0.8697;
 /** how far a picture reaches from the feet, world units: to a side, up, down */
 const REACH = { side: 1.5, up: 3.2, down: 0.6 };
 /** what a head of floor 1's part stays under, world units */
-const UNDER_FLOOR = STOREY * HEIGHT_SCALE - 0.05,
+/** under the second floor, wherever that stands now */
+const underFloor = (): number => (STOREY + screen.gap) * HEIGHT_SCALE - 0.05,
   NO_CEILING = 1000;
 /** bytes of pictures put on the graphics card in a frame: while people look, and behind the loading card */
 const UPLOAD = 4 << 20,
@@ -167,7 +169,7 @@ export class Crowd {
       if (floor !== 0 && floor === shown) z += lessonWaves.lift(floor, o.i, o.j, now);
       z += tapHops.lift(uid, now);
     }
-    placeOf(floor, o.i, o.j, z, mode, screen.gap, at);
+    placeOf(floor, o.i, o.j, z, fitIs(), screen.gap, at);
     const x = at[0],
       y = at[1] * HEIGHT_SCALE,
       w = at[2],
@@ -186,11 +188,13 @@ export class Crowd {
     b[s4] = frame;
     b[s4 + 1] = size;
     this.before(session, p, floor, o.pose, o.i, o.j, o.z, b, s4 + 2);
-    c[slot * 3] = this.close && PP * 2 * WORLD_ZOOM * size * screen.z * screen.dpr > CLOSE ? this.cells.layer(uid, frame, this.textures.outfits) : -1;
-    c[slot * 3 + 1] = seated ? 0 : this.outfits.lift[uid]! * PP * large;
+    c[s4] = this.close && PP * 2 * WORLD_ZOOM * size * screen.z * screen.dpr > CLOSE ? this.cells.layer(uid, frame, this.textures.outfits) : -1;
+    c[s4 + 1] = seated ? 0 : this.outfits.lift[uid]! * PP * large;
     const roof = floor === 0 ? Infinity : roofOver(o.i, o.j, o.z, this.planOf(session.floors[floor]).near);
-    c[slot * 3 + 2] =
-      roof < Infinity ? y + (roof - z - 0.02) * HEIGHT_SCALE : floor === 1 && mode === "two" ? UNDER_FLOOR : NO_CEILING;
+    c[s4 + 2] =
+      roof < Infinity ? y + (roof - z - 0.02) * HEIGHT_SCALE : floor === 1 && mode !== "one" ? underFloor() : NO_CEILING;
+    // (on the way under floor 2: the rest of floor 1 goes, and whoever is there with it)
+    c[s4 + 3] = floor === 1 && !inPart(o.i, o.j, 0) ? 1 - storeyU[1].uGone.value : 1;
     this.buffer.depth[slot] = m[2]! * x + m[6]! * y + m[10]! * w + m[14]!;
     return true;
   }

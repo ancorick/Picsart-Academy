@@ -4,7 +4,7 @@
 import type { OrthographicCamera, Vector3, WebGLRenderer } from "three";
 import type { FloorNo, Vec2 } from "../../config/types";
 import { HEIGHT_SCALE, STOREY } from "../../office/storeys";
-import { both, bothShown, gapNow } from "../../view/both";
+import { both, bothShown, fitNow, gapNow } from "../../view/both";
 import { pointOn } from "../../view/camera/places";
 import { groundAt, setTurn, WORLD_ZOOM } from "../../view/camera/projection";
 import { HUD } from "../../view/camera/rules";
@@ -12,7 +12,8 @@ import { isCalm } from "../../view/calm";
 import { provideProjector, screen, type Projector } from "../../view/screen";
 import { sessionNow } from "../../view/session";
 import { office } from "../../view/store";
-import { modeNow, setGap } from "../place";
+import { askShadow } from "../Lights";
+import { fitIs, modeNow, setGap } from "../place";
 import { ASIDE_Z, SHARED, storeyU } from "../shared";
 import { cam, camera, gapWhole, shownBox } from "./mapCamera";
 import { applyPose } from "./pose";
@@ -56,7 +57,9 @@ export function placeNow(): void {
   setTurn(turn, cam.a, env.centre);
   const gap = apart ? gapNow(both, gapWhole()) : 0,
     dpr = eye.gl.getPixelRatio();
-  setGap(gap);
+  const fitWas = fitIs();
+  setGap(gap, fitNow(both));
+  if (fitIs() !== fitWas) askShadow(); // (the map is of the stretched floor)
   // (the shift that takes floor 2 aside takes its height back too: its shades stay its own however high it stands)
   storeyU[2].uAside.value.set(0, -(STOREY + gap) * HEIGHT_SCALE, ASIDE_Z);
   applyPose(cam, turn, env.W, env.H, shown, gap, eye.three, eye.target);
@@ -96,7 +99,7 @@ export function placeNow(): void {
 
 /** A point of a floor as it is seen now, camera px. The turn has to stand: placeNow, or a frame, was before. */
 export const seenAt = (n: 0 | FloorNo, i: number, j: number, h: number, out: Vec2): Vec2 =>
-  pointOn(camera.env.turn, office().floor, n, i, j, h, modeNow(), screen.gap, out);
+  pointOn(camera.env.turn, office().floor, n, i, j, h, fitIs(), screen.gap, out);
 
 const projector: Projector = {
   project(i, j, h, floor, out) {
