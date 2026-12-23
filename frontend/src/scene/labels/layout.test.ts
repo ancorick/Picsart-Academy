@@ -8,6 +8,8 @@ import {
   cardOver,
   floorPlateAt,
   floorPlateMetrics,
+  namesMost,
+  NamesTaken,
   nameSize,
   placeTight,
   plateCame,
@@ -129,4 +131,17 @@ it("in the first moments a plate comes later the further it is", () => {
   expect(plateCame(2060 + 460, 0)).toBe(true);
   expect(plateCame(2060 + 460, 1)).toBe(false);
   expect(plateCame(2060 + 460 + 320, 5000)).toBe(true);
+});
+
+describe("the names of visitors' people", () => {
+  it("fewer on a phone, never a crowd", () => {
+    expect([namesMost(390, 844), namesMost(1000, 700), namesMost(3840, 2160)]).toEqual([7, 15, 20]);
+  });
+  it("none over another, however many there are", () => {
+    const t = new NamesTaken();
+    for (let k = 0; k < 100; k++) t.take(k * 50, 0, 40, 18);
+    expect([t.free(4950, 17, 40, 18, 0), t.free(4950, 19, 40, 18, 0), t.free(4950, 19, 40, 18, 10)]).toEqual([false, true, false]);
+    t.clear();
+    expect(t.free(0, 0, 40, 18, 10)).toBe(true);
+  });
 });

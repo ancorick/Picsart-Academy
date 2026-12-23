@@ -5,6 +5,7 @@ import type { FloorModel } from "../office/types";
 import { workerPlace } from "./choose";
 import { STEP_MS } from "./clock";
 import { climb, comeIn, cross, vanish } from "./flight";
+import { giveWay } from "./giveWay";
 import { roomAt } from "./grid";
 import { assign, callOver, setLessons } from "./lessons";
 import { PathFinder } from "./path";
@@ -101,11 +102,12 @@ export function createOfficeSim(o: SimOptions): OfficeSim {
         if (p.next === "away") vanish(w, p);
         else if (p.next === "in") comeIn(w, p);
       }
-      letIn(w);
+      if (letIn(w)) giveWay(w);
       if (w.time >= callAt) {
         callAt += CALL_EVERY;
         callOver(w);
         if (w.staffShort) placeStaff(w);
+        giveWay(w);
       }
       tellAll();
     },
@@ -130,15 +132,23 @@ export function createOfficeSim(o: SimOptions): OfficeSim {
     me: () => ownOf(w),
     putMe(own, byDoor) {
       const p = putOwn(w, own, byDoor);
+      giveWay(w);
       tellAll();
       return p;
     },
     removeMe() {
       const p = ownOf(w);
       if (p) remove(w, p);
+      giveWay(w);
     },
-    freeMe: () => freeOwn(w),
-    setGuests: (list) => setGuests(w, list),
+    freeMe() {
+      freeOwn(w);
+      giveWay(w);
+    },
+    setGuests(list) {
+      setGuests(w, list);
+      giveWay(w);
+    },
     onEvent(fn) {
       listeners.add(fn);
       return () => void listeners.delete(fn);

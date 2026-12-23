@@ -8,7 +8,7 @@ function person(uid: number, i: number, j: number, more: Partial<Person> = {}): 
     uid, id: `p${uid}`, born: 1, no: uid, person: "", color: "", wear: [], teacher: false, worker: false, me: false, guest: "", of: 1, base: 0,
     realName: null, staff: null, post: null, was: body(i, j), now: body(i, j), room: "", place: null, sitAt: null, bench: -1,
     moving: false, path: new Float64Array(0), pathN: 0, pathAt: 0, pathRev: 0, speed: 0, why: "", wait: 0, cup: false, lesson: null,
-    lessonId: "", lessonTeacher: false, absent: false, gone: false, leaving: false, trip: false, called: false, turnBack: false,
+    lessonId: "", lessonTeacher: false, absent: false, gone: false, yields: false, leaving: false, trip: false, called: false, turnBack: false,
     fresh: false, ...more,
   };
 }

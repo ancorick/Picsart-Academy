@@ -75,19 +75,21 @@ export function roomStats(floor: Pick<SimFloor, "n" | "L" | "robots" | "live">):
         : null,
     });
   }
-  let away = 0;
+  let away = 0,
+    inside = 0;
   for (const p of floor.robots) {
     if (p.gone) {
-      away++;
+      if (!p.yields) away++;
       continue;
     }
+    inside++;
     const room = by.get(floor.L.byId.get(p.room)?.name ?? "");
     if (!room) continue;
     room.n++;
     room[kindOf(p)]++;
     if (p.lesson === room.name && !p.lessonTeacher) room.there++;
   }
-  return { n: floor.n, inside: floor.robots.length - away, away, rooms: [...by.values()] };
+  return { n: floor.n, inside, away, rooms: [...by.values()] };
 }
 
 /** Who is in a room now, for its card. (The old card counted the cleaner and the technician as students.) */

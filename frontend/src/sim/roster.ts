@@ -5,6 +5,7 @@ import { nameKey } from "../config/words";
 import type { FloorModel } from "../office/types";
 import { clean } from "./lessons";
 import { floorOfRooms } from "./lessonsNow";
+import { stay } from "./giveWay";
 import { hashString } from "./rng";
 import { type FloorState, type Soul, type Spot, type World, apart, isVisitors, mayTravel, rename } from "./state";
 import type { StaffMember } from "./types";
@@ -143,6 +144,7 @@ export function placeStaff(w: World): void {
       w.staffShort = true;
       continue;
     }
+    if (p.yields) stay(w, p);
     p.staff = { id: s.id, name: s.name, role: s.role };
     p.post = post;
     rename(p);
@@ -155,13 +157,15 @@ export function placeStaff(w: World): void {
   w.dirty = true;
   w.version++;
 }
-/** Somebody free of the floor: a resident is the one nearest their place, else by the id. */
+/** more than any way over a floor and any hash */
+const LAST = 2 ** 40;
+/** Somebody free of the floor: a resident is the one nearest their place, else by the id. Last those who left it to a real one. */
 function freeFor(f: FloorState, id: string, post: Spot | null): Soul | null {
   let best: Soul | null = null,
     least = Infinity;
   for (const p of f.robots) {
-    if (p.teacher || isVisitors(p) || p.next || !mayTravel(p)) continue;
-    const s = post ? apart(p.now, post) : hashString(id + p.id);
+    if (p.teacher || isVisitors(p) || p.next || !(p.yields || mayTravel(p))) continue;
+    const s = (post ? apart(p.now, post) : hashString(id + p.id)) + (p.yields ? LAST : 0);
     if (s >= least) continue;
     least = s;
     best = p;

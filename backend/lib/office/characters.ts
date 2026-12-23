@@ -24,8 +24,9 @@ const NAME_MAX = 24,
   MANY_MS = 10 * 60_000,
   /** kept in all */
   MOST = 5000,
-  /** on everybody's map at once: the building has some hundred people of its own */
-  ON_MAP = 60,
+  /** on everybody's map at once: the building has some hundred people of its own, and those without
+   * a name leave it one by one as these come (frontend/src/sim/giveWay.ts): no fewer than there are of those */
+  ON_MAP = 80,
   DAY_MS = 86_400_000,
   /** how long that list may be given without asking the database: a change of it is told of at once (app.ts) */
   KEPT_S = 900;

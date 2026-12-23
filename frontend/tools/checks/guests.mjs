@@ -103,4 +103,40 @@ const guests = (name, size) => ({
     report(`${name}: deleted by the admin, they are gone`, v?.guests === "Ани С.", v);
   },
 });
-export default [guests("other people's persons"), guests("other people's persons on a phone", { w: 390, h: 844, mobile: true })];
+/** A crowd of them: the building's own nameless go, as many as came, and the names do not hide the floor (the pictures). */
+const crowd = (name, size) => ({
+  name,
+  size,
+  sites: ["new"],
+  service: true,
+  url: "&guest",
+  before: SOON,
+  async run(p, report) {
+    await p.ready();
+    const them = await devices(p),
+      N = 45,
+      count = () =>
+        p.json(`(() => {
+          const all = [...__office.worlds.values()].flatMap(w => w.robots).concat(__office.flyers), real = all.filter(r => r.key.startsWith("1/visitor-"));
+          return { real: real.length, out: all.filter(r => r.out).length, inside: all.filter(r => !r.out).length };
+        })()`);
+    const was = await count();
+    await them.admin("PUT", "/characters/approval", { on: false });
+    for (let k = 0; k < N; k += 5)
+      await Promise.all([0, 1, 2, 3, 4].map(q => them.make(`Студент${"абвгд"[q]}`, `${"АБВГДЕЖЗИ"[k / 5]}ов`, ["hoodie:red"])));
+    await p.waitFor(() => p.json(`JSON.parse(localStorage.getItem("office-guests") ?? "[]").length`), n => n === N, 70_000);
+    await p.open(); // (loaded anew: they are inside from the start)
+    await p.ready();
+    const now = await p.waitFor(count, o => o.real === N, WAIT);
+    report(`${name}: as many of the nameless are gone, the building is as full as it was`, now?.real === N && now.out - was.out === N && now.inside === was.inside, { was, now });
+    await p.home(1);
+    await sleep(1500);
+    await p.picture(p.out(`${name}-far.png`));
+    for (let k = 0; k < 3; k++) {
+      await p.eval(`document.querySelector("[data-act=in]").click(); 1`);
+      await sleep(700);
+    }
+    await p.picture(p.out(`${name}-near.png`));
+  },
+});
+export default [crowd("a crowd of persons"), crowd("a crowd of persons on a phone", { w: 390, h: 844, mobile: true }), guests("other people's persons"), guests("other people's persons on a phone", { w: 390, h: 844, mobile: true })];

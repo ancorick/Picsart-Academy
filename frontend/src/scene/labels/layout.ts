@@ -124,6 +124,37 @@ export function cardBeside(
 /** A name's pill, by its writing's size and width. */
 export const nameWidth = (f: number, text: number): number => text + f * 1.3 + f * 0.45 + f * 0.4;
 export const nameHeight = (f: number): number => f * 1.8;
+/** ... before it is painted: about as wide as so many letters are */
+export const nameAbout = (f: number, letters: number): number => nameWidth(f, letters * f * 0.62);
+
+/** So many names of visitors' people a screen takes at once: more of them would hide the floor. */
+export const namesMost = (W: number, H: number): number => clamp(Math.floor((W * H) / 45_000), 6, 20);
+/** Where names lie in this frame: a further one is written only where none is. */
+export class NamesTaken {
+  private rects = new Float32Array(4 * 64);
+  private n = 0;
+  clear(): void {
+    this.n = 0;
+  }
+  /** x, y: the name's middle; gap: how far from the others it has to be */
+  free(x: number, y: number, w: number, h: number, gap: number): boolean {
+    const r = this.rects;
+    for (let k = 0; k < this.n; k += 4)
+      if (Math.abs(x - r[k]!) < (w + r[k + 2]!) / 2 + gap && Math.abs(y - r[k + 1]!) < (h + r[k + 3]!) / 2 + gap) return false;
+    return true;
+  }
+  take(x: number, y: number, w: number, h: number): void {
+    if (this.n === this.rects.length) {
+      const more = new Float32Array(this.n * 2);
+      more.set(this.rects);
+      this.rects = more;
+    }
+    this.rects[this.n++] = x;
+    this.rects[this.n++] = y;
+    this.rects[this.n++] = w;
+    this.rects[this.n++] = h;
+  }
+}
 
 export interface BubbleMetrics {
   /** the opening quotes' width, a line's height */

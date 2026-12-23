@@ -66,6 +66,7 @@ export function newSoul(o: Start): Soul {
     lead: "",
     absent: false,
     gone: false,
+    yields: false,
     leaving: false,
     trip: false,
     called: false,

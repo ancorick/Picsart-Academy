@@ -522,3 +522,49 @@ describe("a working day of four hours, everything at once", () => {
     expect(took[Math.floor(took.length * 0.95)]).toBeLessThan(0.3);
   });
 });
+
+describe("the nameless go as the real ones come", () => {
+  const many = (n: number) => Array.from({ length: n }, (_, k) => ({ id: `g${k}`, person: `G ${k}`, wear: [] }));
+  const nameless = (sim: OfficeSim): Person[] => sim.people.filter((p) => !p.teacher && !p.staff && !p.worker && !p.me && !p.guest);
+  const inside = (sim: OfficeSim): number => nameless(sim).filter((p) => !p.gone).length;
+  test("nobody real: all of them; before anybody looks one is not there for each real one", () => {
+    const all = inside(make());
+    const { sim, watch } = alive({}, (s) => {
+      s.putMe({ person: "Ann Lee", wear: [] }, false);
+      s.setGuests(many(10));
+    });
+    expect(inside(sim)).toBe(all - 11);
+    const left = [1, 2].map((n) => nameless(sim).filter((p) => !p.gone && p.of === n).length);
+    expect(Math.abs(left[0]! - left[1]!)).toBeLessThanOrEqual(1);
+    expect(watch.run(120).faults).toEqual([]);
+    expect(inside(sim)).toBe(all - 11);
+  });
+  test("seen: they walk out of the door, one for each who comes, and come back when a real one is gone", () => {
+    const { sim, watch } = alive(),
+      all = inside(sim),
+      out: string[] = [];
+    sim.onEvent((_, e) => e.type === "out" && out.push(e.why));
+    sim.setGuests(many(6));
+    expect(inside(sim)).toBe(all);
+    expect(watch.run(90).faults).toEqual([]);
+    expect([inside(sim), new Set(out)]).toEqual([all - 6, new Set(["home"])]);
+    sim.setGuests(many(2));
+    expect(watch.run(90).faults).toEqual([]);
+    expect(inside(sim)).toBe(all - 2);
+  });
+  test("a lesson keeps its students to the end; with more real ones than nameless none is left", () => {
+    const { sim, watch } = alive({}, (s) => s.setLessons(lessonsOf(lesson("Ada Lovelace", "A", "x", { expected: 12 }))));
+    const at = sim.floors[1].live.get("Ada Lovelace")!.students.map((p) => p.id);
+    sim.setGuests(many(80));
+    watch.run(200);
+    expect(sim.floors[1].live.get("Ada Lovelace")!.students.map((p) => p.id)).toEqual(at);
+    expect(inside(sim)).toBe(at.length);
+    sim.setLessons(new Map());
+    expect(watch.run(120).faults).toEqual([]);
+    expect(inside(sim)).toBe(0);
+    // (one of the staff more is still found)
+    sim.setStaff(["a", "b", "c", "d", "e", "f"].map((id) => ({ id, name: id, role: "", floor: 1 })));
+    expect(watch.run(60).faults).toEqual([]);
+    expect(sim.people.filter((p) => p.staff && !p.gone).length).toBe(7);
+  });
+});

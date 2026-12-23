@@ -20,8 +20,11 @@ import {
   HEAD,
   HEAD_GAP,
   NAME_MAX,
+  nameAbout,
   nameHeight,
   nameSize,
+  namesMost,
+  NamesTaken,
 } from "./layout";
 import { bubbleShape, nameShape, personShape } from "./paint";
 
@@ -32,12 +35,20 @@ const PLATE = 12,
   LONGER = 1.6;
 /** of a whole floor in sight only so many of the visitors' people are named: more would hide it, and wait for a nearer look */
 const FEW = 12;
+/** a name comes and goes in so long, seconds; a new one keeps so far from those written, px */
+const FADE = 0.25,
+  APART = 10;
 
 class Head {
   readonly name = new Label();
   text = "";
   /** the colour of one a visitor made; null: a teacher's */
   own: string | null = null;
+  /** the name is written now, and how much of it is seen: 0 nothing, 1 all */
+  written = false;
+  seen = 0;
+  /** the last frame it was thought of in */
+  turn = 0;
   readonly bubble = new Label();
   /** by which name the line was looked for, in which list */
   who = "";
@@ -55,6 +66,8 @@ export class Heads {
   private readonly plate = new Label();
   private plateText = "";
   private plateColor = "";
+  private readonly taken = new NamesTaken();
+  private turn = 0;
 
   private headOf(p: Person): Head {
     return (this.heads[p.uid] ??= new Head());
@@ -68,31 +81,79 @@ export class Heads {
     return true;
   }
 
+  /**
+   * One's own, the followed one's and the teachers' names always; the others' that visitors made only while they are no
+   * crowd: from afar when there are few of them, nearer by as many as a screen takes, none over another. Who has their
+   * name written keeps it before anybody else gets theirs: people walk, and the names do not blink.
+   */
   drawNames(f: LabelFrame): void {
-    const people = f.sim.robots;
-    let made = 0;
-    for (let k = 0; k < people.length; k++) if (people[k]!.guest) made++;
+    const people = f.sim.robots,
+      size = nameSize(screen.z),
+      h = nameHeight(size),
+      most = namesMost(screen.W, screen.H),
+      step = f.calm ? 1 : f.dt / FADE,
+      followed = focusedPerson(),
+      { taken } = this;
+    this.turn++;
+    taken.clear();
+    let made = 0,
+      written = 0;
     for (let k = 0; k < people.length; k++) {
       const p = people[k]!;
-      if (!(p.me || (p.guest ? !f.tight || made <= FEW : !f.tight && namedTeacher(p))) || !p.person || !this.over(f, p)) continue;
-      const { sx, sy, grown } = place;
-      if (sx < -100 || sx > screen.W + 100 || sy < -40 || sy > screen.H + 40 || grown <= 0) continue;
-      const head = this.headOf(p),
-        own = isMade(p) ? p.color : null;
-      if (head.text !== p.person || head.own !== own) {
-        head.text = p.person;
-        head.own = own;
-        head.name.stale = true;
-      }
-      const size = nameSize(screen.z),
-        scale = scaleNow(),
-        { painting } = f;
-      if (head.name.wants(painting, size, scale))
-        head.name.put(painting, nameShape(painting.atlas.g, size, p.person, own), size, scale, NAME_MAX);
-      const s = head.name.sprite!,
-        grow = size / s.size;
-      f.quads.addPopped(s, sx - (s.w * grow) / 2, sy - (s.h * grow) / 2, grow, 1, !p.moving && scale === screen.dpr, grown);
+      if (p.guest) made++;
+      if (!p.person || !(p.me || (p.guest ? p === followed : !f.tight && namedTeacher(p)))) continue;
+      const head = this.headOf(p);
+      head.turn = this.turn;
+      head.seen = 1;
+      if (!this.nameAt(f, p)) continue;
+      taken.take(place.sx, place.sy, nameAbout(size, p.person.length), h);
+      this.drawName(f, p, head, size);
     }
+    if (!made) return;
+    const some = !f.tight || made <= FEW;
+    for (let had = 1; had >= 0; had--)
+      for (let k = 0; k < people.length; k++) {
+        const p = people[k]!;
+        if (!p.guest || !p.person) continue;
+        const head = this.headOf(p);
+        if (head.turn === this.turn || (had && !head.written)) continue;
+        head.turn = this.turn;
+        if (!this.nameAt(f, p)) {
+          head.written = false;
+          head.seen = 0;
+          continue;
+        }
+        const w = nameAbout(size, p.person.length);
+        head.written = some && written < most && taken.free(place.sx, place.sy, w, h, had ? 0 : APART);
+        if (head.written) {
+          written++;
+          taken.take(place.sx, place.sy, w, h);
+        }
+        head.seen = head.written ? Math.min(1, head.seen + step) : Math.max(0, head.seen - step);
+        if (head.seen > 0) this.drawName(f, p, head, size);
+      }
+  }
+  /** Where the name goes (place); false: not on the screen. */
+  private nameAt(f: LabelFrame, p: Person): boolean {
+    if (!this.over(f, p)) return false;
+    const { sx, sy, grown } = place;
+    return sx >= -100 && sx <= screen.W + 100 && sy >= -40 && sy <= screen.H + 40 && grown > 0;
+  }
+  private drawName(f: LabelFrame, p: Person, head: Head, size: number): void {
+    const { sx, sy, grown } = place,
+      own = isMade(p) ? p.color : null;
+    if (head.text !== p.person || head.own !== own) {
+      head.text = p.person;
+      head.own = own;
+      head.name.stale = true;
+    }
+    const scale = scaleNow(),
+      { painting } = f;
+    if (head.name.wants(painting, size, scale))
+      head.name.put(painting, nameShape(painting.atlas.g, size, p.person, own), size, scale, NAME_MAX);
+    const s = head.name.sprite!,
+      grow = size / s.size;
+    f.quads.addPopped(s, sx - (s.w * grow) / 2, sy - (s.h * grow) / 2, grow, head.seen, !p.moving && scale === screen.dpr, grown);
   }
 
   drawBubbles(f: LabelFrame): void {

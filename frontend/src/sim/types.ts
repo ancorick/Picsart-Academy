@@ -98,6 +98,8 @@ export interface Person {
   /** marked absent: walks out; gone: out of the building (now.pose is out) */
   absent: boolean;
   gone: boolean;
+  /** one of the nameless who left their place to a real one: absent for good, sim/giveWay.ts */
+  yields: boolean;
   leaving: boolean;
   trip: boolean;
   called: boolean;

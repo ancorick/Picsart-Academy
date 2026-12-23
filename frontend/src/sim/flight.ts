@@ -19,7 +19,7 @@ export function toFlight(w: World, p: Soul): void {
   const n = p.now.floor as FloorNo,
     from = roomName(w.floors[n].L, p.room) || `${n} этаж`;
   p.next = "board";
-  if (p.absent) say(w, n, "out", p, from, "", "absent");
+  if (p.absent) say(w, n, "out", p, from, "", p.yields ? "home" : "absent");
   else say(w, n, "move", p, from, `лестница, на ${otherFloor(n)} этаж`, p.called ? "lesson" : p.of === n ? "walk" : "absent");
 }
 

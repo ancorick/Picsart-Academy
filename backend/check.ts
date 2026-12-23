@@ -549,13 +549,13 @@ try {
       (await all2())?.characters.length === 1,
   );
 
-  // many of them: all let in at once, sixty on the map, the newly let in first
-  for (let k = 0; k < 70; k++)
-    await apply({ ...aram, last: `Ст${"абвгдежзик"[k % 10]}${"абвгдеж"[Math.floor(k / 10)]}` });
+  // many of them: all let in at once, eighty on the map, the newly let in first
+  for (let k = 0; k < 90; k++)
+    await apply({ ...aram, last: `Ст${"абвгдежзик"[k % 10]}${"абвгдежзи"[Math.floor(k / 10)]}` });
   const waiting = (await all2())?.characters.filter(c => c.status === "pending").length;
   ok(
     "character: all who wait let in at once, by an admin only",
-    waiting === 70 &&
+    waiting === 90 &&
       (await call("POST", "/api/characters/approve", undefined, T2)).status === 403 &&
       ((await call<Characters>("POST", "/api/characters/approve", undefined, A)).body?.characters ?? []).every(
         c => c.status === "approved",
@@ -566,9 +566,9 @@ try {
   await call("PATCH", `/api/characters/${late?.id}`, { status: "approved" }, A);
   const after = await map();
   ok(
-    "character: sixty on the map, the last let in is first, the others in the day's order",
-    crowd.length === 60 &&
-      after.length === 60 &&
+    "character: eighty on the map, the last let in is first, the others in the day's order",
+    crowd.length === 80 &&
+      after.length === 80 &&
       after[0]?.id === late?.id &&
       after.slice(1).every((c, k) => c.id === crowd[k]?.id),
   );

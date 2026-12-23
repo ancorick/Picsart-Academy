@@ -94,7 +94,7 @@ the header `x-api-key: INTEGRATION_KEY` (and `x-source: <their name>`), by their
 | `POST /api/refresh` | take the schedule again now (header `x-token` if `REFRESH_TOKEN` is set) |
 | `GET /api/office` | the office's numbers for the map |
 | `/api/member`, `/api/members` | a visitor's account on the map: signing up, in and out, what it has; all of them, for an admin |
-| `/api/character`, `/api/character/all`, `/api/characters` | the characters of one's account; those let in, for every visitor's map (60 at once, "Арам П."); all of them, for an admin (`lib/office.ts` lists them) |
+| `/api/character`, `/api/character/all`, `/api/characters` | the characters of one's account; those let in, for every visitor's map (80 at once, "Арам П."); all of them, for an admin (`lib/office.ts` lists them) |
 | `POST /api/live` | the map's viewers |
 
 ## Settings

@@ -92,8 +92,9 @@ export function setGuests(w: World, list: readonly Guest[]): void {
     else add(w, g, false, false);
   }
 }
-/** Every step: the next of those who wait at the door. */
-export function letIn(w: World): void {
-  if (!w.coming.length || w.time < w.doorAt) return;
+/** Every step: the next of those who wait at the door. true: somebody came. */
+export function letIn(w: World): boolean {
+  if (!w.coming.length || w.time < w.doorAt) return false;
   add(w, w.coming.shift()!, false, true);
+  return true;
 }

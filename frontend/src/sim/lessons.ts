@@ -86,7 +86,7 @@ interface Asked {
 /** Deals a floor's lessons to its people. */
 function deal(w: World, f: FloorState): void {
   const here = w.people.filter((p) => isHere(p, f.n)),
-    students = here.filter((p) => !p.teacher && !p.staff && !p.worker && !isVisitors(p)),
+    students = here.filter((p) => !p.teacher && !p.staff && !p.worker && !isVisitors(p) && !p.yields),
     teachers = here.filter((p) => p.teacher),
     // (not one called to the other floor: that lesson waits for them)
     spare = teachers.filter((p) => !p.called),
@@ -140,8 +140,9 @@ function deal(w: World, f: FloorState): void {
 
 /** What a person has to do now, with the lesson they are at, or are absent from. */
 function tell(w: World, p: Soul, l: Taught | null, off: Taught | null): void {
-  if (!!off !== p.absent) {
-    p.absent = !!off;
+  const away = !!off || p.yields;
+  if (away !== p.absent) {
+    p.absent = away;
     p.wait = Math.min(p.wait, w.rng() * 1.5);
     if (p.moving) p.turnBack = true;
   }

@@ -170,7 +170,7 @@ function arrive(w: World, f: FloorState, p: Soul): void {
   const at = p.place;
   if (!at || at.exit || at.stairs) {
     if (at?.exit && p.absent) {
-      say(w, f.n, "out", p, roomName(f.L, p.room), "", "absent");
+      say(w, f.n, "out", p, roomName(f.L, p.room), "", p.yields ? "home" : "absent");
       p.next = "away";
       return;
     }
