@@ -1,6 +1,6 @@
 # 90. What a visitor or the owner would miss: gaps, errors and contradictions in specs 01-17
 
-Checked against the old site: `README.md`, `frontend/index.html`, `v2/index.html`, `manifest.json`, `config.js`, `vercel.json` (both), `netlify.toml`, `serve.json`, `v2/features.js`,
+Checked against the old site: `README.md`, `frontend/index.html`, `v2/index.html`, `manifest.json`, `config.js`, `vercel.json` (both), `serve.json`, `v2/features.js`,
 `v2/style.css`, the last 60 commit messages, and the modules `app input both focus names place viewers search settings timebox hello hudin boot appmode logs sheet morph minimap me wardrobe wear snow light taphop schedule-data`.
 Two scripts compared every Russian string, every class and id of `style.css`, every storage key, address parameter, DOM event and key code with the text of the specs.
 Paths: `X.js` = `frontend/v2/X.js` unless said otherwise. Every fact of section 1 was read in the old code; section 2 compares the specs with each other.

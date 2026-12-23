@@ -62,7 +62,7 @@ What the service keeps (the database, the schedule's copies) is in `backend/data
 
 ## Publish
 
-- **The site**: Netlify (`netlify.toml`) or Vercel (`vercel.json`), from GitHub. Import the repository and leave its settings as
+- **The site**: Vercel (`vercel.json`), from GitHub. Import the repository and leave its settings as
   they are, the file sets the rest: `frontend/` is built, `frontend/dist/` published.
 - **The service**: Render (`render.yaml`, a blueprint). Its `CORS_ORIGINS` must hold the site's real address, or the published
   site is not let in. A free instance forgets its data when it restarts: `backend/README.md` says how to keep it.

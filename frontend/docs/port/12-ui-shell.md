@@ -224,7 +224,7 @@ Every storage access is in try/catch (blocked storage: works, not kept).
 | `?wear=`, `?snow=0\|1`, `?backend=` | dress all / snow / service | others |
 | `?old`, `?gl` | renderers | ignored |
 
-`/lq` is redirected to `/?lq` by vercel.json, netlify.toml, serve.json. Keep.
+`/lq` is redirected to `/?lq` by vercel.json, serve.json. Keep.
 
 ### 2.5 Panel animation (morph.js)
 ```

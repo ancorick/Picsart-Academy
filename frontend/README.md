@@ -102,7 +102,7 @@ Often wanted:
 
 ## Publish
 
-Netlify and Vercel read `netlify.toml` and `vercel.json` in the repository's root: everything below is set there. For another
+Vercel reads `vercel.json` in the repository's root: everything below is set there. For another
 host: `dist/` is the whole site, at the root or in a folder, all its addresses are relative. What the host has to do: pass
 `/api/schedules` on to `https://classrooms.picsartacademy.am/api/schedules` (that service answers browsers on localhost only),
 serve the three pages with `Cache-Control: no-cache`, and `assets/` and `piecesV2/` as unchanging: their addresses have a

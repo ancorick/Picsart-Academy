@@ -16,7 +16,7 @@ try {
 }
 export const BACKEND = (chosen || (LOCAL ? "http://localhost:3001" : PUBLISHED)).replace(/\/+$/, "");
 // the classrooms service itself: the second choice (it answers browsers on localhost only; elsewhere through the
-// site's own /api/schedules, which netlify.toml and vercel.json pass on)
+// site's own /api/schedules, which vercel.json passes on)
 export const CLASSROOMS = LOCAL ? "https://classrooms.picsartacademy.am/api/schedules" : "/api/schedules";
 
 // The New Year's look: snow falling slowly over the whole window, from the 1st of December to the 15th of January

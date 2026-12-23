@@ -1,4 +1,4 @@
-// The build step on Netlify (netlify.toml) and Vercel (vercel.json): stamps every script and stylesheet address with
+// The build step on Vercel (vercel.json): stamps every script and stylesheet address with
 // the deploy's version, so a browser never mixes a new page with scripts it kept from an older deploy (Safari on
 // iPhone held on to old modules). Rewrites the published copy only, in the host's build folder; the files in the
 // repository stay as they are, and the
@@ -13,8 +13,8 @@ import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join, extname, posix } from "node:path";
 
 const root = process.argv[2] || ".";
-// the commit: Netlify's COMMIT_REF, Vercel's VERCEL_GIT_COMMIT_SHA (else the time of the build)
-const version = (process.env.COMMIT_REF || process.env.VERCEL_GIT_COMMIT_SHA || Date.now().toString(36)).slice(0, 10);
+// the commit: Vercel's VERCEL_GIT_COMMIT_SHA (else the time of the build)
+const version = (process.env.VERCEL_GIT_COMMIT_SHA || Date.now().toString(36)).slice(0, 10);
 const pages = ["index.html", "schedules/index.html", "admin/index.html"];
 const scripts = [".", "v2", "schedules", "admin"].flatMap(dir =>
   readdirSync(join(root, dir))

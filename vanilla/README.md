@@ -16,7 +16,7 @@ Everything runs in the browser with sample data; nothing is sent anywhere.
 - `frontend/` is the site: everything the browser loads (the pages, scripts, pictures). Run and publish this folder.
 - `backend/` is the server side: the rooms' schedule service (Node + Express), which keeps its own copy of the Academy's
   schedule and serves it to the site (see `backend/README.md`; `npm install && npm start` there, port 3001).
-- `tools/` is the build step (Netlify, Vercel), `../docs/` the photos and plans the furniture is drawn from, `screenshots/` and
+- `tools/` is the build step (Vercel), `../docs/` the photos and plans the furniture is drawn from, `screenshots/` and
   `backup/` are kept for reference. Paths in the text below are relative to `frontend/`.
 
 ## Run
@@ -40,10 +40,10 @@ The commands (`npm install` once, for the tools; the site itself needs nothing i
 - the first version of the site (`/v1`) is gone, with its scripts and pictures; its old address leads to the main page.
 - `/schedules` (e.g. http://localhost:3000/schedules) is the rooms' schedule from the Academy's classrooms service
   (`schedules/`): today's board and the week, in Yerevan time; `?date=YYYY-MM-DD` for another day. The service answers
-  browsers on localhost only, so on Netlify or Vercel the page asks the site's own `/api/schedules`, which
-  `netlify.toml` / `vercel.json` pass on.
+  browsers on localhost only, so on Vercel the page asks the site's own `/api/schedules`, which
+  `vercel.json` passes on.
 
-(As it was, before the new version took its place: this one is not deployed any more.) Deploy, from GitHub, on Netlify (`netlify.toml`) or Vercel (`vercel.json`; import the repository, leave the root
+(As it was, before the new version took its place: this one is not deployed any more.) Deploy, from GitHub, on Vercel (`vercel.json`; import the repository, leave the root
 directory and the preset as they are, the file sets the rest): `frontend/` is published as it is; the build step
 (`tools/stamp.mjs`) only adds the commit to every script and stylesheet address (`app.js?v=<commit>`), so each deploy is
 loaded fresh rather than mixed with files a browser kept from an earlier one, and the pages themselves are never served

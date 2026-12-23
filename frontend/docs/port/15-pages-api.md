@@ -1,6 +1,6 @@
 # 15. The two other pages, the server's API, the deploy
 
-Sources (old site, `frontend/` unless said otherwise): `admin/index.html`, `admin/admin.js`, `admin/admin.css`, `schedules/index.html`, `schedules/app.js`, `schedules/style.css`, `config.js`, `schedule-data.js`, `v2/lessons.js`, `v2/teachers.js`, `v2/viewers.js`, `manifest.json`, `serve.json`, `vercel.json`; repository root: `backend/*`, `vercel.json`, `netlify.toml`, `render.yaml`, `tools/stamp.mjs`, `README.md`. Short names below: `admin.js:172` is `frontend/admin/admin.js`, `office.js:216` is `backend/lib/office.js`.
+Sources (old site, `frontend/` unless said otherwise): `admin/index.html`, `admin/admin.js`, `admin/admin.css`, `schedules/index.html`, `schedules/app.js`, `schedules/style.css`, `config.js`, `schedule-data.js`, `v2/lessons.js`, `v2/teachers.js`, `v2/viewers.js`, `manifest.json`, `serve.json`, `vercel.json`; repository root: `backend/*`, `vercel.json`, `render.yaml`, `tools/stamp.mjs`, `README.md`. Short names below: `admin.js:172` is `frontend/admin/admin.js`, `office.js:216` is `backend/lib/office.js`.
 
 `new/src/pages/admin.css` and `schedules.css` are byte-for-byte the old stylesheets (checked with diff); `admin.ts`, `schedules.ts` differ from the old scripts by their imports only.
 
@@ -93,7 +93,7 @@ LOCAL     = hostname is localhost | 127.0.0.1 | [::1]
 BACKEND    = (kept || (LOCAL ? "http://localhost:3001" : PUBLISHED)) without trailing slashes   // may hold a path: the tests use http://127.0.0.1:N/backend
 CLASSROOMS = LOCAL ? "https://classrooms.picsartacademy.am/api/schedules" : "/api/schedules"
 ```
-The classrooms service answers browsers on localhost only; elsewhere the host passes `/api/schedules` on to it (vercel.json:12, netlify.toml:43–47), query string included.
+The classrooms service answers browsers on localhost only; elsewhere the host passes `/api/schedules` on to it (vercel.json:12), query string included.
 
 Storage of these pages: `office-admin-token` (the token), `office-backend`. All access in try/catch. No cookies anywhere: the token goes in `Authorization: Bearer <token>`, so requests carry no credentials and CORS needs no `Allow-Credentials`.
 
@@ -250,7 +250,6 @@ Accounts: `GET /api/accounts` and `GET /api/people?all=1` together; person optio
 | | |
 |---|---|
 | Vercel (`picsart-academy-office.vercel.app`, docs/visual-perf-plan.md:28), root `vercel.json` | no install; build `node tools/stamp.mjs frontend`; publishes `frontend`. A second file, `frontend/vercel.json`, is for a project rooted there: it lacks `/lq` and the long caching |
-| Netlify (`netlify.toml`; `picsart-academy-office-v1.netlify.app` is the one origin in `render.yaml`) | the same build; HTML `no-cache` |
 | redirects | `/v1`, `/v1/*` → `/` (permanent); `/lq` → `/?lq` (temporary) |
 | rewrite | `/api/schedules` → `https://classrooms.picsartacademy.am/api/schedules` |
 | caching (Vercel) | pages `no-cache`; `*.js`, `*.css`, `/piecesV2/*` `public, max-age=31536000, immutable` |
@@ -512,7 +511,7 @@ export default defineConfig(({ command }) => ({
   ]
 }
 ```
-From the repository's root instead: `npm --prefix new ci`, `npm --prefix new run build`, `new/dist`, the rest the same. Netlify: `base = "new"`, `command = "npm run build"`, `publish = "dist"`, the same redirects, the rewrite with `status = 200, force = true`, the same headers. No `/index.html` for unknown addresses on either.
+From the repository's root instead: `npm --prefix new ci`, `npm --prefix new run build`, `new/dist`, the rest the same. No `/index.html` for unknown addresses.
 
 `tools/stamp.mjs`, `serve.json` and the root `package.json` scripts are not needed by `new/`: names of built files carry their hash, `modulepreload` is written by Vite. `npm run preview` replaces `npx serve`.
 
@@ -573,7 +572,7 @@ Small gains that change no look: `role="tab"` on the tabs; the clickable names o
 1. **`?backend=` can take a session away.** The address is remembered from any link, and `/admin/` then sends the kept token, and later a typed password, to it. Recommended: the token of another service under its own key (`office-admin-token@<BACKEND>`), the plain key for the site's own; and the service's address shown on the login card when it is a chosen one. The second needs a new text, so it is the user's word.
 2. **Traps 6–13 change behaviour where the old one is wrong.** Recommended: fix all, no text changes.
 3. **Lessons without a group** (49 of 465: 15 Meeting, 14 Interview, 12 Practice, 4 Exam, 4 Lesson) are nameless blocks on the board. The 15 meetings have a `title` (`Teaching Staff`), the others nothing. Recommended: show `group || title`. The kind `Meeting` is shown in English and is not in the legend: a Russian word is the user's to give; until then as it is.
-4. **Which folder the Vercel project is rooted at** is not in the repository (there are two `vercel.json`), nor is the real `CORS_ORIGINS`: `render.yaml` names the Netlify address only, the docs the Vercel one. To be looked up before the switch.
+4. **Which folder the Vercel project is rooted at** is not in the repository (there are two `vercel.json`). To be looked up before the switch. `CORS_ORIGINS` in `render.yaml` is the Vercel address.
 5. **When to switch.** Recommended: a second Vercel project rooted at `new`, its address in `CORS_ORIGINS`, looked at there; then the first project's root is changed. Going back = the root changed back.
 6. **The admin's font** is `"Inter", "Segoe UI", system-ui`, and Inter is shipped nowhere: most see Segoe UI. Recommended: leave it (the map's panels have the same).
 7. **`Сервис офиса (backend) не подключён: впишите его адрес в frontend/config.js…`** (admin.js:126) can hardly be reached: `BACKEND` is never empty. Recommended: keep it with `src/config/backend.ts` in place of the old path.

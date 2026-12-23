@@ -1,4 +1,4 @@
-# Render blueprint for the schedule service (backend/). The site itself is published from frontend/ (see netlify.toml).
+# Render blueprint for the schedule service (backend/). The site itself is published from frontend/ (see vercel.json).
 services:
   - type: web
     name: picsart-office-backend
@@ -9,7 +9,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: CORS_ORIGINS
-        value: https://picsart-academy-office-v1.netlify.app
+        value: https://picsart-academy-office.vercel.app
       - key: REFRESH_MINUTES
         value: "5"
       - key: ADMIN_PASSWORD
