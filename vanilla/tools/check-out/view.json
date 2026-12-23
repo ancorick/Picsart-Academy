@@ -1,0 +1,3 @@
+{ "from": "// ---------- the shapes for one turn of the camera ----------", "to": "// ---------- drawing ----------",
+  "file": "view.js", "name": "View", "title": "the shapes for one turn of the camera",
+  "header": "// The shapes for one turn of the camera: the floor's solids, pictures and people put in drawing order for the angle\n// the camera looks from, made again when it turns, and made ahead for the next turns. app.js's state: state.js." }

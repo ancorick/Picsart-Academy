@@ -1,5 +1,5 @@
 /* global process, URL, console */
-// The site (frontend/) and the preview of the robot's walk (/walk/) on one local address:
+// The built site (frontend/dist: npm run build in frontend/ first, and again after new pictures) and the preview of the robot's walk (/walk/) on one local address:
 //   node robots/master3d/tools/serve.mjs [port]
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -7,7 +7,7 @@ import { join, extname, resolve, dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const M3D = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
-  SITE = resolve(M3D, "..", "..", "frontend"),
+  SITE = resolve(M3D, "..", "..", "frontend", "dist"),
   WALK = join(M3D, "preview"),
   PORT = Number(process.argv[2]) || 5173;
 const TYPES = {

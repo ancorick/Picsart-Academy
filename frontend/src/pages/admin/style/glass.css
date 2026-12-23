@@ -1,0 +1,251 @@
+/* ---------- the map's plates' look: pale glass in a colour of its own, pills, things that open and fold ---------- */
+/* each tab has a colour (as each room has on the map); the page, the tabs, the cards and the tags take it */
+body {
+  --hue: 148 163 184;
+  --hue-deep: 40 48 70;
+  transition: background-color 0.25s;
+}
+body[data-tab="people"] {
+  --hue: 129 140 248;
+  --hue-deep: 49 46 129;
+}
+body[data-tab="courses"] {
+  --hue: 251 146 60;
+  --hue-deep: 124 45 18;
+}
+body[data-tab="attendance"] {
+  --hue: 52 211 153;
+  --hue-deep: 6 78 59;
+}
+body[data-tab="accounts"] {
+  --hue: 244 114 182;
+  --hue-deep: 131 24 67;
+}
+body {
+  background-color: color-mix(in srgb, rgb(var(--hue)) 14%, #f4f6fa);
+}
+.top {
+  background: rgb(255 255 255 / 0.82);
+  backdrop-filter: blur(8px);
+}
+.top .back {
+  border-radius: 999px;
+  background: rgb(var(--hue) / 0.2);
+  color: rgb(var(--hue-deep));
+}
+.top .back:hover {
+  background: rgb(var(--hue) / 0.32);
+}
+
+/* the tabs: pills of pale glass, a dot of the tab's colour, the chosen one tinted and ringed */
+.tabs {
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.7);
+  backdrop-filter: blur(8px);
+}
+.tabs button {
+  border-radius: 999px;
+  padding: 0 16px 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition:
+    background-color 0.18s,
+    color 0.18s,
+    box-shadow 0.18s;
+}
+.tabs button::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(var(--dot));
+  box-shadow: 0 0 0 1px rgb(var(--dot-deep) / 0.25);
+}
+.tabs button[data-tab="people"] {
+  --dot: 129 140 248;
+  --dot-deep: 49 46 129;
+}
+.tabs button[data-tab="courses"] {
+  --dot: 251 146 60;
+  --dot-deep: 124 45 18;
+}
+.tabs button[data-tab="attendance"] {
+  --dot: 52 211 153;
+  --dot-deep: 6 78 59;
+}
+.tabs button[data-tab="accounts"] {
+  --dot: 244 114 182;
+  --dot-deep: 131 24 67;
+}
+.tabs button:hover {
+  background: rgb(var(--dot) / 0.16);
+  color: rgb(var(--dot-deep));
+}
+.tabs button[aria-selected="true"] {
+  background: rgb(var(--dot) / 0.28);
+  color: rgb(var(--dot-deep));
+  box-shadow: inset 0 0 0 1px rgb(var(--dot) / 0.7);
+  font-weight: 600;
+}
+
+/* buttons: pills; the main one deep in the tab's colour */
+button {
+  border-radius: 999px;
+  background: rgb(var(--hue-deep));
+  border-color: rgb(var(--hue-deep));
+  transition:
+    background-color 0.15s,
+    transform 0.1s;
+}
+button:hover {
+  background: color-mix(in srgb, rgb(var(--hue-deep)) 82%, white);
+}
+button:active {
+  transform: scale(0.97);
+}
+button.ghost {
+  background: rgb(255 255 255 / 0.75);
+  color: rgb(var(--hue-deep));
+  border-color: rgb(var(--hue) / 0.5);
+}
+button.ghost:hover {
+  background: rgb(var(--hue) / 0.2);
+}
+button.danger {
+  background: rgb(255 255 255 / 0.75);
+  color: var(--bad);
+  border-color: var(--bad-line);
+}
+button.danger:hover {
+  background: #fdf2f2;
+}
+.tabs button,
+.tabs button:hover {
+  border-color: transparent;
+}
+.tabs button {
+  background: transparent;
+  color: var(--soft);
+}
+.tabs button[aria-selected="true"] {
+  background: rgb(var(--dot) / 0.28);
+}
+input,
+select {
+  border-radius: 999px;
+  padding: 0 14px;
+  border-color: rgb(var(--hue) / 0.4);
+  background: rgb(255 255 255 / 0.85);
+}
+input[type="checkbox"] {
+  border-radius: 4px;
+}
+input:focus,
+select:focus {
+  border-color: rgb(var(--hue-deep) / 0.8);
+  box-shadow: 0 0 0 3px rgb(var(--hue) / 0.3);
+}
+
+/* cards: pale glass with a ring of the colour; they grow in and fold away */
+.card {
+  background: color-mix(in srgb, rgb(var(--hue)) 9%, rgb(255 255 255 / 0.9));
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--hue) / 0.45),
+    var(--shadow);
+  border-radius: 18px;
+  backdrop-filter: blur(6px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s,
+    display 0.2s allow-discrete;
+  transform-origin: top center;
+}
+.card[hidden] {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+}
+@starting-style {
+  .card {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+section.tab:not([hidden]) {
+  animation: tab-in 0.22s ease-out;
+}
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* the lists: glass, rows tinted under the pointer, tags as pills with a dot */
+.list {
+  background: rgb(255 255 255 / 0.82);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--hue) / 0.35),
+    var(--shadow);
+  border-radius: 18px;
+}
+.list th {
+  background: rgb(var(--hue) / 0.16);
+  color: rgb(var(--hue-deep) / 0.75);
+  border-bottom-color: rgb(var(--hue) / 0.35);
+}
+.list td {
+  border-bottom-color: rgb(var(--hue) / 0.18);
+}
+.list tbody tr:hover td {
+  background: rgb(var(--hue) / 0.1);
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgb(var(--hue) / 0.2);
+  color: rgb(var(--hue-deep));
+}
+.tag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--hue-deep) / 0.45);
+}
+.tag.on {
+  background: rgb(34 197 94 / 0.2);
+  color: #14532d;
+}
+.tag.on::before {
+  background: #22c55e;
+}
+.big {
+  color: rgb(var(--hue-deep));
+}
+#a-roster label.absent span {
+  text-decoration: none;
+  background: rgb(251 146 60 / 0.2);
+  color: #9a3412;
+  padding: 1px 10px;
+  border-radius: 999px;
+}
+.login {
+  border-radius: 22px;
+}
+.demo {
+  border-top-color: rgb(var(--hue) / 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  section.tab:not([hidden]),
+  body,
+  .tabs button,
+  button {
+    transition: none;
+    animation: none;
+  }
+}

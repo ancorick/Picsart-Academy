@@ -1,32 +1,21 @@
 {
   "name": "picsart-academy-office",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Picsart Academy AI office: the 2.5D map of the office (frontend/, static files) and its schedule service (backend/)",
+  "description": "Picsart Academy AI office: the 2.5D map of the office (frontend/) and its service (backend/)",
   "type": "module",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.18"
   },
   "scripts": {
-    "dev": "npx serve frontend",
-    "backend": "npm --prefix backend start",
-    "build": "node tools/stamp.mjs frontend",
-    "check": "node tools/check.mjs",
-    "lint": "eslint .",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "types": "tsc -p .",
-    "test": "npm run lint && npm run types && npm run format:check && npm run check"
-  },
-  "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.11",
-    "eslint": "^10.16.0",
-    "globals": "^17.15.0",
-    "prettier": "^3.10.2",
-    "typescript": "5.9"
-  },
-  "dependencies": {
-    "@vercel/analytics": "^2.0.1"
+    "setup": "npm --prefix backend install && npm --prefix frontend install",
+    "dev": "node scripts/dev.mjs",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix backend start",
+    "test": "npm --prefix backend test && npm --prefix frontend test",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
+    "check": "npm --prefix backend run check && npm --prefix frontend run check"
   }
 }

@@ -1,0 +1,97 @@
+// What the service's parts share: the schedule's entries, the database's rows, the pieces handed to one another.
+import type { DatabaseSync } from "node:sqlite";
+
+/** An entry of the classrooms service's schedule, as it comes. */
+export interface ScheduleItem {
+  _id: string;
+  roomName?: string;
+  roomType?: string;
+  studentEmployment?: string;
+  group?: string;
+  teacher?: string;
+  startDate: string;
+  endDate: string;
+  repeatDays?: string[];
+  isOneTime?: boolean;
+  [more: string]: unknown;
+}
+/** A lesson of one day; from, to: minutes of the day, Yerevan time. */
+export interface DayLesson {
+  id: string;
+  room: string | undefined;
+  roomType: string | undefined;
+  kind: string | undefined;
+  group: string | undefined;
+  teacher: string | undefined;
+  from: number;
+  to: number;
+  once: boolean;
+}
+export interface Snapshot {
+  fetchedAt: string;
+  source: string;
+  items: ScheduleItem[];
+}
+/** The database, with a run of statements as one: all or nothing. */
+export type Db = DatabaseSync & { tx<T>(f: () => T): T };
+
+export type PersonKind = "staff" | "teacher" | "student";
+export type AccountRole = "admin" | "teacher";
+export interface PersonRow {
+  id: string;
+  name: string;
+  kind: PersonKind;
+  role: string;
+  floor: number | null;
+  email: string;
+  note: string;
+  active: number;
+  source: string;
+  external_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface CourseRow {
+  group_key: string;
+  expected: number | null;
+  note: string;
+  updated_at: string;
+}
+export interface MarkRow {
+  group_key: string;
+  day: string;
+  present: number | null;
+  absent: string;
+  marked_by: string;
+  updated_at: string;
+}
+export interface AccountRow {
+  id: string;
+  login: string;
+  name: string;
+  role: AccountRole;
+  person_id: string | null;
+  pass: string;
+  active: number;
+  created_at: string;
+}
+export interface SayRow {
+  name: string;
+  text: string;
+  by: string;
+  updated_at: string;
+}
+
+/** A room of the schedule. */
+export interface Room {
+  name: string;
+  type: string | undefined;
+}
+/** Where a room stands at a moment: the lesson that is on, the next one today, how many there are today. */
+export interface RoomStatus extends Room {
+  now: DayLesson | null;
+  next: DayLesson | null;
+  today: number;
+}
+/** An account with the name of the person it belongs to. */
+export type AccountListRow = AccountRow & { person_name: string | null };

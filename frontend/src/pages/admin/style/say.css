@@ -1,0 +1,190 @@
+/* the line over one's character on the map */
+.say .row > input[name="text"] {
+  flex: 1;
+  min-width: 240px;
+}
+.say h3 {
+  margin: 0 0 4px;
+}
+.say {
+  position: relative;
+  z-index: 1;
+}
+/* the field with a list of names of its own (not the browser's): glass of the tab's colour, the row under the pointer
+   or the arrows tinted, the one chosen marked, a dot by those whose line is on the map now */
+.combo {
+  position: relative;
+  flex: 0 1 250px;
+  min-width: 200px;
+}
+.combo > input {
+  width: 100%;
+  padding-right: 34px;
+}
+.combo-arrow,
+.combo-arrow:hover {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.combo-arrow::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid rgb(var(--hue-deep) / 0.7);
+  border-bottom: 2px solid rgb(var(--hue-deep) / 0.7);
+  rotate: 45deg;
+  transition:
+    rotate 0.18s,
+    top 0.18s;
+}
+.combo:has(.combo-list:not([hidden])) .combo-arrow::before {
+  rotate: 225deg;
+  top: 12px;
+}
+.combo-list {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  width: max(100%, 300px);
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: rgb(255 255 255 / 0.96);
+  backdrop-filter: blur(10px);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--hue) / 0.45),
+    0 14px 34px rgb(20 30 60 / 0.18);
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--hue) / 0.6) transparent;
+  animation: combo-in 0.14s ease-out;
+}
+@keyframes combo-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.combo-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+.combo-list li small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.combo-list li:hover,
+.combo-list li.at {
+  background: rgb(var(--hue) / 0.2);
+}
+.combo-list li.on {
+  font-weight: 600;
+  color: rgb(var(--hue-deep));
+}
+.combo-list li.on .combo-name::before {
+  content: "✓ ";
+}
+.combo-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgb(34 197 94 / 0.2);
+}
+.combo-list li.combo-none {
+  cursor: default;
+  color: var(--muted);
+  background: none;
+}
+/* the lines showing now */
+.say-now {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.say-now:empty {
+  display: none;
+}
+.say-now li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px 7px 14px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.75);
+  box-shadow: inset 0 0 0 1px rgb(var(--hue) / 0.3);
+}
+.say-now b {
+  flex: none;
+  font-weight: 600;
+}
+.say-now b[tabindex] {
+  cursor: pointer;
+}
+.say-now b[tabindex]:hover {
+  text-decoration: underline;
+}
+.say-now .say-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.say-now small {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.say-del,
+.say-del:hover {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--bad);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.say-del:hover {
+  background: #fdecec;
+}
+@media (prefers-reduced-motion: reduce) {
+  .combo-list {
+    animation: none;
+  }
+  .combo-arrow::before {
+    transition: none;
+  }
+}

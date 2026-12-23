@@ -1,0 +1,74 @@
+// The addresses of the office's service the management page uses, a function each.
+import type { Call } from "./client";
+import type {
+  Account,
+  AccountRole,
+  Course,
+  DayAnswer,
+  Done,
+  Kind,
+  Mark,
+  Me,
+  Meta,
+  Person,
+  PersonInput,
+  Say,
+  SayNow,
+  SignedIn,
+} from "./types";
+
+const enc = encodeURIComponent;
+const course = (key: string): string => `/api/courses/${enc(key)}`;
+const attendance = (key: string, date: string): string => `/api/attendance/${enc(key)}/${date}`;
+
+export interface PeopleQuery {
+  readonly kind?: Kind | "";
+  readonly q?: string;
+  /** those not active too */
+  readonly all?: boolean;
+}
+export interface NewAccount {
+  readonly login: string;
+  readonly password: string;
+  readonly role: AccountRole;
+  readonly personId: string | null;
+}
+
+export type OfficeApi = ReturnType<typeof officeApi>;
+export const officeApi = (call: Call) => ({
+  meta: () => call<Meta>("GET", "/api/meta"),
+  login: (login: string, password: string) => call<SignedIn>("POST", "/api/auth/login", { login, password }),
+  demo: () => call<SignedIn>("POST", "/api/auth/demo"),
+  me: () => call<Me>("GET", "/api/auth/me"),
+
+  say: (name: string) => call<Say>("GET", `/api/say${name ? `?name=${enc(name)}` : ""}`),
+  /** no name: one's own */
+  putSay: (text: string, name?: string) => call<Say>("PUT", "/api/say", { text, name }),
+  dropSay: (name: string) => call<Say>("DELETE", `/api/say?name=${enc(name)}`),
+  says: () => call<SayNow[]>("GET", "/api/says"),
+
+  people: ({ kind = "", q = "", all = false }: PeopleQuery) =>
+    call<Person[]>("GET", `/api/people?kind=${enc(kind)}&q=${enc(q)}${all ? "&all=1" : ""}`),
+  addPerson: (p: PersonInput) => call<Person>("POST", "/api/people", p),
+  changePerson: (id: string, p: Partial<PersonInput>) => call<Person>("PATCH", `/api/people/${id}`, p),
+  dropPerson: (id: string) => call<Done>("DELETE", `/api/people/${id}`),
+
+  courses: (all: boolean) => call<Course[]>("GET", `/api/courses${all ? "?all=1" : ""}`),
+  setExpected: (key: string, expected: number | null) => call<unknown>("PATCH", course(key), { expected }),
+  students: (key: string) => call<Person[]>("GET", `${course(key)}/students`),
+  addStudent: (key: string, who: { personId: string } | { name: string }) =>
+    call<Person>("POST", `${course(key)}/students`, who),
+  dropStudent: (key: string, id: string) => call<Done>("DELETE", `${course(key)}/students/${id}`),
+
+  day: (date: string) => call<DayAnswer>("GET", `/api/day?date=${date}`),
+  mark: (key: string, date: string) => call<Mark>("GET", attendance(key, date)),
+  putMark: (key: string, date: string, m: { absent: string[]; present: number | null }) =>
+    call<Omit<Mark, "roster">>("PUT", attendance(key, date), m),
+  dropMark: (key: string, date: string) => call<Done>("DELETE", attendance(key, date)),
+
+  accounts: () => call<Account[]>("GET", "/api/accounts"),
+  addAccount: (a: NewAccount) => call<Account>("POST", "/api/accounts", a),
+  changeAccount: (id: string, a: { password?: string; active?: boolean }) =>
+    call<Account>("PATCH", `/api/accounts/${id}`, a),
+  dropAccount: (id: string) => call<Done>("DELETE", `/api/accounts/${id}`),
+});

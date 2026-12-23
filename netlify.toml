@@ -1,10 +1,14 @@
-# The site (frontend/) is plain static files. The build step only stamps script and stylesheet addresses with the commit
-# (tools/stamp.mjs), so every deploy is loaded fresh instead of from a browser's cache.
+# The site (frontend/) on Netlify: the only netlify.toml of the repository. One in frontend/ would be found first and
+# used instead of this one. command and publish are taken from base. With a base set, Netlify may skip the build of a
+# commit that changes nothing in frontend/: after a change of this file alone, start a deploy by hand.
 [build]
-  publish = "frontend"
-  command = "node tools/stamp.mjs frontend"
+  base = "frontend"
+  command = "npm ci && npm run build"
+  publish = "dist"
+[build.environment]
+  NODE_VERSION = "24"
 
-# The pages themselves are always checked with the server (they carry the stamped addresses)
+# The pages themselves are always checked with the server: they name the built files, whose names change with them
 [[headers]]
   for = "/"
   [headers.values]
@@ -18,28 +22,39 @@
   [headers.values]
     Cache-Control = "no-cache"
 [[headers]]
-  for = "/v2/index.html"
-  [headers.values]
-    Cache-Control = "no-cache"
-[[headers]]
   for = "/schedules/*"
   [headers.values]
     Cache-Control = "no-cache"
+# These never change under one address: a hash in the name, or ?v= at the end (src/config/stamp.ts)
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/piecesV2/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
 
-# The rooms' schedule (schedules/): the classrooms service answers browsers on localhost and itself only, so the
-# site asks for it at its own address and Netlify passes the request on (query string included)
-# (the first version of the site is gone: its old address leads to the main page)
+# The first version of the site is gone: its old address leads to the main page
 [[redirects]]
   from = "/v1/*"
   to = "/"
   status = 301
   force = true
-# the light version: a coarser canvas, no extras
+# The second one's too, but not for good: were the old site put back, a browser that had kept this could not load it
+[[redirects]]
+  from = "/v2/*"
+  to = "/"
+  status = 302
+  force = true
+# the light version
 [[redirects]]
   from = "/lq"
   to = "/?lq"
   status = 302
   force = true
+# The classrooms service answers browsers on localhost and itself only, so the site asks for the schedule at its own
+# address and Netlify passes the request on (query string included)
 [[redirects]]
   from = "/api/schedules"
   to = "https://classrooms.picsartacademy.am/api/schedules"

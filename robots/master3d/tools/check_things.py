@@ -7,9 +7,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from things_to_site import LIST, dressed, load, origin, W, F, dec, enc
-SRC = open(LIST, encoding='utf8').read() + open(os.path.join(F, 'v2', 'wear.js'), encoding='utf8').read()
+SRC = open(LIST, encoding='utf8').read() + open(os.path.join(F, 'src', 'config', 'wear.ts'), encoding='utf8').read()
 SHADES = {m[1]: m[2] for m in re.finditer(r'^\s*(\w+): \["[^"]+", "(#\w{6})"\]', SRC, re.M)}
-# (a shade of wear.js as r, g, b; "*1.7": lighter still, by so much in linear light: past 255 then, as things_to_site.py takes it)
+# (a shade of wear.ts as r, g, b; "*1.7": lighter still, by so much in linear light: past 255 then, as things_to_site.py takes it)
 rgb = lambda h: tuple(float(np.sign(v) * (255 * enc(dec(v) * float(h[8:] or 1)))) for v in (int(h[k:k + 2], 16) / 255 for k in (1, 3, 5)))
 OVER = {m[1]: int(m[2]) for m in re.finditer(r'\{ id: "([\w-]+)", name: "[^"]+", on: "\w+", over: (\d+)', SRC)}
 

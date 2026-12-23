@@ -1,0 +1,3 @@
+{ "from": "// ---------- the two floors as one building ----------", "to": "// (of names.js, changed by app.js too)",
+  "file": "building.js", "name": "Building", "title": "the two floors as one building: a frame drawn, the light, the ground",
+  "header": "// The two floors as one building: a frame drawn (the floor shown, the first under the second, the stairs between\n// them), the light of the hour, the ground round the house. app.js's state: state.js." }

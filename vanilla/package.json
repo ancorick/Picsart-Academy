@@ -1,0 +1,32 @@
+{
+  "name": "picsart-academy-office",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Picsart Academy AI office: the 2.5D map of the office (frontend/, static files) and its schedule service (backend/)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "npx serve frontend",
+    "backend": "npm --prefix backend start",
+    "build": "node tools/stamp.mjs frontend",
+    "check": "node tools/check.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "types": "tsc -p .",
+    "test": "npm run lint && npm run types && npm run format:check && npm run check"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "5.9"
+  },
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
+  }
+}

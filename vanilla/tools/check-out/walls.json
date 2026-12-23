@@ -1,0 +1,3 @@
+{ "from": "// ---------- the floor: rooms, walls, furniture, people ----------", "to": "// (of pictures.js, changed by app.js too)",
+  "file": "walls.js", "name": "Walls", "title": "the floor's walls cut from its rooms, the furniture drawn as simple shapes",
+  "header": "// The floor's walls, cut from its rooms (each bit of wall once, told inside or outside), and the furniture that has no\n// picture, drawn as simple shapes. app.js's state: state.js." }

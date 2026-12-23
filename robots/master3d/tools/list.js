@@ -1,5 +1,5 @@
-// The whole wardrobe as asked for (WARDROBE.md), a line a thing as in frontend/v2/wear.js: made and rendered from here
-// (tools: WEAR_LIST), a line goes over to wear.js when its sheets are ready.
+// The whole wardrobe as asked for (WARDROBE.md), a line a thing as in frontend/src/config/wear.ts: made and rendered from here
+// (tools: WEAR_LIST), a line goes over to wear.ts when its sheets are ready.
 export const WEAR = [
   { id: "sneakers", name: "Кроссовки", on: "feet", over: 10, colors: ["red", "blue", "violet", "black", "white"], style: "street" },
   { id: "keds", name: "Кеды", on: "feet", over: 10, colors: ["red", "blue", "green", "black", "white"], style: "street" },

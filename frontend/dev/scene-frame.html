@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- The whole page of the new site, until it takes the place of ../index.html: then data-root goes, nothing else. -->
+<html lang="ru" class="night" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Picsart Academy · AI Office</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#16233b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AI Office">
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="/src/ui/style.css">
+</head>
+<body>
+<div id="root"></div>
+<div class="boot" id="boot" role="status">
+  <div class="boot-card">
+    <div class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    <b>Picsart Academy · AI Office</b>
+    <span id="boot-text">Загружаем офис…</span>
+    <div class="boot-bar" aria-hidden="true"><i id="boot-bar"></i></div>
+  </div>
+</div>
+<script>setTimeout(function () { var t = document.getElementById("boot-text"); if (t) t.textContent = "Грузится дольше обычного: проверьте связь или обновите страницу"; }, 15000);</script>
+<script type="module" src="/dev/scene-frame.tsx"></script>
+<!-- Vercel Web Analytics: page views (the script is served by Vercel once Analytics is on for the project) -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

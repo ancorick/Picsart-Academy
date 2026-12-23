@@ -21,7 +21,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(sys._getframe().f_code.co_filename))
-SPRITES = os.path.normpath(os.path.join(HERE, "..", "frontend", "piecesV2"))
+SPRITES = os.path.normpath(os.path.join(HERE, "..", "frontend", "public", "piecesV2"))
 NAMES = ["analyst", "developer", "critic", "layout-reviewer", "text-reviewer", "researcher", "incident-check", "qa", "analyst-plain"]
 BG, WHITE, BLACK, COLOUR, EYE, OTHER = range(6)
 try:

@@ -1,0 +1,42 @@
+{
+  "name": "picsart-academy-office-new",
+  "private": true,
+  "version": "3.0.0",
+  "type": "module",
+  "description": "Picsart Academy AI office: the 2.5D map of the office on TypeScript, React and three.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "node tools/check.mjs",
+    "parity": "node tools/parity.mjs",
+    "golden": "node tools/golden.mjs",
+    "bench": "node tools/bench.mjs"
+  },
+  "dependencies": {
+    "@fontsource/golos-text": "^5.3.1",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "postprocessing": "^6.39.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

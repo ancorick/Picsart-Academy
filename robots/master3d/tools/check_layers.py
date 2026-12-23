@@ -12,7 +12,7 @@ font = lambda n: ImageFont.truetype('segoeui.ttf', n)
 
 
 def file(d, k, i=None):
-    a = np.asarray(Image.open(os.path.join(F, 'piecesV2', f'master3d-{d}-' + ('walk' + k if k.isdigit() else k) + (f'.{i}' if i else '') + '.webp')).convert('RGBA')).astype(float) / 255
+    a = np.asarray(Image.open(os.path.join(F, 'public', 'piecesV2', f'master3d-{d}-' + ('walk' + k if k.isdigit() else k) + (f'.{i}' if i else '') + '.webp')).convert('RGBA')).astype(float) / 255
     a[..., :3] *= a[..., 3:]; return a
 
 

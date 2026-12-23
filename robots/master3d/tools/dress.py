@@ -5,7 +5,7 @@ import bpy, json, os, re, numpy as np
 from mathutils import Vector
 
 PLACE = {'body': 'Torso', 'top': 'Torso', 'neck': 'Torso', 'necklace': 'Torso', 'bracelets': 'Torso', 'earrings': 'Head', 'above': 'Head', 'tie': 'Torso', 'back': 'Torso', 'bag': 'Torso', 'head': 'Head', 'ears': 'Head', 'eyes': 'Head', 'crown': 'Head', 'bottom': 'Torso', 'feet': 'Torso', 'hands': 'Torso', 'wrists': 'Torso'}
-LIST = os.environ.get('WEAR_LIST') or os.path.join(os.path.dirname(os.path.dirname(ROOT)), 'frontend', 'v2', 'wear.js')
+LIST = os.environ.get('WEAR_LIST') or os.path.join(os.path.dirname(os.path.dirname(ROOT)), 'frontend', 'src', 'config', 'wear.ts')
 
 
 def things():
@@ -18,7 +18,7 @@ def things():
 # or a real colour to compare with), the others are always as they are.
 #   key: name, colour (None: painted; (k, r, g, b): painted k times the colour and that much of its own added: lighter turned-up
 #   denim, darker ribs), roughness, coat, specular, metallic, sheen, light (1: it shines in its colour, 2: it shines in the
-#   thing's second colour, wear.js: second)
+#   thing's second colour, wear.ts: second)
 # A mesh with 'k', 'add' and 'k2' (how much of the second colour) of its own at every point (a check, a deer, a number) is
 # painted by them: material(..., True).
 KINDS = {

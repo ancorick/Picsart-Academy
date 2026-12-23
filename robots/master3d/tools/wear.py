@@ -1,18 +1,18 @@
 """Geometry of the things the robot wears, numpy only, made on the forms of geo.py (h, face to -Y, +X the robot's own left).
-Each thing is a function named by its id in the list (frontend/v2/wear.js): it returns {part: (mesh, on, material, side)},
+Each thing is a function named by its id in the list (frontend/src/config/wear.ts): it returns {part: (mesh, on, material, side)},
 on: the robot's part it is fixed to and moves with, None: the place the list names; side 0: as it is, 1: a mirrored copy
 on the other arm too, 2: a mirrored copy in the same object. Run: python wear.py [id ...] -> data/wear_<id>.npz"""
 import os, sys, re, json, numpy as np
 import geo
 from geo import P, A, nrm, smin, smax, mesh, lathe, fillet, dens, frame, slope, closed_strip, Polar
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.path.join(os.path.dirname(HERE), 'data')
-LIST = os.environ.get('WEAR_LIST') or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), 'frontend', 'v2', 'wear.js')
+LIST = os.environ.get('WEAR_LIST') or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), 'frontend', 'src', 'config', 'wear.ts')
 LONG = (.062, .130)      # long trousers' hem: walk.py's tuck
 sm = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip(x, 0, 1))
 
 
 def things():
-    """The list of the site (wear.js): one thing a line, in the order they lie over each other"""
+    """The list of the site (wear.ts): one thing a line, in the order they lie over each other"""
     s = open(LIST, encoding='utf8').read(); o = []
     for m in re.finditer(r'^\s*\{ id: "([\w-]+)", name: "([^"]+)", on: "(\w+)", over: (\d+)', s, re.M):
         o.append(dict(id=m[1], name=m[2], on=m[3], over=int(m[4])))

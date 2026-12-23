@@ -1,13 +1,18 @@
-# Render blueprint for the schedule service (backend/). The site itself is published from frontend/ (see netlify.toml).
+# Render blueprint for the office's service (backend/). The site itself is published from frontend/ (netlify.toml,
+# vercel.json). At a sync Render writes the `value`s below over the dashboard's; it leaves alone what is `sync: false`,
+# what was generated once (generateValue only fills a key that is not there yet) and the keys not named here.
 services:
   - type: web
     name: picsart-office-backend
     runtime: node
     rootDir: backend
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
+      # server.ts is run as it is: Node 22.18 or newer
+      - key: NODE_VERSION
+        value: "24.24.0"
       - key: CORS_ORIGINS
         value: https://picsart-academy-office-v1.netlify.app
       - key: REFRESH_MINUTES

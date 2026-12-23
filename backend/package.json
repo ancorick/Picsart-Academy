@@ -1,21 +1,30 @@
 {
   "name": "picsart-office-backend",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Rooms' schedule service for the Picsart Academy AI office: keeps its own copy of the classrooms schedule and serves it to the site",
+  "description": "The office's service: the rooms' schedule, people, courses, attendance, accounts and the map's viewers",
   "type": "module",
-  "main": "server.js",
+  "main": "server.ts",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "check": "node check.mjs"
+    "start": "node --env-file-if-exists=.env server.ts",
+    "dev": "node --env-file-if-exists=.env --watch server.ts",
+    "typecheck": "tsc --noEmit",
+    "check": "node check.ts",
+    "test": "npm run typecheck && npm run check"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.18"
   },
   "dependencies": {
-    "cors": "^2.8.5",
-    "express": "^4.21.2",
-    "ws": "^8.23.2"
+    "cors": "^2.8.6",
+    "express": "^4.22.3",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^4.17.25",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "typescript": "~5.9.3"
   }
 }

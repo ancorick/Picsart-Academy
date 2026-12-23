@@ -32,7 +32,7 @@ def on_bg(im):
 
 
 def sprite_canvas(name="analyst-idle"):
-    sp = Image.open(os.path.join(ROB, "..", "frontend", "piecesV2", name + ".webp")).convert("RGBA")
+    sp = Image.open(os.path.join(ROB, "..", "frontend", "public", "piecesV2", name + ".webp")).convert("RGBA")
     cam = json.load(open(os.path.join(ROB, "robot_params.json"), encoding="utf-8"))["camera"]["three_quarter"]
     pad, k = cam["pad_px"], cam["k"]
     c = Image.new("RGBA", (sp.width + 2 * pad, sp.height + 2 * pad), (0, 0, 0, 0))

@@ -1,0 +1,3 @@
+{ "from": "// ---------- drawing ----------", "to": "// ---------- the two floors as one building ----------",
+  "file": "paint.js", "name": "Paint", "title": "drawing: the shapes, the pictures, the robots",
+  "header": "// Drawing: the camera's transform, the shapes painted with their textures and grain, the furniture pictures baked\n// and blitted, the robots and what moves on the floor. app.js's state: state.js." }

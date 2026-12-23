@@ -1,0 +1,39 @@
+{
+  "name": "Picsart Academy · AI Office",
+  "short_name": "AI Office",
+  "description": "Карта офиса Picsart Academy: этажи, комнаты и кто на каких занятиях",
+  "lang": "ru",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#16233b",
+  "theme_color": "#16233b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Занятия сейчас",
+      "short_name": "Занятия",
+      "description": "Какие занятия идут и какие скоро начнутся",
+      "url": "./?open=lessons",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Поиск комнаты или человека",
+      "short_name": "Поиск",
+      "url": "./?open=search",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "2 этаж",
+      "short_name": "2 этаж",
+      "url": "./?open=floor2",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

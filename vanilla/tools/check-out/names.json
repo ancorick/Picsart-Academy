@@ -1,0 +1,3 @@
+{ "from": "// The room names over everything, in screen pixels (crisp at any zoom): the name on a dark rounded plate with the", "to": "// ---------- camera: camera.js ----------",
+  "file": "names.js", "name": "Names", "title": "the rooms' plates and cards, the people's names, the beacon",
+  "header": "// Over the map, in screen pixels: the rooms' plates and the cards they open (the lesson on, the next one), the\n// people's names, the beacon over a person or a room looked for (goRoom, goPerson). app.js's state: state.js." }

@@ -1,0 +1,126 @@
+// The people the building begins with: of the plan every teacher, everybody standing and every other seated student (the
+// chairs of the others stay, free for anyone), and each floor's workers. The visitor's own person comes and goes.
+import { ME_COLOR, WORKERS, WORKER_COLOR } from "../config/people";
+import type { FloorNo } from "../config/types";
+import { lookOf, poolOf } from "../config/wear";
+import { type FloorState, type Soul, facing, newBody, snap } from "./state";
+import type { Rng } from "./rng";
+import { poseOf } from "./walk";
+
+/** Everybody waits less than this before they first get up, seconds: some do at once. */
+const FIRST_WAIT = 90;
+/** the copies of a crowd many times over, all on the spots of those they copy, come apart sooner */
+const COPY_WAIT = 12;
+
+interface Start {
+  uid: number;
+  id: string;
+  born: FloorNo;
+  person: string;
+  color: string;
+  wear: readonly string[];
+  teacher?: boolean;
+  worker?: boolean;
+  me?: boolean;
+}
+export function newSoul(o: Start): Soul {
+  return {
+    uid: o.uid,
+    id: o.id,
+    born: o.born,
+    no: o.uid + 1,
+    person: o.person,
+    plain: o.person,
+    color: o.color,
+    wear: o.wear,
+    teacher: !!o.teacher,
+    worker: !!o.worker,
+    me: !!o.me,
+    of: o.born,
+    base: 0,
+    realName: null,
+    staff: null,
+    post: null,
+    was: newBody(),
+    now: newBody(),
+    room: "",
+    place: null,
+    sitAt: null,
+    bench: -1,
+    moving: false,
+    path: new Float64Array(128),
+    pathN: 0,
+    pathAt: 0,
+    pathRev: 0,
+    speed: 0,
+    why: "",
+    wait: 0,
+    cup: false,
+    lesson: null,
+    lessonId: "",
+    lessonTeacher: false,
+    lead: "",
+    absent: false,
+    gone: false,
+    leaving: false,
+    trip: false,
+    called: false,
+    turnBack: false,
+    fresh: false,
+    next: "",
+    dir: 1,
+    rate: 0,
+    hurry: false,
+    moves: false,
+  };
+}
+
+export interface Crowd {
+  rng: Rng;
+  /** everybody dressed so; null: their own looks */
+  wearAll: readonly string[] | null;
+  /** the crowd this many times over */
+  times: number;
+}
+/** Adds a floor's people to all and to the floor's own list, each at their seat; the workers have no place yet. */
+export function populate(f: FloorState, all: Soul[], { rng, wearAll, times }: Crowd): void {
+  const { L, n } = f,
+    pool = poolOf(n);
+  const add = (id: string, o: Pick<Start, "person" | "color" | "teacher" | "worker">): Soul => {
+    const p = newSoul({ ...o, uid: all.length, id, born: n, wear: wearAll ?? lookOf(`${n}/${id}`, pool) });
+    all.push(p);
+    f.robots.push(p);
+    p.now.floor = n;
+    return p;
+  };
+  for (let copy = 0; copy < times; copy++) {
+    const mark = copy ? `.${copy}` : "";
+    let student = 0;
+    for (const s of L.seats) {
+      const who = s.person;
+      if (!(who.teacher || who.standing || who.patrol || student++ % 2 === 0)) continue;
+      const p = add(who.id + mark, { person: who.label, color: who.color, teacher: who.teacher }),
+        at = f.places.all[s.id]!;
+      p.now.i = at.i;
+      p.now.j = at.j;
+      p.now.z = L.heightAt(at.i, at.j);
+      p.now.way = facing(at);
+      p.room = at.room;
+      if (copy) p.wait = rng() * COPY_WAIT;
+      else {
+        f.places.hold(p, at);
+        p.sitAt = at.kind === "desk" ? at : null;
+        p.wait = rng() * FIRST_WAIT;
+      }
+      p.now.pose = poseOf(p);
+      snap(p);
+    }
+    // (seven in the building: on the first floor, the larger, a second cleaner)
+    const workers = n === 1 ? [...WORKERS, WORKERS[0]!] : WORKERS;
+    workers.forEach(([, trade], k) => add(`worker-${k + 1}${mark}`, { person: trade, color: WORKER_COLOR, worker: true }));
+  }
+  f.began = f.robots.length;
+}
+
+export const newMe = (uid: number, own: { person: string; wear: readonly string[] }): Soul =>
+  newSoul({ uid, id: "me", born: 1, person: own.person, color: ME_COLOR, wear: [...own.wear], me: true });

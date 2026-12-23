@@ -1,0 +1,103 @@
+// What the office's service takes and gives (../backend/lib). GET /api/office, the map's own: events/schedule.ts.
+import type { DayLesson, Room } from "../../config/schedule";
+
+export type Kind = "staff" | "teacher" | "student";
+export type AccountRole = "admin" | "teacher";
+
+export interface Meta {
+  readonly kinds: Readonly<Record<Kind, string>>;
+  /** the staff's roles, key: name; the selects keep this order */
+  readonly roles: Readonly<Record<string, string>>;
+  /** the way in without a password is on */
+  readonly demo: boolean;
+}
+export interface Account {
+  readonly id: string;
+  readonly login: string;
+  readonly name: string;
+  readonly role: AccountRole;
+  readonly personId: string | null;
+  readonly active: boolean;
+  readonly personName?: string | null;
+}
+export interface SignedIn {
+  readonly token: string;
+  readonly expires: string;
+  readonly account: Account;
+}
+export interface Me {
+  readonly account: Account;
+  readonly teacherName: string | null;
+}
+
+export interface Person {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: Kind;
+  readonly role: string;
+  readonly floor: 1 | 2 | null;
+  readonly email: string;
+  readonly note: string;
+  readonly active: boolean;
+  /** "manual", "classrooms", "api", or the name of the site it was sent from */
+  readonly source: string;
+  readonly externalId: string | null;
+  readonly updatedAt: string;
+}
+export type PersonInput = Pick<Person, "name" | "kind" | "role" | "floor" | "email" | "note" | "active">;
+
+/** How many of a group are here on a day. */
+export interface Count {
+  readonly expected: number | null;
+  readonly enrolled: number;
+  readonly present: number | null;
+  /** ids; only those still in the group and active */
+  readonly absent: readonly string[];
+  readonly marked: boolean;
+  readonly markedBy: string;
+  readonly markedAt: string | null;
+}
+/** A group of the schedule; its key is its name with single spaces. */
+export interface Course {
+  readonly key: string;
+  readonly teachers: readonly string[];
+  readonly rooms: readonly string[];
+  readonly kinds: readonly string[];
+  readonly last: string;
+  /** has lessons to come */
+  readonly active: boolean;
+  readonly expected: number | null;
+  readonly note: string;
+  readonly enrolled: number;
+  readonly today: Count;
+}
+export interface Mark extends Count {
+  readonly group: string;
+  readonly date: string;
+  readonly roster: readonly Person[];
+}
+
+/** Somebody's line over their head on the map; text "": none. */
+export interface Say {
+  readonly name: string;
+  readonly text: string;
+  readonly until: string | null;
+  /** the longest text taken */
+  readonly max: number;
+  readonly hours: number;
+}
+export interface SayNow {
+  readonly name: string;
+  readonly text: string;
+  readonly until: string;
+  readonly by: string;
+}
+
+export interface DayAnswer {
+  readonly date: string;
+  readonly rooms: readonly Room[];
+  readonly lessons: readonly DayLesson[];
+}
+export interface Done {
+  readonly ok: true;
+}

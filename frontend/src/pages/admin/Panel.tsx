@@ -1,0 +1,70 @@
+import { useEffect, useState } from "react";
+import type { Me, Meta } from "../../events/api/types";
+import { AccountsTab } from "./accounts/AccountsTab";
+import { AttendanceTab } from "./attendance/AttendanceTab";
+import { CoursesTab } from "./courses/CoursesTab";
+import { PeopleTab } from "./people/PeopleTab";
+import { SayCard } from "./say/SayCard";
+
+type Tab = "people" | "courses" | "attendance" | "accounts";
+const TABS: readonly { readonly name: Tab; readonly text: string; readonly admin: boolean }[] = [
+  { name: "people", text: "Люди", admin: true },
+  { name: "courses", text: "Курсы", admin: false },
+  { name: "attendance", text: "Посещаемость", admin: false },
+  { name: "accounts", text: "Аккаунты", admin: true },
+];
+
+/** The tabs are all in the page, hidden but one: filters, an open form, a group's list outlive a change of tab. Each
+ *  opening (a press on the chosen one too) is a visit, and a visit reads anew. */
+export function Panel({ me, meta }: { me: Me; meta: Meta }) {
+  const admin = me.account.role === "admin",
+    first: Tab = admin ? "people" : "attendance";
+  const [tab, setTab] = useState<Tab>(first),
+    [visits, setVisits] = useState<Readonly<Record<Tab, number>>>({
+      people: 0,
+      courses: 0,
+      attendance: 0,
+      accounts: 0,
+      [first]: 1,
+    });
+  // (each tab has its own colour; it stays after the way out)
+  useEffect(() => {
+    document.body.dataset.tab = tab;
+  }, [tab]);
+  function open(name: Tab): void {
+    setTab(name);
+    setVisits(v => ({ ...v, [name]: v[name] + 1 }));
+  }
+
+  const bodies: Record<Tab, React.ReactNode> = {
+    people: <PeopleTab visit={visits.people} meta={meta} />,
+    courses: <CoursesTab visit={visits.courses} />,
+    attendance: <AttendanceTab visit={visits.attendance} />,
+    accounts: <AccountsTab visit={visits.accounts} meta={meta} meId={me.account.id} />,
+  };
+  const mine = TABS.filter(t => admin || !t.admin);
+  return (
+    <section id="panel">
+      <SayCard admin={admin} meta={meta} />
+      <nav className="tabs" role="tablist">
+        {mine.map(t => (
+          <button
+            key={t.name}
+            type="button"
+            role="tab"
+            data-tab={t.name}
+            aria-selected={t.name === tab}
+            onClick={() => open(t.name)}
+          >
+            {t.text}
+          </button>
+        ))}
+      </nav>
+      {mine.map(t => (
+        <section key={t.name} className="tab" data-tab={t.name} hidden={t.name !== tab}>
+          {bodies[t.name]}
+        </section>
+      ))}
+    </section>
+  );
+}

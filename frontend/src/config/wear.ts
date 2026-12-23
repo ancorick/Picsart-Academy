@@ -1,0 +1,316 @@
+// What the white robots can wear: 53 things, each pictures of its own laid over the robot's (public/piecesV2/wear), each in
+// five colours; and what everybody on the map has on. What someone wears is a list of "<thing>:<colour>" in the order of
+// `over`: ["jeans:blue", "hoodie:red"]. Pure: the address (?wear=) is read by app/ and passed in (askedWear).
+// A new thing is one line here and its sheets (robots/master3d/tools: wardrobe.py makes its form by its id, layers.py
+// renders it, things_to_site.py packs it).
+
+/** where a thing is worn: one thing to a place */
+export type WearPlace =
+  | "feet" | "bottom" | "top" | "necklace" | "tie" | "bag" | "back" | "hands" | "wrists" | "bracelets"
+  | "eyes" | "head" | "earrings" | "ears" | "above";
+export type ColorId =
+  | "black" | "white" | "violet" | "red" | "sky" | "blue" | "grey" | "burgundy" | "navy" | "gold" | "silver" | "rose"
+  | "yellow" | "pink" | "green" | "orange" | "beige" | "khaki" | "brown" | "cream" | "chestnut" | "blond" | "ginger";
+
+export interface Thing {
+  readonly id: string;
+  readonly name: string;
+  readonly on: WearPlace;
+  /** its turn over the others, the greater the higher; what is much nearer to the eye is seen over it all the same */
+  readonly over: number;
+  /** black, white and three more; the first is the one it is first put on in */
+  readonly colors: readonly ColorId[];
+  /** other places it takes: a tuxedo the trousers' too */
+  readonly also?: readonly WearPlace[];
+  /** places it is not worn with: a crown and a hat */
+  readonly not?: readonly WearPlace[];
+  /** nobody is dealt both styles at once; without: goes with any */
+  readonly style?: "street" | "smart";
+  /** nobody is dealt both at once */
+  readonly season?: "winter" | "summer";
+  /** the side it is shown from in the wardrobe; without: from the front */
+  readonly seen?: "front-left" | "front-right" | "back" | "back-left";
+  /** a top with a hood: a chain goes in under it */
+  readonly hood?: boolean;
+  /** headphones sink into it, not go in under it */
+  readonly hair?: boolean;
+  /** who has it on stands higher by so many of the picture's pixels (wheels) */
+  readonly lift?: number;
+  /** how much rarer than the others of its place it is dealt; 1: as they are */
+  readonly rare?: number;
+  /** its own shades of the colours; "*1.15": so much lighter still, for white metal */
+  readonly tint?: Readonly<Partial<Record<ColorId, string>>>;
+  /** the shade of what is painted in another colour (a deer, a number, a lit sole), by its colour; "": with any other */
+  readonly second?: Readonly<Partial<Record<ColorId | "", string>>>;
+  /** the tops it is dealt with ("": with none on); in the wardrobe it goes with any */
+  readonly with?: readonly string[];
+}
+
+// prettier-ignore
+export const WEAR: readonly Thing[] = [
+  { id: "sneakers", name: "Кроссовки", on: "feet", over: 10, colors: ["red", "blue", "violet", "black", "white"], style: "street" },
+  { id: "keds", name: "Кеды", on: "feet", over: 10, colors: ["red", "blue", "green", "black", "white"], style: "street" },
+  { id: "lights", name: "Кроссовки с подсветкой", on: "feet", over: 10, colors: ["sky", "pink", "violet", "black", "white"], style: "street", second: { black: "#3fc4ff", white: "#3fc4ff", sky: "#3fb4ff", pink: "#ff5fa8", violet: "#9a62ff" } },
+  { id: "rollers", name: "Ролики", on: "feet", over: 10, colors: ["pink", "violet", "sky", "black", "white"], style: "street", lift: 20, rare: 0.4 },
+  { id: "shoes", name: "Туфли", on: "feet", over: 10, colors: ["brown", "burgundy", "grey", "black", "white"], style: "smart", tint: { grey: "#6d717b" } },
+  { id: "winter-boots", name: "Зимние ботинки", on: "feet", over: 10, colors: ["brown", "beige", "burgundy", "black", "white"], season: "winter" },
+  { id: "rain-boots", name: "Резиновые сапоги", on: "feet", over: 10, colors: ["yellow", "green", "red", "black", "white"], style: "street", rare: 0.5 },
+  { id: "cowboy-boots", name: "Ковбойские сапоги", on: "feet", over: 10, colors: ["brown", "beige", "burgundy", "black", "white"], style: "street", rare: 0.5 },
+  { id: "sandals", name: "Сандалии", on: "feet", over: 10, colors: ["brown", "blue", "beige", "black", "white"], style: "street", rare: 0.6, season: "summer" },
+  { id: "bunnies", name: "Тапочки-зайцы", on: "feet", over: 10, colors: ["pink", "grey", "sky", "black", "white"], style: "street", rare: 0.4 },
+  { id: "jeans", name: "Джинсы", on: "bottom", over: 20, colors: ["blue", "sky", "grey", "black", "white"], style: "street", tint: { blue: "#3a5896", sky: "#86acd8", grey: "#7c818c" } },
+  { id: "cargo", name: "Карго", on: "bottom", over: 20, colors: ["khaki", "beige", "grey", "black", "white"], style: "street" },
+  { id: "shorts", name: "Шорты", on: "bottom", over: 20, colors: ["blue", "beige", "red", "black", "white"], style: "street", season: "summer" },
+  { id: "trousers", name: "Классические брюки", on: "bottom", over: 20, colors: ["grey", "navy", "brown", "black", "white"], style: "smart", tint: { grey: "#6d717b", brown: "#6b4a38" } },
+  { id: "skirt", name: "Юбка в складку", on: "bottom", over: 20, colors: ["pink", "red", "violet", "black", "white"] },
+  { id: "overalls", name: "Полукомбинезон", on: "bottom", over: 35, colors: ["blue", "yellow", "green", "black", "white"], style: "street", tint: { blue: "#3a5896" }, with: ["", "tee", "sweatshirt", "shirt"] },
+  { id: "tee", name: "Футболка", on: "top", over: 30, colors: ["violet", "yellow", "pink", "black", "white"], style: "street" },
+  { id: "hoodie", name: "Худи", on: "top", over: 30, colors: ["violet", "red", "sky", "black", "white"], style: "street", hood: true },
+  { id: "sweatshirt", name: "Свитшот", on: "top", over: 30, colors: ["grey", "green", "beige", "black", "white"], style: "street" },
+  { id: "shirt", name: "Рубашка в клетку", on: "top", over: 30, colors: ["red", "blue", "green", "black", "white"] },
+  { id: "bomber", name: "Бомбер", on: "top", over: 30, colors: ["khaki", "blue", "red", "black", "white"], style: "street" },
+  { id: "denim-jacket", name: "Джинсовая куртка", on: "top", over: 30, colors: ["blue", "sky", "grey", "black", "white"], style: "street", tint: { blue: "#3a5896", sky: "#86acd8", grey: "#7c818c" } },
+  { id: "deer-sweater", name: "Новогодний свитер", on: "top", over: 30, colors: ["red", "green", "blue", "black", "white"], rare: 0.5, second: { "": "#ececf0", white: "#c8323a" }, season: "winter" },
+  { id: "jersey", name: "Баскетбольная майка", on: "top", over: 30, colors: ["violet", "orange", "blue", "black", "white"], style: "street", second: { "": "#ececf0", white: "#5b3fb0" }, season: "summer" },
+  { id: "tuxedo", name: "Смокинг", on: "top", over: 30, also: ["bottom"], colors: ["black", "white", "burgundy", "navy", "violet"], style: "smart" },
+  { id: "necklace", name: "Тонкая цепочка", on: "necklace", over: 40, colors: ["gold", "silver", "rose", "black", "white"], tint: { black: "#4a4c56", white: "#ffffff*1.15" } },
+  { id: "chain", name: "Цепь PA", on: "necklace", over: 40, colors: ["gold", "silver", "violet", "black", "white"], style: "street", tint: { black: "#4a4c56", white: "#ffffff*1.15" } },
+  { id: "heart", name: "Кулон-сердце", on: "necklace", over: 40, colors: ["red", "gold", "pink", "black", "white"] },
+  { id: "pearls", name: "Жемчуг", on: "necklace", over: 40, colors: ["cream", "pink", "sky", "black", "white"], style: "smart" },
+  { id: "scarf", name: "Шарф", on: "tie", over: 50, colors: ["red", "green", "violet", "black", "white"], season: "winter" },
+  { id: "tie", name: "Галстук", on: "tie", over: 50, colors: ["red", "blue", "burgundy", "black", "white"], style: "smart", with: ["shirt"] },
+  { id: "bag", name: "Сумка через плечо", on: "bag", over: 60, colors: ["brown", "beige", "green", "black", "white"] },
+  { id: "backpack", name: "Рюкзак", on: "back", over: 62, colors: ["violet", "yellow", "blue", "black", "white"], style: "street", seen: "back-left" },
+  { id: "wings", name: "Крылья", on: "back", over: 62, colors: ["gold", "sky", "pink", "black", "white"], rare: 0.35, seen: "back" },
+  { id: "gloves", name: "Перчатки", on: "hands", over: 66, colors: ["red", "blue", "brown", "black", "white"], season: "winter" },
+  { id: "watch", name: "Умные часы", on: "wrists", over: 70, colors: ["silver", "pink", "blue", "black", "white"], seen: "front-left" },
+  { id: "bracelets", name: "Браслеты", on: "bracelets", over: 72, colors: ["gold", "silver", "violet", "black", "white"], tint: { black: "#4a4c56", white: "#ffffff*1.15" }, seen: "front-right" },
+  { id: "glasses", name: "Круглые очки", on: "eyes", over: 80, colors: ["gold", "red", "blue", "black", "white"], tint: { black: "#4a4c56", white: "#ffffff*1.15" } },
+  { id: "sunglasses", name: "Солнцезащитные очки", on: "eyes", over: 80, colors: ["gold", "red", "violet", "black", "white"], tint: { black: "#4a4c56" }, style: "street", season: "summer" },
+  { id: "cap", name: "Кепка", on: "head", over: 90, colors: ["red", "blue", "violet", "black", "white"], style: "street" },
+  { id: "beanie", name: "Шапка с помпоном", on: "head", over: 90, colors: ["red", "yellow", "sky", "black", "white"], style: "street", season: "winter" },
+  { id: "panama", name: "Панама", on: "head", over: 90, colors: ["beige", "khaki", "pink", "black", "white"], style: "street", season: "summer" },
+  { id: "beret", name: "Берет", on: "head", over: 90, colors: ["red", "burgundy", "blue", "black", "white"] },
+  { id: "graduate", name: "Шапочка выпускника", on: "head", over: 90, colors: ["violet", "blue", "burgundy", "black", "white"], rare: 0.4 },
+  { id: "santa", name: "Колпак Санты", on: "head", over: 90, colors: ["red", "green", "blue", "black", "white"], rare: 0.5, season: "winter" },
+  { id: "cat-ears", name: "Кошачьи ушки", on: "head", over: 90, colors: ["pink", "violet", "grey", "black", "white"], style: "street", rare: 0.5 },
+  { id: "bangs", name: "Причёска с чёлкой", on: "head", over: 90, colors: ["chestnut", "blond", "pink", "black", "white"], hair: true },
+  { id: "curls", name: "Кудри", on: "head", over: 90, colors: ["chestnut", "ginger", "violet", "black", "white"], hair: true },
+  { id: "hoops", name: "Серьги-кольца", on: "earrings", over: 95, not: ["ears"], colors: ["gold", "silver", "rose", "black", "white"], tint: { black: "#4a4c56", white: "#ffffff*1.15" } },
+  { id: "headphones", name: "Наушники", on: "ears", over: 100, colors: ["black", "white", "burgundy", "navy", "violet"] },
+  { id: "crown", name: "Корона", on: "above", over: 110, not: ["head"], colors: ["gold", "silver", "rose", "black", "white"], rare: 0.4, tint: { black: "#4a4c56", white: "#ffffff*1.15" } },
+  { id: "halo", name: "Нимб", on: "above", over: 110, colors: ["gold", "sky", "pink", "black", "white"], rare: 0.4 },
+  { id: "star", name: "Звезда на антенне", on: "above", over: 110, colors: ["gold", "red", "sky", "black", "white"], rare: 0.6 },
+];
+
+/** The colours by name: what it is called (of a thing: «Худи, красный»), and its shade. */
+export const COLORS: Readonly<Record<ColorId, readonly [name: string, shade: string]>> = {
+  black: ["чёрный", "#2a2a30"],
+  white: ["белый", "#e2e2e7"],
+  violet: ["фиолетовый", "#7048c8"],
+  red: ["красный", "#d62d34"],
+  sky: ["голубой", "#63aee6"],
+  blue: ["синий", "#2f5cc4"],
+  grey: ["серый", "#8b8f99"],
+  burgundy: ["бордовый", "#801a32"],
+  navy: ["тёмно-синий", "#25315f"],
+  gold: ["золото", "#ffc45a"],
+  silver: ["серебро", "#cdcfd6"],
+  rose: ["розовое золото", "#f2a893"],
+  yellow: ["жёлтый", "#f3c02c"],
+  pink: ["розовый", "#f07fb0"],
+  green: ["зелёный", "#2f8f57"],
+  orange: ["оранжевый", "#ee7a26"],
+  beige: ["бежевый", "#d9c09a"],
+  khaki: ["хаки", "#767a4e"],
+  brown: ["коричневый", "#7d5136"],
+  cream: ["кремовый", "#f3e8d2"],
+  chestnut: ["каштановый", "#6e4229"],
+  blond: ["блонд", "#e8c47c"],
+  ginger: ["рыжий", "#c4622a"],
+};
+/** The wardrobe's shelves: a tab, its name, the places on it with their headings ("": none). */
+// prettier-ignore
+export const SHELVES: readonly (readonly [id: string, name: string, places: readonly (readonly [place: WearPlace, heading: string])[]])[] = [
+  ["clothes", "Одежда", [["top", "Верх"], ["bottom", "Низ"], ["feet", "Обувь"]]],
+  ["extras", "Аксессуары", [["eyes", ""], ["ears", ""], ["back", ""], ["bag", ""], ["tie", ""], ["wrists", ""], ["hands", ""]]],
+  ["head", "Голова", [["head", ""]]],
+  ["jewels", "Украшения", [["necklace", ""], ["earrings", ""], ["bracelets", ""], ["above", ""]]],
+];
+/** Things on the head lie over one another by their turn alone, whatever is nearer (but the headphones). */
+export const ON_HEAD: readonly WearPlace[] = ["eyes", "head", "earrings"];
+
+const INDEX: ReadonlyMap<string, number> = new Map(WEAR.map((t, k) => [t.id, k]));
+/** A thing's number in WEAR, which is its row in the scene's textures; -1: no such thing. */
+export const wearIndex = (id: string): number => INDEX.get(id) ?? -1;
+/** A colour's number among the thing's five; one it has not: the first, as when it is put on. */
+export const colorIndex = (t: Thing, color: string): number => Math.max(0, (t.colors as readonly string[]).indexOf(color));
+
+/** A thing with the colour it is worn in. */
+export interface Worn {
+  readonly t: Thing;
+  readonly id: string;
+  readonly color: ColorId;
+}
+/** "hoodie:red" -> its thing and its colour (an unknown one: its first); null: no such thing. */
+export function partsOf(w: string): Worn | null {
+  const [id, c = ""] = w.split(":"),
+    t = WEAR[wearIndex(id)];
+  return t ? { t, id, color: t.colors[colorIndex(t, c)] } : null;
+}
+/** The shade a thing's colour has: "#rrggbb", or "#rrggbb*1.15". */
+export const shadeOf = (t: Thing, color: ColorId): string => t.tint?.[color] || COLORS[color][1];
+/** The shade of its second paint with that colour. */
+export const secondOf = (t: Thing, color: ColorId): string => t.second?.[color] || t.second?.[""] || "#ececf0";
+/** A shade as light: linear r, g, b, 1 for white; over 1 for "*1.15". Single precision: so were the old page's tables. */
+export function linearOf(shade: string): [r: number, g: number, b: number] {
+  const [hex, more = "1"] = shade.split("*"),
+    one = (k: number): number => {
+      const v = parseInt(hex.slice(k, k + 2), 16) / 255;
+      return Math.fround(v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * Number(more);
+    };
+  return [one(1), one(3), one(5)];
+}
+
+const takes = (t: Thing): readonly WearPlace[] => (t.also ? [t.on, ...t.also] : [t.on]);
+/** Can the two be on at once? */
+export const goTogether = (a: Thing, b: Thing): boolean =>
+  !takes(a).some((p) => takes(b).includes(p) || b.not?.includes(p)) && !takes(b).some((p) => a.not?.includes(p));
+
+/** What is on with `w` put on too, as a new list: what cannot be worn with it comes off. */
+export function putOn(worn: readonly string[], w: string): string[] {
+  const p = partsOf(w);
+  if (!p) return [...worn];
+  const rest = worn.map(partsOf).filter((q) => q !== null && goTogether(q.t, p.t)) as Worn[];
+  return [...rest, p].sort((a, b) => a.t.over - b.t.over).map((q) => `${q.id}:${q.color}`);
+}
+/** A list from anywhere (the page's address, what the browser kept), as it can be worn: of two that do not go together the later. */
+export const asWorn = (list: readonly string[]): string[] => list.reduce<string[]>(putOn, []);
+/**
+ * What ?wear= dresses everybody in, by the value the address gives. Not there (null): their own looks. There and empty: [],
+ * in nothing: test the answer for null, never for its length.
+ */
+export const askedWear = (value: string | null): string[] | null => (value === null ? null : asWorn(value.split(",")));
+
+// prettier-ignore
+const WHOLE: readonly (readonly [string, readonly string[]])[] = [
+  ["Без вещей", []],
+  ["Каждый день", ["sneakers:white", "jeans:blue", "hoodie:violet"]],
+  ["Picsart Academy", ["keds:white", "jeans:black", "tee:violet", "backpack:violet"]],
+  ["Рэпер", ["lights:black", "cargo:black", "bomber:black", "chain:gold", "sunglasses:gold", "cap:red"]],
+  ["Программист", ["bunnies:grey", "jeans:grey", "sweatshirt:grey", "glasses:black", "headphones:white"]],
+  ["Вечерний", ["shoes:black", "tuxedo:black"]],
+  ["Профессор", ["shoes:brown", "trousers:brown", "shirt:blue", "tie:burgundy", "glasses:gold"]],
+  ["Выпускник", ["shoes:black", "trousers:navy", "shirt:white", "tie:blue", "graduate:blue"]],
+  ["Баскетболист", ["sneakers:red", "shorts:red", "jersey:orange", "headphones:black"]],
+  ["Ковбой", ["cowboy-boots:brown", "jeans:blue", "shirt:red", "bag:brown", "panama:beige"]],
+  ["Новый год", ["winter-boots:brown", "jeans:blue", "deer-sweater:red", "scarf:green", "santa:red"]],
+  ["Зимняя прогулка", ["winter-boots:beige", "cargo:khaki", "denim-jacket:blue", "scarf:red", "gloves:red", "beanie:yellow"]],
+  ["Дождливый день", ["rain-boots:yellow", "overalls:blue", "sweatshirt:beige"]],
+  ["Каникулы", ["sandals:brown", "shorts:beige", "tee:yellow", "sunglasses:red", "panama:pink"]],
+  ["На роликах", ["rollers:pink", "skirt:pink", "tee:white", "cat-ears:pink", "bracelets:silver"]],
+  ["Рокер", ["keds:black", "jeans:black", "tee:black", "necklace:silver", "bangs:black", "hoops:silver"]],
+  ["Диско", ["lights:pink", "trousers:white", "shirt:black", "sunglasses:violet", "curls:chestnut", "heart:gold"]],
+  ["Художник", ["shoes:burgundy", "cargo:beige", "sweatshirt:black", "bag:beige", "beret:red"]],
+  ["Ангел", ["sandals:white", "wings:white", "halo:gold", "pearls:cream"]],
+  ["Король", ["shoes:black", "tuxedo:burgundy", "pearls:cream", "crown:gold"]],
+  ["Звезда", ["lights:white", "tuxedo:violet", "star:gold", "watch:silver"]],
+];
+/** Whole looks, for the wardrobe's first tab. */
+export const LOOKS: readonly (readonly [name: string, wear: readonly string[]])[] = WHOLE.map(([name, list]) => [name, asWorn(list)]);
+
+// ---------- what people on the map have on ----------
+// Everyone their own look, dealt by their seat's id: the same at every visit, so the order of the rolls below is data. One
+// to four things of one style and one season which can be worn together, their colours quiet but for one, which others of
+// them may repeat. A floor's people are dealt from a part of the things only (POOL: so many of a place): each thing's
+// pictures are some 250 KB, and a phone loads those of the floor it shows.
+type ByPlace = Readonly<Partial<Record<WearPlace, number>>>;
+const CHANCE: ByPlace = { top: 0.82, bottom: 0.68, feet: 0.6, eyes: 0.2, head: 0.34, ears: 0.16, necklace: 0.14, back: 0.12 },
+  /** (a place not named above) */
+  RARE = 0.07,
+  MOST = 4,
+  POOL: ByPlace = { top: 4, bottom: 3, feet: 3, head: 2, eyes: 1, ears: 1, necklace: 1 },
+  /** (of the places not named there: so many things in all) */
+  ODD = 2,
+  /** one hides the other */
+  NEVER: readonly (readonly WearPlace[])[] = [["necklace", "tie"], ["back", "bag"], ["hands", "wrists"], ["hands", "bracelets"], ["head", "above"]],
+  QUIET: readonly ColorId[] = ["black", "white", "grey", "navy", "blue"],
+  METAL: readonly ColorId[] = ["gold", "silver"];
+type Roll = () => number;
+function dice(seed: string): Roll {
+  let h = 2166136261;
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909);
+    h = (h + 0x6d2b79f5) | 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+}
+const one = <T>(a: readonly T[], roll: Roll): T => a[Math.floor(roll() * a.length)];
+const chanceOf = (p: WearPlace): number => CHANCE[p] ?? RARE;
+/** One of the things, the rare ones seldom. */
+function thingOf(a: readonly Thing[], roll: Roll): Thing {
+  let k = roll() * a.reduce((n, t) => n + (t.rare ?? 1), 0);
+  return a.find((t) => (k -= t.rare ?? 1) < 0) ?? a[a.length - 1];
+}
+/** The things a floor's people are dealt from. */
+export function poolOf(floor: number): Thing[] {
+  const roll = dice(`floor ${floor}`),
+    // (the smart ones' suit, and what they have with it)
+    pool = ["tuxedo", "shoes"].map((id) => WEAR[wearIndex(id)]);
+  const take = (from: readonly Thing[], n: number): void => {
+    for (let left = from.filter((t) => !pool.includes(t)); n > 0 && left.length; n--) {
+      const t = thingOf(left, roll);
+      pool.push(t);
+      left = left.filter((x) => x !== t);
+    }
+  };
+  for (const [p, n] of Object.entries(POOL)) take(WEAR.filter((t) => t.on === p), n - pool.filter((t) => t.on === p).length);
+  take(
+    WEAR.filter((t) => !(t.on in POOL) && (!t.with || t.with.some((id) => !id || pool.some((x) => x.id === id)))),
+    ODD,
+  );
+  return pool;
+}
+/** Somebody's look by their seed, `${born}/${id}`; `from`: what it is dealt from, the pool of the floor they were born on. */
+export function lookOf(seed: string, from: readonly Thing[] = WEAR): string[] {
+  const roll = dice(seed),
+    style = roll() < 0.18 ? "smart" : "street",
+    season = roll() < 0.5 ? "winter" : "summer",
+    fits = from.filter((t) => (!t.style || t.style === style) && (!t.season || t.season === season)),
+    places = [...new Set(fits.map((t) => t.on))].sort((a, b) => chanceOf(b) - chanceOf(a));
+  roll(); // (a roll of a rule long gone: without it everybody would change their clothes)
+  let worn: string[] = [];
+  let loud: ColorId | null = null;
+  const suits = (t: Thing): boolean => {
+    const on = worn.flatMap((w) => partsOf(w)?.t ?? []),
+      top = on.find((x) => x.on === "top")?.id ?? "";
+    return (
+      on.every((x) => goTogether(x, t) && !NEVER.some((n) => n.includes(x.on) && n.includes(t.on) && x.on !== t.on)) &&
+      (!t.with || t.with.includes(top))
+    );
+  };
+  const add = (t: Thing | undefined): void => {
+    if (!t) return;
+    const calm = t.colors.filter((c) => QUIET.includes(c)),
+      rest = t.colors.filter((c) => !QUIET.includes(c) && !METAL.includes(c)),
+      metal = METAL.includes(t.colors[0]);
+    let c: ColorId;
+    // (a black suit, blue jeans, a gold chain, brown hair: what a thing is mostly seen in)
+    if (roll() < (t.hair ? 0.6 : 0.4) && (metal || t.hair || calm.includes(t.colors[0]))) c = t.colors[0];
+    else if (!loud && rest.length && (roll() < 0.75 || !calm.length)) c = loud = one(rest, roll);
+    else if (loud && t.colors.includes(loud) && roll() < 0.35) c = loud;
+    else if (metal) c = one([...t.colors.filter((k) => METAL.includes(k)), ...calm], roll);
+    else c = one(calm.length ? calm : t.colors, roll);
+    worn = putOn(worn, `${t.id}:${c}`);
+  };
+  // (the smart one always has its suit, or its trousers)
+  if (style === "smart") add(one(fits.filter((t) => t.style === "smart" && (t.on === "top" || t.on === "bottom")), roll));
+  for (const p of places) {
+    if (worn.length >= MOST) break;
+    const here = fits.filter((t) => t.on === p && suits(t));
+    if (here.length && roll() < chanceOf(p)) add(thingOf(here, roll));
+  }
+  if (!worn.length) add(one(fits.filter((t) => t.on === "top"), roll));
+  return worn;
+}

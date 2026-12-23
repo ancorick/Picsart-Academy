@@ -1,4 +1,4 @@
-"""The wardrobe: geometry of the things of wear.js made after the tuxedo and the headphones (wear.py, which runs these too),
+"""The wardrobe: geometry of the things of wear.ts made after the tuxedo and the headphones (wear.py, which runs these too),
 numpy only, on the forms of geo.py: what they are made with. The things are in modules by category (tops, bottoms, shoes,
 extras, hats, jewels). Each function is named by its thing's id ("-" as "_") and returns {part: (mesh, on, material, side)}
 as wear.py's do ('_tuck': the hem of what hides the legs, walk.py); on may also be 'Leg' (a shoe: goes with the leg's own bending, a mirrored copy on the other with side 1) and

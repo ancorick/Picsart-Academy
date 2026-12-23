@@ -53,7 +53,7 @@ def sheet(tiles, path, pad=12, head=34):
 
 
 def three_quarter(a, b):
-    sp = Image.open(os.path.join(HERE, "..", "frontend", "piecesV2", "analyst-idle.webp")).convert("RGBA")
+    sp = Image.open(os.path.join(HERE, "..", "frontend", "public", "piecesV2", "analyst-idle.webp")).convert("RGBA")
     cam = json.load(open(os.path.join(HERE, "robot_params.json"), encoding="utf-8"))["camera"]["three_quarter"]
     pad, k = cam["pad_px"], cam["k"]
     canvas = Image.new("RGBA", (sp.width + 2 * pad, sp.height + 2 * pad), (0, 0, 0, 0))

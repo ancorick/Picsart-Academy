@@ -1,7 +1,7 @@
 # robots/: where the robots of the map come from
 
-The 3D models, the scripts and the agreed pictures behind `frontend/piecesV2/master3d-*.webp` (the white robot) and
-`frontend/piecesV2/wear/` (its 53 things). Nothing here is needed to run or publish the site.
+The 3D models, the scripts and the agreed pictures behind `frontend/public/piecesV2/master3d-*.webp` (the white robot) and
+`frontend/public/piecesV2/wear/` (its 53 things). Nothing here is needed to run or publish the site.
 
 | Folder | What it is |
 | --- | --- |
@@ -18,10 +18,12 @@ numpy and Pillow, and Blender 5.3, from `robots/master3d`:
    `blender -b robot_master.blend --python tools/layers.py -- robot`, then `-- depth`, then `-- passes <ids>`.
    `-- robot` makes the robot alone sitting and with a cup; alone standing and walking (`renders/walk/frames`, 72 of the
    88) it was made from the open Blender: `frames("walk/frames")` of `tools/walk.py`, once `scene.py` has built the studio
-3. the site's sheets: `python tools/things_to_site.py <ids>`
+3. the site's sheets: `python tools/things_to_site.py <ids>` (the list of the things: `frontend/src/config/wear.ts`)
 
 `master3d/renders/wear/box.json` is kept: it says where the robot's pictures were cut, and nothing writes it as it is any
-more. The map and the walk's preview on one address: `node robots/master3d/tools/serve.mjs`, then http://127.0.0.1:5173/.
+more. The built site (`npm run build` in `frontend/` first, and again after new pictures) on one address:
+`node robots/master3d/tools/serve.mjs`, then http://127.0.0.1:5173/. The walk's preview there (`/walk/`) is of the old
+version's scripts and does not run with the new site.
 
 `tripo/t03.py` reads a 225 MB scene that is not kept. Put together again: `Tripo.Work` from `versions/t01/t01.blend`, the
 collection Robot of `robot_analyst.blend` as "v23 reference (head for B)", then `build_all()` of `tripo/build.py`.

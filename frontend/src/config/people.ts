@@ -1,0 +1,11 @@
+// Who is in the building besides the plan's students and teachers.
+
+/** The floor's workers: a cleaner, a repairman and a robot about the floor: [the old drawn picture, the trade shown]. */
+export const WORKERS: readonly (readonly [picture: string, trade: string])[] = [
+  ["friday-cleanup", "Клинер"],
+  ["incident-check", "Техник"],
+  ["master", "Робот"],
+];
+export const WORKER_COLOR = "#94a3b8";
+/** the visitor's own person's colour */
+export const ME_COLOR = "#6366f1";

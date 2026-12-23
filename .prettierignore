@@ -1,14 +1,18 @@
 node_modules/
+dist/
+tools/out/
 backend/data/
-tools/check-out/
+frontend/public/
 docs/
-screenshots/
-frontend/piecesV2/
-frontend/v2/gl/three.min.js
 package-lock.json
+# numbers written by the tools (npm run golden)
+**/golden/
+golden.json
 # the pages and the texts are kept as written
 *.html
 *.md
+# the old version has its own rules, the robots' scripts are kept as written
+vanilla/
 robots/
 # (a local tool's cache)
 .impeccable/

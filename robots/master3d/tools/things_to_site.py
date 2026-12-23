@@ -1,4 +1,4 @@
-"""The renders of the things (layers.py passes, renders/wear2/<id>) -> the site's sheets, frontend/piecesV2/wear:
+"""The renders of the things (layers.py passes, renders/wear2/<id>) -> the site's sheets, frontend/public/piecesV2/wear:
   <id>.json          where each frame's pieces lie in the sheets, and where they go on the robot's picture
   <id>-s.webp        every frame at half the size: what the map shows
   <id>-stand.webp    standing, the eight sides at the whole size: the wardrobe
@@ -7,7 +7,7 @@ A thing has no colour of its own in them. For every pixel of a frame there is
   its shine: how it looks painted black (its lights stay), what is not painted as it is, its soft shadow on the robot, all
              with its share of the pixel as alpha, worked out so that laid over the robot's picture in sRGB it gives the render;
   its paint: how much light a paint of 1 adds there, in linear light: from the grey render less the black one;
-  its second paint, where it has one (a deer, a number, a lit sole: wear.js, second), the same for that colour;
+  its second paint, where it has one (a deer, a number, a lit sole: wear.ts, second), the same for that colour;
   its depth: how near it is, the robot's own where there is only its shadow: what lies over what, whatever the side.
 The site (v2/dress.js) and `dressed` here put them together: shine + colour x paint + second colour x second paint.
 Run: python tools/things_to_site.py [id ...]"""
@@ -18,7 +18,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from wear import things, LIST
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); F = os.path.join(os.path.dirname(os.path.dirname(R)), 'frontend')
-W, S, OUT = os.path.join(R, 'renders', 'wear2'), os.path.join(R, 'renders', 'walk', 'frames'), os.path.join(F, 'piecesV2', 'wear')
+W, S, OUT = os.path.join(R, 'renders', 'wear2'), os.path.join(R, 'renders', 'walk', 'frames'), os.path.join(F, 'public', 'piecesV2', 'wear')
 SIDES = ['front', 'front-right', 'right', 'back-right', 'back', 'back-left', 'left', 'front-left']; DIAG = SIDES[1::2]
 FRAMES = [(d, k) for d in SIDES for k in ('stand', *map(str, range(8)), 'coffee', *(('sit', 'sofa') if d in DIAG else ()))]
 NEUTRAL = .5
@@ -150,7 +150,7 @@ def keep_of(t, u, behind):
 
 def dressed(d, k, wear, small=False):
     """wear: [(id, (r, g, b))] in the list's order (r, g, b, r, g, b: its second colour too) -> (picture premultiplied, its corner on the robot's picture)"""
-    n = name(d, k); b = np.asarray(Image.open(os.path.join(F, 'piecesV2', f'master3d-{n}.webp')).convert('RGBA')).astype(np.float32) / 255; b = b.copy(); b[..., :3] *= b[..., 3:]
+    n = name(d, k); b = np.asarray(Image.open(os.path.join(F, 'public', 'piecesV2', f'master3d-{n}.webp')).convert('RGBA')).astype(np.float32) / 255; b = b.copy(); b[..., :3] *= b[..., 3:]
     if small: b = np.pad(b, ((0, b.shape[0] % 2), (0, b.shape[1] % 2), (0, 0))); b = b.reshape(b.shape[0] // 2, 2, b.shape[1] // 2, 2, 4).mean((1, 3))
     L = [(i, c, r) for i, c in wear if (r := sheet_of(i, 'json')['s' if small else 'f'].get(n))]
     x0, y0 = min([0] + [r[0] for *_, r in L]), min([0] + [r[1] for *_, r in L]); x1, y1 = max([b.shape[1]] + [r[0] + r[2] for *_, r in L]), max([b.shape[0]] + [r[1] + r[3] for *_, r in L])

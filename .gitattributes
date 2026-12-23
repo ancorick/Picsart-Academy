@@ -1,6 +1,14 @@
-# The same line endings (LF) on every machine: Prettier checks for them, and Git on Windows would otherwise write CRLF
+# The same line endings (LF) on every machine: Git on Windows would otherwise write CRLF
 * text=auto eol=lf
 *.webp binary
 *.png binary
 *.jpg binary
+*.ico binary
 *.pdf binary
+*.woff2 binary
+*.zip binary
+*.glb binary
+*.blend binary
+*.npy binary
+*.npz binary
+*.db binary

@@ -1,0 +1,3 @@
+{ "from": "// ---------- the admin panel ----------", "to": "// ---------- the schedule: people go to the lessons ----------",
+  "file": "admin.js", "name": "Admin", "title": "the admin panel",
+  "header": "// The admin panel on the map: v1's editor (house-editor.js) per floor, the floor made anew from its items at each\n// change, the item chosen and the one about to be placed outlined over the map. app.js's state: state.js." }

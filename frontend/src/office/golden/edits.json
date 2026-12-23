@@ -1,0 +1,15 @@
+[
+  {"floor":1,"drop":"d59","places":{"gone":[["student-29","aquarium",30.736,7.6,true,true,false,false,false,false,"Student 29","#06B6D4"]],"come":[]},"laptops":178,"objects":314,"walls":{"gone":[],"come":[]}},
+  {"floor":1,"move":["d59",0.3,0],"places":{"gone":[["student-29","aquarium",30.736,7.6,true,true,false,false,false,false,"Student 29","#06B6D4"]],"come":[["desk","aquarium",31.056,7.6,true,true,false,false]]},"laptops":178,"objects":315,"walls":{"gone":[],"come":[]}},
+  {"floor":1,"drop":"d2","places":{"gone":[],"come":[]},"laptops":176,"objects":314,"walls":{"gone":[],"come":[]}},
+  {"floor":1,"drop":"d3","places":{"gone":[["student-47","reception",35.984,15.944,true,true,false,false,false,false,"Student 47","#F59E0B"],["student-48","reception",35.984,17.144,true,true,false,false,false,false,"Student 48","#F59E0B"]],"come":[]},"laptops":178,"objects":314,"walls":{"gone":[],"come":[]}},
+  {"floor":1,"add":{"id":"new","type":"chair","x":18,"y":7.6,"L":0.38,"D":0.38},"places":{"gone":[],"come":[["desk","general",28.8,12.4,false,false,false,false]]},"laptops":178,"objects":316,"walls":{"gone":[],"come":[]}},
+  {"floor":1,"add":{"id":"new","type":"bench","x":20,"y":7.6,"L":1.8,"D":0.4},"places":{"gone":[],"come":[]},"laptops":178,"objects":316,"walls":{"gone":[],"come":[]}},
+  {"floor":1,"add":{"id":"new","type":"white","x":22,"y":10.1,"L":0.12,"D":3,"H":53},"places":{"gone":[],"come":[]},"laptops":178,"objects":316,"walls":{"gone":[],"come":[[35.104,13.76,35.296,18.56,0,2.544,null,null,false,null]]}},
+  {"floor":1,"add":{"id":"new","type":"column","x":27,"y":0.3,"L":0.5,"D":0.5,"H":80},"places":{"gone":[],"come":[]},"laptops":178,"objects":316,"walls":{"gone":[],"come":[[42.8,0.11,43.6,0.88,0,1.6,[0,-1],null,false,null]]}},
+  {"floor":1,"add":{"id":"new","type":"glass","x":26,"y":9,"L":2,"D":0.05,"H":70},"places":{"gone":[],"come":[]},"laptops":178,"objects":316,"walls":{"gone":[],"come":[]}},
+  {"floor":2,"drop":"f2-f160","places":{"gone":[["desk","staff",12.496,5.6992,true,true,false,false]],"come":[]},"laptops":130,"objects":279,"walls":{"gone":[],"come":[]}},
+  {"floor":2,"move":["f2-f160",0.3,0],"places":{"gone":[["desk","staff",12.496,5.6992,true,true,false,false]],"come":[["desk","staff",13.04,5.9392,false,false,false,false]]},"laptops":130,"objects":280,"walls":{"gone":[],"come":[]}},
+  {"floor":2,"drop":"f2-f178","places":{"gone":[["student-48","staff",22.224,5.6992,true,true,false,false,false,false,"Student 48","#94A3B8"]],"come":[]},"laptops":130,"objects":279,"walls":{"gone":[],"come":[]}},
+  {"floor":2,"move":["f2-f178",0.3,0],"places":{"gone":[["student-48","staff",22.224,5.6992,true,true,false,false,false,false,"Student 48","#94A3B8"]],"come":[["desk","staff",22.768,5.9392,false,false,false,false]]},"laptops":130,"objects":280,"walls":{"gone":[],"come":[]}}
+ ]

@@ -1,4 +1,17 @@
 node_modules/
-backend/data/
-.env
+# built, made by the checks
+dist/
+tools/out/
 tools/check-out/
+*.tsbuildinfo
+# the services' own data: people, accounts, the schedule's copies
+/backend/data/
+/vanilla/backend/data/
+# settings and secrets; the examples are kept
+.env
+.env.*
+!.env.example
+*.local
+*.log
+# (a local tool's cache)
+.impeccable/

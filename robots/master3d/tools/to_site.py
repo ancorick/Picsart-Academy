@@ -1,6 +1,6 @@
-"""The renders (twice the site's size) -> the site's pictures, frontend/piecesV2:
-  renders/walk/frames            -> master3d-<direction>-<stand|walk0..7>.webp and their lines of house-pieces.js
-  renders/wear/<id>, <id>.mask   -> master3d-<direction>-<frame>.<id>.webp, a layer for each thing of the list (v2/wear.js)
+"""The renders (twice the site's size) -> the site's pictures, frontend/public/piecesV2:
+  renders/walk/frames            -> master3d-<direction>-<stand|walk0..7>.webp and their numbers for frontend/src/config/robotFrames.ts (printed)
+  renders/wear/<id>, <id>.mask   -> master3d-<direction>-<frame>.<id>.webp, a layer for each thing of the list (wear.ts)
 All the pictures of a direction, the layers too, are cut by one box (each of the poses by its own), so they are of one size and one anchor (the robot's
 point on the floor) is right for all of them; a thing that reaches out makes the box of them all bigger.
 A layer is worked out so that, laid over the robot's picture as a browser lays it (in sRGB, premultiplied), it gives the
@@ -8,9 +8,9 @@ render of the robot in the thing: L = F - (1 - a) B, F the robot in it, B the ro
 the pixel (the mask pass: the robot cuts out what it hides), on the robot round it how much darker the thing's shadow
 makes it, and at the robot's edge against the thing what the edge needs to have no light or dark line.
 Run: python to_site.py
-NOT AS IT STANDS (2026-12-22): it asks for renders/wear/<id> of every thing in v2/wear.js, and the things have been made
+NOT AS IT STANDS (2026-12-22): it asks for renders/wear/<id> of every thing in wear.ts, and the things have been made
 otherwise since (layers.py, things_to_site.py): only the first tuxedo and headphones are there. Before the robot's own
-pictures are made anew: no ids, and each direction's box taken from renders/wear/box.json and house-pieces.js as they are,
+pictures are made anew: no ids, and each direction's box taken from renders/wear/box.json and robotFrames.ts as they are,
 not worked out: another box would shift every thing on the robot."""
 import json, os, re, sys
 from concurrent.futures import ProcessPoolExecutor
@@ -66,10 +66,10 @@ def direction(a):
     assert b[:, 0].min() > 0 and b[:, 1].min() > 0 and b[:, 2].max() < 400 and b[:, 3].max() < 560, d
     x0, y0, x1, y1 = b[:, 0].min() - 1, b[:, 1].min() - 1, b[:, 2].max() + 1, b[:, 3].max() + 1; lines, size = [], {}
     for (k, i), q in im.items():
-        n = f'master3d-{d}-' + ('walk' + k if k.isdigit() else k); p = os.path.join(F, 'piecesV2', n + (f'.{i}' if i else '') + '.webp')
+        n = f'master3d-{d}-' + ('walk' + k if k.isdigit() else k); p = os.path.join(F, 'public', 'piecesV2', n + (f'.{i}' if i else '') + '.webp')
         picture(q).crop((x0, y0, x1, y1)).save(p, quality=92 if i else 90, alpha_quality=100 if i else 95, method=6); size[i] = size.get(i, 0) + os.path.getsize(p)
         # (sitting, the point it is put by is under its feet, wherever they are: its seat is lifted from the floor on the map)
-        if not i: lines.append(re.sub(r'(\d)\.0\b', r'\1', f'  "{n}": {{ anchor: [{at[0] - x0:.1f}, {y1 - y0 - 1 if k in ('sit', 'sofa') else at[1] - y0:.1f}], file: "{n}.webp", h: {y1 - y0}, w: {x1 - x0} }},\n'))
+        if not i: lines.append(re.sub(r'(\d)\.0\b', r'\1', f'{n}: [{at[0] - x0:.1f}, {y1 - y0 - 1 if k in ('sit', 'sofa') else at[1] - y0:.1f}, {x1 - x0}, {y1 - y0}]'))
     return d + ('' if len(KS) > 1 else ' ' + KS[0]), (int(x1 - x0), int(y1 - y0)), lines, size, [int(x0), int(y0)]
 
 
@@ -80,6 +80,6 @@ if __name__ == '__main__':
             print(d, wh); lines += l; box[d] = o
             for i, n in size.items(): total[i] = total.get(i, 0) + n
     json.dump(box, open(os.path.join(W, 'box.json'), 'w'))   # where each direction's box begins (check_layers.py)
-    p = os.path.join(F, 'house-pieces.js'); s = re.sub(r'  "master3d-[^\n]*\n', '', open(p, encoding='utf8', newline='').read()); i = s.index('  "meeting-table"')
-    open(p, 'w', encoding='utf8', newline='').write(s[:i] + ''.join(sorted(lines)) + s[i:])
+    # [ax, ay, w, h] of each picture: put into UPRIGHT and SEATED of frontend/src/config/robotFrames.ts by hand
+    print('\n'.join(sorted(lines)))
     print({(i or 'robot'): f'{n // 1024} KB' for i, n in total.items()})
