@@ -1,3 +1,0 @@
-{ "from": "// ---------- pictures: v1's furniture models and robots ----------", "to": "// ---------- projection: projection.js ----------",
-  "file": "pictures.js", "name": "Pictures", "title": "the pictures: v1's furniture models and robots",
-  "header": "// The pictures: v1's furniture models and the robots, loaded, cut and tinted for the map. app.js's state: state.js." }

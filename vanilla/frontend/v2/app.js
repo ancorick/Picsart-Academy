@@ -34,7 +34,7 @@ import { building, keepFrame, beginBuild, drawLeft } from "./floorbuild.js";
 import { savedItems, NORMAL, wallPieces, PIECE, SKIP_ON_WALL } from "./walls.js";
 import { STOREY, fitX, STRETCH, LOWER_PART, shiftOf, draw, lightNow, setupBuilding, inPart } from "./building.js";
 import { plates, cardBox, goRoom, nameOfPerson, goPerson, lessonsNow, setupNames } from "./names.js";
-import { GRAIN, SEATED_BACKS, setupPaint } from "./paint.js";
+import { GRAIN, setupPaint } from "./paint.js";
 import { exactTurn, currentView, prewarm, bakeSome } from "./view.js";
 import {
   img,
@@ -535,7 +535,6 @@ const buildFloor = createFloorBuilder({
   COLUMN2,
   LANDING,
   EXITS,
-  SEATED_BACKS,
   extrasOf,
   flightOf,
   flightUp,

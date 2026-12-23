@@ -2,7 +2,6 @@ node_modules/
 backend/data/
 tools/check-out/
 docs/
-screenshots/
 frontend/piecesV2/
 frontend/v2/gl/three.min.js
 package-lock.json

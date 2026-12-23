@@ -1,16 +1,14 @@
 // Drawing: the camera's transform, the shapes painted with their textures and grain, the furniture pictures baked
 // and blitted, the robots and what moves on the floor. app.js's state: state.js.
 import { app } from "./state.js";
-import { PIECES } from "../house-pieces.js";
 import { drawVase } from "./vase.js";
 import { screenGlow } from "./life.js";
 import { bakeK } from "./intro.js";
 import { PX, ZPX, ROBOT_H, VC, VS, px, depth } from "./projection.js";
-import { img, avatarOf, picture, personPicture, sized } from "./pictures.js";
-import { LQ } from "./features.js";
+import { img, picture, personPicture, sized } from "./pictures.js";
 import { ringUnder } from "./focus.js";
 import { sceneOf } from "./scenes.js";
-import { masterPose, isWhite } from "./masterwalk.js";
+import { masterPose } from "./masterwalk.js";
 
 // ---------- drawing ----------
 const blot = (() => {
@@ -279,36 +277,9 @@ export function scootOn(L, i, j) {
   for (const s of L.benches || []) if (i > s.b[0] && i < s.b[2] && j > s.b[1] && j < s.b[3]) return s;
   return null;
 }
-// A person sitting with their back to the camera: six of v1's people have a picture of that (sitting, seen from
-// behind); each of the others takes the one of the person most like them from behind (the red helmets, the white heads
-// with headphones, the plain white heads, the rainbow heads; the black hoodie the plain one darkened). They used to
-// take the walkers' back, a plain white robot standing: it stood out from behind its chair and stood on a bench.
-export const SEATED_BACKS = ["checker", "commenter", "joiner", "poster", "reels", "scout"];
-const SEATED_BACK = {
-  ceo: "checker",
-  critic: "checker",
-  developer: "checker",
-  "friday-review": "checker",
-  "layout-reviewer": "checker",
-  qa: "checker",
-  "rule-reviewer": "checker",
-  "text-reviewer": "checker",
-  likes: "commenter",
-  mentions: "commenter",
-  marketer: "commenter",
-  finance: "joiner",
-  "friday-cleanup": "joiner",
-  "incident-check": "joiner",
-  "lead-dev": "joiner",
-  analyst: "scout",
-  "analyst-plain": "scout",
-  "images-reviewer": "scout",
-  learner: "scout",
-  researcher: "scout",
-};
-const SEATED_BACK_FILTER = { "lead-dev": "brightness(0.3)" };
+
 // The floor's workers (floor.js, crowd.js): a cleaner with a broom, a repairman in a hard hat, and a plain white robot
-// about the floor (all of them white robots now, features.js whiteRobots).
+// about the floor (all of them white robots now).
 /** @type {[string, string][]} */
 export const WORKERS = [
   ["friday-cleanup", "Клинер"],
@@ -317,7 +288,7 @@ export const WORKERS = [
 ];
 export const WORKER_COLOR = "#94a3b8";
 // (a white robot: its own pictures, of eight sides and of a walk's moments, masterwalk.js; its sway is in them)
-function drawMaster(rb, t) {
+export function drawRobot(rb, t) {
   const [x, y] = rb.at,
     p = masterPose(rb),
     pic = personPicture(rb, p);
@@ -333,99 +304,6 @@ function drawMaster(rb, t) {
   sceneOf(rb, x, y, t);
   rb.hit = { x, y: y - h / 2, r: h / 2 };
 }
-export function drawRobot(rb, t, q) {
-  if (isWhite(rb)) return drawMaster(rb, t);
-  // a person sitting at a chair faces its table (the chair's own way); one moving along a bench sits on it, facing
-  // its table (scootOn); anyone else stands
-  const desk = rb.sitAt && !rb.moving ? rb.sitAt : rb.scoot || null;
-  const seated = !!desk;
-  const av = avatarOf(rb),
-    sp = av || rb.sprite;
-  let name,
-    flip,
-    lift = 0,
-    h = ROBOT_H,
-    filter = null;
-  const [x, y] = rb.at;
-  if (rb.moving && !rb.scoot) {
-    // the step on screen, from the step on the floor turned with the camera (not from the screen, which moves when panned)
-    const was = rb.was;
-    if (was && was.a === app.cam.a) {
-      const sx = x - was.x,
-        sy = y - was.y;
-      if (sx * sx + sy * sy > 1e-6) {
-        rb.away = sy < 0;
-        rb.right = sx > 0;
-      }
-    }
-    rb.was = { x, y, a: app.cam.a };
-    const k = Math.floor(t * 4) % 2;
-    name = rb.away ? (av ? `${av}-away${k ? 1 : 2}` : "master-back-right") : `${sp}-${k ? "walk1" : "walk2"}`;
-    flip = rb.away ? !rb.right : rb.right;
-    lift = Math.abs(Math.sin(t * 8)) * 1.5;
-  } else {
-    rb.was = null;
-    // which way the seated person looks: v1's flip (the i axis) and back (the minus side), turned with the camera
-    const sFlip = desk ? desk.flip : rb.flip,
-      sBack = desk ? desk.back : rb.back;
-    const dir0 = sFlip ? [sBack ? -1 : 1, 0] : [0, sBack ? -1 : 1];
-    const c = Math.round(Math.cos((q * Math.PI) / 2)),
-      s2 = Math.round(Math.sin((q * Math.PI) / 2));
-    const du = dir0[0] * c - dir0[1] * s2,
-      dv = dir0[0] * s2 + dir0[1] * c;
-    flip = Math.abs(du) > Math.abs(dv);
-    if (seated) {
-      // facing the camera: typing; turned away: sitting seen from behind, their own picture of it or the one of the
-      // person most like them (a front picture there put the laptop they look at behind them, under them)
-      // (on the hall's sofa, facing the camera: sitting at ease, no laptop)
-      if (du + dv > 0) name = desk.sofa && PIECES[`${sp}-sofa`] ? `${sp}-sofa` : `${sp}-typing`;
-      else if (PIECES[`${sp}-back`]) name = `${sp}-back`;
-      else {
-        name = `${SEATED_BACK[rb.sprite] || "joiner"}-back`;
-        filter = SEATED_BACK_FILTER[rb.sprite] || null;
-      }
-      h = ROBOT_H * 0.84;
-      lift = 9;
-    } else name = rb.cup && PIECES[`${sp}-coffee`] ? `${sp}-coffee` : `${sp}-idle`;
-  }
-  // only v1's robots: a pose without its picture (or not loaded yet) shows the person standing, as v1 does, and a
-  // person with no picture at all is not drawn
-  let meta = PIECES[name],
-    pic = meta && picture(name, filter, rb.color);
-  if (!pic) {
-    name = `${sp}-idle`;
-    meta = PIECES[name];
-    pic = meta && picture(name, null, rb.color);
-    h = ROBOT_H;
-    lift = 0;
-  }
-  if (!pic) {
-    rb.hit = null;
-    return;
-  }
-  // (a person sitting: the shadow under them on the seat, not on the floor below, where it lay apart from them on a bench)
-  ringUnder(rb, x, y); // (the person followed: a ring on the floor under them, focus.js)
-  shadowAt(x, seated ? y - lift : y, (seated ? 0.3 : 0.38) * PX, 0.2);
-  if (seated && rb.lap) screenGlow(app.ctx, rb.lap, t);
-  blit(pic, meta, x, y - lift, h / meta.h, flip);
-  // the avatar's halo over the head, floating slowly up and down (each one in its own time)
-  const halo = av && meta.halo && PIECES[`${av}-halo`];
-  if (halo) {
-    const sc = h / meta.h,
-      bob = LQ ? 0 : Math.sin(t * 2.2 + (rb.no || 0)) * 2.4;
-    blit(
-      img[`${av}-halo`],
-      halo,
-      x + (meta.halo[0] - meta.anchor[0]) * sc,
-      y - lift - (meta.anchor[1] - meta.halo[1] + bob) * sc,
-      sc,
-      false,
-    );
-  }
-  sceneOf(rb, x, y, t); // (a small scene of theirs now and then: scenes.js)
-  rb.hit = { x, y: y - h / 2, r: h / 2 };
-}
-
 // The vase is drawn into its own picture about 15 times a second (its flowers sway slowly; a frame only copies the
 // picture), and at once when the camera zooms or turns.
 const vaseCache = { c: document.createElement("canvas"), key: "", at: 0 };

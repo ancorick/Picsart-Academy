@@ -2,7 +2,7 @@
 // which way they look after the camera's turn), each a picture standing upright on the floor where the person stands,
 // facing the screen: the depth buffer then hides what is behind a desk or a wall as it is in the room, with no order
 // worked out. With each, as paint.js's drawRobot draws them: the ring under the one followed (focus.js), the soft
-// shadow, the screen of the laptop they sit at lit before them, the avatar's halo floating over the head, the small
+// shadow, the screen of the laptop they sit at lit before them, the small
 // scene of theirs now and then (gl/scenes.js); all of it lifted for a moment when they hop (taphop.js) or a lesson
 // begins round them (lessonwave.js), on the screen only, as building.js lifts them (their place in depth is kept); in
 // the map's first moments each grows from where they stand at their moment (intro.js, gl/intro.js).
@@ -15,7 +15,6 @@ const V = new URL(import.meta.url).search;
 const [
   THREE,
   { app },
-  { PIECES },
   Pics,
   { scootOn },
   P,
@@ -27,11 +26,10 @@ const [
   Sc,
   In,
   { rel, fpOf },
-  { masterPose, isWhite },
+  { masterPose },
 ] = await Promise.all([
   import(`./three.min.js${V}`),
   import(`../state.js${V}`),
-  import(`../../house-pieces.js${V}`),
   import(`../pictures.js${V}`),
   import(`../paint.js${V}`),
   import(`../projection.js${V}`),
@@ -45,105 +43,13 @@ const [
   import(`../order.js${V}`),
   import(`../masterwalk.js${V}`),
 ]);
-const { ROBOT_H, PX, px } = P,
-  { picture, quarterOf } = Pics,
-  avatarOf = rb => Pics.avatarOf(rb); // (pictures.js sets it once the avatars are made: read off the module)
-
-// (paint.js's: a person sitting with their back to the camera who has no picture of that takes one like them)
-const SEATED_BACK = {
-  ceo: "checker",
-  critic: "checker",
-  developer: "checker",
-  "friday-review": "checker",
-  "layout-reviewer": "checker",
-  qa: "checker",
-  "rule-reviewer": "checker",
-  "text-reviewer": "checker",
-  likes: "commenter",
-  mentions: "commenter",
-  marketer: "commenter",
-  finance: "joiner",
-  "friday-cleanup": "joiner",
-  "incident-check": "joiner",
-  "lead-dev": "joiner",
-  analyst: "scout",
-  "analyst-plain": "scout",
-  "images-reviewer": "scout",
-  learner: "scout",
-  researcher: "scout",
-};
-const SEATED_BACK_FILTER = { "lead-dev": "brightness(0.3)" };
-
-/**
- * The picture of a person now, as paint.js's drawRobot chooses it.
- * @param {any} rb @param {number} t seconds @param {number} q the camera's quarter @param {boolean} off off the screen
- * @returns {{ pic: any, meta: any, h: number, lift: number, flip: boolean, seated: boolean, av: any } | null}
- */
-function poseOf(rb, t, q, off) {
-  if (isWhite(rb)) return masterNow(rb, off);
-  const desk = rb.sitAt && !rb.moving ? rb.sitAt : rb.scoot || null;
-  const seated = !!desk;
-  const av = avatarOf(rb),
-    sp = av || rb.sprite;
-  let name,
-    flip,
-    lift = 0,
-    h = ROBOT_H,
-    filter = null;
-  const [x, y] = rb.at;
-  if (rb.moving && !rb.scoot) {
-    const was = rb.was;
-    if (was && was.a === app.cam.a) {
-      const sx = x - was.x,
-        sy = y - was.y;
-      if (sx * sx + sy * sy > 1e-6) {
-        rb.away = sy < 0;
-        rb.right = sx > 0;
-      }
-    }
-    rb.was = { x, y, a: app.cam.a };
-    const k = Math.floor(t * 4) % 2;
-    name = rb.away ? (av ? `${av}-away${k ? 1 : 2}` : "master-back-right") : `${sp}-${k ? "walk1" : "walk2"}`;
-    flip = rb.away ? !rb.right : rb.right;
-    lift = Math.abs(Math.sin(t * 8)) * 1.5;
-  } else {
-    rb.was = null;
-    const sFlip = desk ? desk.flip : rb.flip,
-      sBack = desk ? desk.back : rb.back;
-    const dir0 = sFlip ? [sBack ? -1 : 1, 0] : [0, sBack ? -1 : 1];
-    const c = Math.round(Math.cos((q * Math.PI) / 2)),
-      s2 = Math.round(Math.sin((q * Math.PI) / 2));
-    const du = dir0[0] * c - dir0[1] * s2,
-      dv = dir0[0] * s2 + dir0[1] * c;
-    flip = Math.abs(du) > Math.abs(dv);
-    if (seated) {
-      if (du + dv > 0) name = desk.sofa && PIECES[`${sp}-sofa`] ? `${sp}-sofa` : `${sp}-typing`;
-      else if (PIECES[`${sp}-back`]) name = `${sp}-back`;
-      else {
-        name = `${SEATED_BACK[rb.sprite] || "joiner"}-back`;
-        filter = SEATED_BACK_FILTER[rb.sprite] || null;
-      }
-      h = ROBOT_H * 0.84;
-      lift = 9;
-    } else name = rb.cup && PIECES[`${sp}-coffee`] ? `${sp}-coffee` : `${sp}-idle`;
-  }
-  let meta = PIECES[name],
-    pic = meta && picture(name, filter, rb.color);
-  if (!pic) {
-    name = `${sp}-idle`;
-    meta = PIECES[name];
-    pic = meta && picture(name, null, rb.color);
-    h = ROBOT_H;
-    lift = 0;
-  }
-  return pic ? { pic, meta, h, lift, flip, seated, av } : null;
-}
+const { ROBOT_H, PX, px } = P;
 
 // (a white robot: its own pictures, of eight sides and of a walk's moments, masterwalk.js; its sway is in them)
-function masterNow(rb, off) {
+function poseOf(rb, off) {
   const p = masterPose(rb),
     pic = Pics.personPicture(rb, p, off);
-  return pic && { pic, meta: pic.meta, h: p.height(pic.meta.h), lift: p.lift, flip: false, seated: p.seated, av: null };
+  return pic && { pic, meta: pic.meta, h: p.height(pic.meta.h), lift: p.lift, flip: false, seated: p.seated };
 }
 
 // ---------- the pictures as textures, made once each ----------
@@ -858,7 +764,7 @@ function setWalls(u, n) {
   }
 }
 
-const meshes = new Map(); // person -> { body, halo }
+const meshes = new Map(); // person -> { body }
 let added = null; // the scene the people are in
 
 /**
@@ -876,7 +782,6 @@ export function drawPeople(scene, t, part, waving, coming = false, other = null)
     added = scene;
   }
   const w = app.world,
-    q = quarterOf(app.cam.a),
     seen = new Set(),
     drawn = [], // [mesh, depth]
     mk = /** @type {Mark[][]} */ ([[], [], []]), // (the shadows and the ring: of the floor shown, of the part, of the other)
@@ -927,21 +832,21 @@ export function drawPeople(scene, t, part, waving, coming = false, other = null)
       sx = (ax - app.cam.x) * zc + app.W / 2,
       sy = (ay - app.cam.y) * zc + app.H / 2,
       off = sx < -60 * zc || sx > app.W + 60 * zc || sy < -20 * zc || sy > app.H + 4 * ROBOT_H * zc;
-    const pose = pv > 0 ? poseOf(rb, t, q, off) : null;
+    const pose = pv > 0 ? poseOf(rb, off) : null;
     if (!pose) {
       rb.hit = null;
       continue;
     }
     let m = meshes.get(rb);
     if (!m) {
-      m = { body: personMesh(BIAS), halo: null };
+      m = { body: personMesh(BIAS) };
       meshes.set(rb, m);
     }
     const body = m.body;
     if (body.parent !== scene) scene.add(body);
     body.visible = true;
     seen.add(rb);
-    const { pic, meta, h, lift, flip, seated, av } = pose,
+    const { pic, meta, h, lift, flip, seated } = pose,
       sc = h / meta.h,
       left = -meta.anchor[0] * sc * pv,
       right = (meta.w - meta.anchor[0]) * sc * pv,
@@ -967,28 +872,6 @@ export function drawPeople(scene, t, part, waving, coming = false, other = null)
     setWalls(u, walls);
     const d = depthOf(rb.i, rb.j, rb.z, lower, aside);
     drawn.push([body, d]);
-    // the avatar's halo over the head, floating slowly up and down (each one in its own time), as paint.js
-    const hm = av && meta.halo && PIECES[`${av}-halo`],
-      him = hm && Pics.img[`${av}-halo`];
-    if (him) {
-      if (!m.halo) m.halo = personMesh(BIAS + 0.01 / 400);
-      const halo = m.halo;
-      if (halo.parent !== scene) scene.add(halo);
-      halo.visible = true;
-      const bob = Math.sin(t * 2.2 + (rb.no || 0)) * 2.4,
-        hx = (meta.halo[0] - meta.anchor[0]) * sc - hm.anchor[0] * sc,
-        hy = -lift - (meta.anchor[1] - meta.halo[1] + bob) * sc - hm.anchor[1] * sc,
-        hu = halo.material.uniforms;
-      hu.uFoot.value.copy(u.uFoot.value);
-      hu.uRect.value.set(hx * pv, hy * pv, (hx + hm.w * sc) * pv, (hy + hm.h * sc) * pv);
-      hu.uFlip.value = 0;
-      hu.uMap.value = textureOf(him);
-      hu.uLower.value = u.uLower.value;
-      hu.uOther.value.copy(u.uOther.value);
-      hu.uUp.value = up;
-      setWalls(hu, walls);
-      drawn.push([halo, d + 1e-3]);
-    } else if (m.halo) m.halo.visible = false;
     const [x, y] = rb.at;
     rb.hit = lower || fly || aside ? null : { x, y: y - h / 2, r: h / 2 };
     const at = [rb.i, rb.j, rb.z],
@@ -1028,7 +911,6 @@ export function drawPeople(scene, t, part, waving, coming = false, other = null)
   for (const [rb, m] of meshes)
     if (!seen.has(rb)) {
       m.body.visible = false;
-      if (m.halo) m.halo.visible = false;
     }
   Sc.drawScenes(scene, acts, t);
 }

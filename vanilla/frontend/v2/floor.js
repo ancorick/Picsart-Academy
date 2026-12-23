@@ -13,7 +13,7 @@ import { ROOFS, LID } from "./roof.js";
 import { WORKERS, WORKER_COLOR } from "./paint.js";
 import { MASTER, POSES } from "./masterwalk.js";
 import { dressAll } from "./wear.js";
-import { CROWD, FEATURES } from "./features.js";
+import { CROWD } from "./features.js";
 
 export function createFloorBuilder({
   M,
@@ -26,7 +26,6 @@ export function createFloorBuilder({
   COLUMN2,
   LANDING,
   EXITS,
-  SEATED_BACKS,
   extrasOf,
   flightOf,
   flightUp,
@@ -1241,13 +1240,6 @@ export function createFloorBuilder({
     // (their things: once the floor is shown, pictures.js: loadWorn)
     dressAll(robots, n);
     for (const k of robots.length ? [...MASTER, ...POSES] : []) load(k, true);
-    if (!FEATURES.whiteRobots) {
-      for (const rb of robots)
-        for (const k of ["idle", "typing", "walk1", "walk2", "coffee", "sofa", "back"])
-          if (PIECES[`${rb.sprite}-${k}`]) load(`${rb.sprite}-${k}`, true);
-      for (const k of SEATED_BACKS) load(`${k}-back`, true);
-      load("master-back-right", true); // (anyone without a back of their own, walking away: paint.js)
-    }
     // floor 1: a vase of flowers drawn in code (vase.js) at the end of the lounge by the green armchairs; people walk
     // round it like round any furniture
     if (REC) {

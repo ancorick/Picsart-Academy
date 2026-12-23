@@ -3,7 +3,6 @@
 // state: state.js.
 import { app } from "./state.js";
 import { PIECES } from "../house-pieces.js";
-import { celestialPieces } from "./celestial.js";
 import { makeSofa } from "./sofa.js";
 import { makeBooths, coatRack } from "./booths.js";
 import { makeStairs } from "./stairs.js";
@@ -32,10 +31,8 @@ import { makeWorkspace2East } from "./workspace2e.js";
 import { makeWorkspace2West } from "./workspace2w.js";
 import { makeHack } from "./hack.js";
 import { ROBOT_H } from "./projection.js";
-import { nameKey } from "./words.js";
 import { bare, frameOf, sheetOf, dressed } from "./dress.js";
 import { partsOf } from "./wear.js";
-import { FEATURES } from "./features.js";
 
 // ---------- pictures: v1's furniture models and robots ----------
 const DIR = new URL("../piecesV2/", import.meta.url).href;
@@ -103,34 +100,23 @@ export function load(name, ahead = false) {
     });
     return;
   }
-  for (const [key, file] of [
-    [name, meta.file],
-    [`${name}.scarf`, meta.scarf],
-  ]) {
-    if (!file) continue;
-    const im = new Image();
-    im.decoding = "async";
-    if (ahead) im.fetchPriority = "low";
-    const done = counted();
-    let tries = 0;
-    im.onload = () => {
-      img[key] = im;
-      fresh++;
-      done();
-    };
-    im.onerror = () => {
-      done();
-      if (tries < AGAIN.length) setTimeout(() => (im.src = DIR + file + STAMP), AGAIN[tries++]);
-      else img[key] = null;
-    };
-    im.src = DIR + file + STAMP;
-  }
+  const im = new Image();
+  im.decoding = "async";
+  if (ahead) im.fetchPriority = "low";
+  const done = counted();
+  let tries = 0;
+  im.onload = () => {
+    img[name] = im;
+    fresh++;
+    done();
+  };
+  im.onerror = () => {
+    done();
+    if (tries < AGAIN.length) setTimeout(() => (im.src = DIR + meta.file + STAMP), AGAIN[tries++]);
+    else img[name] = null;
+  };
+  im.src = DIR + meta.file + STAMP;
 }
-// A person's own avatar, by the name shown for them (a teacher's from the schedule, one of the staff's): drawn in code
-// (celestial.js) in v1's pictures' style and poses, its pictures made here, not loaded. Celestial Bot: white and gold,
-// a halo floating over the head (drawn apart from the body, drawRobot), small angel wings.
-const AVATARS = new Map([["rafayel zakharyan", "celestial"]]);
-export let avatarOf;
 export let overHead;
 // A white robot's picture (masterwalk.js) with what they have on laid over it (dress.js), made once for each set of things
 // in their colours. A thing's pictures are its sheets (piecesV2/wear): one of every frame at half the size, loaded for
@@ -303,41 +289,25 @@ function halved(src) {
   g.drawImage(src, 0, 0, c.width, c.height);
   return c;
 }
-// a picture recoloured once (a CSS filter, as v1's house style does) or with the scarf in the room's colour
-export function picture(name, filter, scarf) {
+// a picture recoloured once (a CSS filter, as v1's house style does)
+export function picture(name, filter) {
   const im = img[name];
   if (!im) {
     load(name);
     return null;
   }
-  if (!filter && !scarf) return im;
-  const key = `${name}|${filter || ""}|${scarf || ""}`;
+  if (!filter) return im;
+  const key = `${name}|${filter}`;
   const done = cache.get(key);
   if (done) return done;
-  const meta = PIECES[name],
-    sc = scarf && meta.scarf && img[`${name}.scarf`];
-  if ((scarf && meta.scarf && !sc) || app.budget <= 0) return im; // the scarf layer is still loading / later
+  if (app.budget <= 0) return im; // later
   app.budget--;
   const c = document.createElement("canvas");
   c.width = im.width;
   c.height = im.height;
   const g = c.getContext("2d");
-  if (filter) g.filter = filter;
+  g.filter = filter;
   g.drawImage(im, 0, 0);
-  g.filter = "none";
-  if (sc) {
-    const t = document.createElement("canvas");
-    t.width = im.width;
-    t.height = im.height;
-    const tg = t.getContext("2d");
-    tg.drawImage(sc, 0, 0);
-    tg.globalCompositeOperation = "multiply";
-    tg.fillStyle = scarf;
-    tg.fillRect(0, 0, t.width, t.height);
-    tg.globalCompositeOperation = "destination-in";
-    tg.drawImage(sc, 0, 0);
-    g.drawImage(t, 0, 0);
-  }
   cache.set(key, c);
   return c;
 }
@@ -504,21 +474,8 @@ export function extrasOf(n, L) {
 
 // (what the stretch did as the page started, called by app.js where it was)
 export function setupPictures() {
-  avatarOf = rb => {
-    if (FEATURES.whiteRobots) return null;
-    const who = app.nameOfPerson(rb);
-    return (who && AVATARS.get(nameKey(who))) || null;
-  };
-  // how high over a person's feet the names and bubbles over the head stand (over an avatar's halo)
-  overHead = rb => ROBOT_H * (avatarOf(rb) ? 1.02 : 0.92);
-  {
-    const { pieces, pictures } = celestialPieces();
-    Object.assign(PIECES, pieces);
-    for (const [k, c] of Object.entries(pictures)) {
-      img[k] = c;
-      asked.add(k);
-    }
-  }
+  // how high over a person's feet the names and bubbles over the head stand
+  overHead = () => ROBOT_H * 0.92;
   quarter = () => quarterOf(app.cam.aTo);
   // the flight as the first floor's own (stairs.js makeStairs): the stringer against the wall, the glass and the handrail on
   // its open side, the sloped underside, the column at its top, the marble counter with the old computers under its high

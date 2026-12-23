@@ -10,7 +10,6 @@ export default defineConfig([
     "backend/data/",
     "tools/check-out/",
     "docs/",
-    "screenshots/",
     "frontend/piecesV2/",
     "frontend/v2/gl/three.min.js", // (the WebGL trial's three.js, built)
   ]),

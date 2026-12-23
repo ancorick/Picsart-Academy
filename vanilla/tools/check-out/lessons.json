@@ -1,3 +1,0 @@
-{ "from": "// ---------- the schedule: people go to the lessons ----------", "to": "// ---------- the logs: rooms now, the day's lessons, what people do ----------",
-  "file": "lessons.js", "name": "Lessons", "title": "the schedule: people go to the lessons",
-  "header": "// The schedule: which lesson is on in which room at the moment shown, and the lesson's people sent there.\n// app.js's state: state.js." }

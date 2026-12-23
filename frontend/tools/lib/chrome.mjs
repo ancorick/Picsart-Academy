@@ -52,14 +52,13 @@ const OFFICE = {
   says: {},
 };
 
-/** Which file of the folder `dir` is the page asking for the site itself: index.html, or dev/app.html of a build of that page alone. */
-export const pageOf = dir =>
-  ["index.html", "dev/app.html"].find(f => existsSync(join(dir, f))) ?? "index.html";
+/** The page of the map, in a build. */
+export const pageOf = () => "index.html";
 
 /** The new site built into `dir` from the page that asks for src/app/main, so that `npm run build`'s dist stays as it is. */
 export async function build(dir) {
   const { build: vite } = await import("vite"),
-    page = [join(NEW, "index.html"), join(NEW, "dev/app.html")].find(f => /(app|\.)\/(main|app)\.tsx/.test(readFileSync(f, "utf8")));
+    page = join(NEW, "index.html");
   await vite({ root: NEW, logLevel: "error", build: { outDir: dir, emptyOutDir: true, rollupOptions: { input: { index: page } } } });
   return dir;
 }

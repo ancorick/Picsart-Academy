@@ -1,3 +1,0 @@
-{ "from": "// The teachers' names, from the schedule:", "to": "resize();\nfor (const n of [1, 2]) worldOf(n);",
-  "file": "teachers.js", "name": "Teachers", "title": "the teachers' names and the schedule kept fresh",
-  "header": "// The teachers' names, from the schedule (a teacher belongs to the floor where most of their lessons are), and the\n// schedule taken again every few minutes (watchSchedule). app.js's state: state.js." }

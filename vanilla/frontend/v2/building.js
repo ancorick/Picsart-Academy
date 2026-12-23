@@ -311,8 +311,7 @@ function drawBody(t, part = false) {
     app.ctx.clip(column);
   }
   const mine = s => !part || inLowerPart((s.fp[0] + s.fp[1]) / 2, (s.fp[2] + s.fp[3]) / 2);
-  const { z } = app.cam,
-    q = app.view.q;
+  const { z } = app.cam;
   app.budget = 12;
   // everything in camera space
   const k = app.dpr * z,
@@ -447,10 +446,10 @@ function drawBody(t, part = false) {
   };
   const robot = rb => {
     if (layer === 1 && (walker(rb) || (dirty && !touched(rb.lq, 0)))) return;
-    if (coming) return popPerson(rb, () => drawRobot(rb, t, q));
+    if (coming) return popPerson(rb, () => drawRobot(rb, t));
     const up = (waving && !part ? waveLift(rb.i, rb.j) : 0) + hopLift(rb);
-    if (up) drawUnder(1, 0, 1, 0, -up, () => drawRobot(rb, t, q));
-    else drawRobot(rb, t, q);
+    if (up) drawUnder(1, 0, 1, 0, -up, () => drawRobot(rb, t));
+    else drawRobot(rb, t);
   };
   // (the light version's layer of those walking, over the picture of the floor: each walker painted, then what stands
   // in front of them painted where they are, so it covers them as it does in the picture below)
@@ -469,7 +468,7 @@ function drawBody(t, part = false) {
         const bb = kind ? bodyOf(it) : it.bb;
         for (const m of met) if (over(bb, m.r)) m.front.push(it);
       },
-      cover = it => (it.bb ? plain(it) : drawRobot(it, t, q)),
+      cover = it => (it.bb ? plain(it) : drawRobot(it, t)),
       cut = r => {
         g.save();
         g.beginPath();
@@ -495,14 +494,14 @@ function drawBody(t, part = false) {
         g.fill(floors);
         g.globalCompositeOperation = "source-atop";
         for (const s of shapes) if (seen(s.bb) && over(s.bb, r)) plain(s);
-        for (const rb of people) if (!walker(rb) && over(bodyOf(rb), r)) drawRobot(rb, t, q);
+        for (const rb of people) if (!walker(rb) && over(bodyOf(rb), r)) drawRobot(rb, t);
         g.restore();
       }
     }
     under = [];
     for (const m of met) {
       cut(m.r);
-      drawRobot(m.rb, t, q);
+      drawRobot(m.rb, t);
       g.globalCompositeOperation = "source-atop";
       for (const it of m.front) cover(it);
       g.restore();

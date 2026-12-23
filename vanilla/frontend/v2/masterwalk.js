@@ -1,4 +1,4 @@
-// The white robots (everyone, features.js whiteRobots; else floor.js's worker "master" only): which of their pictures is
+// The white robots (everyone): which of their pictures is
 // shown now, for both maps (paint.js, gl/people.js). It is rendered from its 3D model (robots/master3d: tools/walk.py, tools/to_site.py) from
 // eight sides, in each standing and at eight moments of a walk. The side is the way it goes on the floor as the camera
 // is turned now, the moment is by how far it has gone, not by the clock: a foot put down stays at its point of the
@@ -6,9 +6,6 @@
 // lesson's teacher towards the class. Sitting, at a table or at ease on a sofa, it looks along the tiles, so it has these
 // pictures from the four slanting sides only; and one with a cup in hand from each side.
 import { PX, ROBOT_H, VC, VS } from "./projection.js";
-import { FEATURES } from "./features.js";
-/** Is this person drawn as the white robot? */
-export const isWhite = rb => FEATURES.whiteRobots || rb.sprite === "master";
 
 // (from the way to the camera, by eighths of a turn towards the right of the screen)
 const SIDES = ["front", "front-right", "right", "back-right", "back", "back-left", "left", "front-left"];
@@ -106,7 +103,7 @@ export function masterPose(rb) {
   return {
     name: m.on
       ? `${at}walk${Math.floor((m.gone / STRIDE) * FRAMES + 0.5) % FRAMES}`
-      : rb.cup && FEATURES.whiteRobots
+      : rb.cup
         ? `${at}coffee`
         : stand,
     stand,

@@ -1,7 +1,7 @@
 // Does the site work: real clicks, keys and fingers on it in a headless Chrome (docs/port/17-checks.md 3.3).
 //   node tools/check.mjs [--site new|old] [--only WORD[,WORD]] [--page FILE] [--dist DIR | --url URL] [--backend URL] [--jobs N] [--list]
 // new (as it is without --site): the types, the service's own checks, the site built into tools/out/check/dist and opened;
-//   --page: the map's page when it is not index.html (dev/app.html, until the new site takes its place); --dist: a build that
+//   --page: the map's page when it is not index.html (a page of your own); --dist: a build that
 //   is there already; --url: a page a server gives already
 // old: ../vanilla/frontend, its page given the new one's hook. What fails there is the check's fault, not the site's.
 // --only: the pages with the word in their names, and nothing else. The checks themselves: tools/checks/*.mjs, each file a list of

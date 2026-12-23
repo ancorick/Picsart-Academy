@@ -1,8 +1,5 @@
 // The map's extras, each switched on here: false turns one off, and the map is then as it was before it came.
 export const FEATURES = {
-  // everyone is the white robot rendered from its 3D model (masterwalk.js), bare or in a tuxedo, in headphones, in both
-  // (wear.js). false: each their own drawn robot (v1's pictures), the white one only among the floor's workers
-  whiteRobots: true,
   // a student's own person, made in the settings: a name and a surname, what they have on; one more of the building's
   // people, kept in this browser only (me.js, settings.js). false: the settings are the picture's quality alone
   profile: true,
@@ -170,6 +167,6 @@ export const LQ = (() => {
 if (LQ)
   for (const k of Object.keys(FEATURES))
     if (
-      !["whiteRobots", "profile", "minimap", "roofs", "floorRim", "hello", "focus", "search", "nightGlass"].includes(k)
+      !["profile", "minimap", "roofs", "floorRim", "hello", "focus", "search", "nightGlass"].includes(k)
     )
       FEATURES[k] = false;

@@ -1,3 +1,0 @@
-{ "from": "// ---------- the day and time chooser ----------", "to": "// The teachers' names, from the schedule:",
-  "file": "timebox.js", "name": "TimeBox", "title": "the day and time chooser, the panels and the menu of the buttons",
-  "header": "// The day and time chooser (the map shows the office at a moment picked), and the buttons' panels: on a narrow\n// screen the time box, the logs and the admin panel share one place and one shuts the others; the lesser buttons in a\n// menu. app.js's state: state.js." }

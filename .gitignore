@@ -2,7 +2,7 @@ node_modules/
 # built, made by the checks
 dist/
 tools/out/
-tools/check-out/
+check-out/
 *.tsbuildinfo
 # the services' own data: people, accounts, the schedule's copies
 /backend/data/

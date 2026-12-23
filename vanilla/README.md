@@ -16,8 +16,8 @@ Everything runs in the browser with sample data; nothing is sent anywhere.
 - `frontend/` is the site: everything the browser loads (the pages, scripts, pictures). Run and publish this folder.
 - `backend/` is the server side: the rooms' schedule service (Node + Express), which keeps its own copy of the Academy's
   schedule and serves it to the site (see `backend/README.md`; `npm install && npm start` there, port 3001).
-- `tools/` is the build step (Vercel), `../docs/` the photos and plans the furniture is drawn from, `screenshots/` and
-  `backup/` are kept for reference. Paths in the text below are relative to `frontend/`.
+- `tools/` is the build step (Vercel), `../docs/` the photos and plans the furniture is drawn from.
+  Paths in the text below are relative to `frontend/`.
 
 ## Run
 

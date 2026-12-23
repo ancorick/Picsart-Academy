@@ -1,3 +1,0 @@
-{ "from": "document.querySelector(\".hud\").addEventListener(\"click\"", "to": "// (of admin.js, changed by app.js too)",
-  "file": "input.js", "name": "Input", "title": "the buttons, the keys, the pointer (drag, pinch, wheel) and the hover tip",
-  "header": "// Input: the buttons at the bottom, the keys, the pointer (drag to pan, pinch and wheel to zoom, a click on a person\n// or a room) and the tip that shows what is under the pointer. app.js's state: state.js." }

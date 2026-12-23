@@ -18,7 +18,7 @@ const PAD = 2, // pixels round each scene on the sheet
   SHEET_W = 1024,
   SHEET_H_MAX = 2048,
   // the box round a person's feet (camera pixels) all of their scenes are drawn in (scenes.js: the card beside
-  // them, the bubble by the head, the dust at the broom)
+  // them, the bubble by the head)
   BOX = [-(0.4 * ROBOT_H + 32), -(ROBOT_H + 8), 0.4 * ROBOT_H + 32, 12],
   // (in front of the person's plane, in the depth's units: people.js's bias and a hair more)
   NEAR = 0.72;

@@ -12,5 +12,5 @@
     "skipLibCheck": true
   },
   "include": ["frontend/**/*.js", "backend/**/*.js", "backend/**/*.mjs", "tools/**/*.mjs"],
-  "exclude": ["**/node_modules", "backend/data", "tools/check-out", "frontend/v2/archive"]
+  "exclude": ["**/node_modules", "backend/data", "tools/check-out"]
 }
