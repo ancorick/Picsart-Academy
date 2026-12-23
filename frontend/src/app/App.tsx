@@ -17,7 +17,7 @@ class MapGuard extends Component<{ children: ReactNode }, { fell: boolean }> {
   }
   override componentDidCatch(e: unknown): void {
     console.error("[map]", e);
-    setOffice({ nogl: "lost" });
+    setOffice({ nogl: "fell" });
   }
   override render(): ReactNode {
     return this.state.fell ? null : this.props.children;

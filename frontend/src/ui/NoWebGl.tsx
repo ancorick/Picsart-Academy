@@ -1,10 +1,12 @@
-// The map cannot be drawn: no WebGL 2 in this browser, or the card was lost and did not come back. The panels work without
-// it; this card says why there is no map. It does not leave by itself: the picture behind it does not come either.
+// There is no map: no WebGL 2 in this browser, or the card was lost and did not come back, or the map's code fell or did
+// not come (WebGL has no part in that: said apart). The panels work without it; this card says why. It does not leave by
+// itself: the picture behind it does not come either.
 import { useState } from "react";
 import { useOffice } from "../view/store";
 import { CornerCard } from "./shell/CornerCard";
 
 const TITLE = "WebGL недоступен",
+  FELL = "Карта не загрузилась",
   AFTER_MS = 600;
 
 export function NoWebGl() {
@@ -12,7 +14,7 @@ export function NoWebGl() {
   // (lost again after it had come back: said again)
   return why && <Card key={why} why={why} />;
 }
-function Card({ why }: { why: "none" | "lost" }) {
+function Card({ why }: { why: "none" | "lost" | "fell" }) {
   const [here, setHere] = useState(true),
     gone = (): void => setHere(false);
   if (!here) return null;
@@ -23,8 +25,8 @@ function Card({ why }: { why: "none" | "lost" }) {
       </p>
     </CornerCard>
   ) : (
-    <CornerCard title={TITLE} ok="Обновить" onOk={() => location.reload()} after={AFTER_MS} onGone={gone}>
-      <p className="hl-foot">Видеокарта перестала отвечать. Обновите страницу.</p>
+    <CornerCard title={why === "fell" ? FELL : TITLE} ok="Обновить" onOk={() => location.reload()} after={AFTER_MS} onGone={gone}>
+      <p className="hl-foot">{why === "fell" ? "При загрузке карты произошла ошибка. Обновите страницу." : "Видеокарта перестала отвечать. Обновите страницу."}</p>
     </CornerCard>
   );
 }

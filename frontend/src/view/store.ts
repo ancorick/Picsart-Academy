@@ -53,8 +53,8 @@ export interface OfficeState {
   covered: number;
   /** the loading card: on, fading, gone */
   boot: "on" | "fading" | "gone";
-  /** the map cannot be drawn: no WebGL 2 here, or it was lost and did not come back */
-  nogl: "none" | "lost" | null;
+  /** there is no map: no WebGL 2 here, or it was lost and did not come back, or the map's own code fell or never came */
+  nogl: "none" | "lost" | "fell" | null;
 
   qualityMode: QualityMode;
   qualityAsked: QualityMode | null;
