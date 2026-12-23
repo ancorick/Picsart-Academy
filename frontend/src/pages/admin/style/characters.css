@@ -7,6 +7,9 @@
   color: var(--ink);
   cursor: pointer;
 }
+.all-in {
+  margin: 14px 0 0;
+}
 .switch small {
   display: block;
   margin-top: 2px;

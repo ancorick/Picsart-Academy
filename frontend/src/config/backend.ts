@@ -3,8 +3,8 @@
 //   app/main.tsx:  import "./page";      page.ts:  import { setPage } from "../config/backend"; setPage(window);
 // The addresses are live bindings: read them when they are needed, never copy one into a constant of a module.
 
-/** the deployed service (../backend, on Render); a build may be given another by VITE_BACKEND_URL */
-export const PUBLISHED = (import.meta.env.VITE_BACKEND_URL || "https://picsart-office-backend.onrender.com").replace(/\/+$/, "");
+/** the published service (../backend): beside the site, at this address of its own; a build may be given another by VITE_BACKEND_URL */
+const PUBLISHED = import.meta.env.VITE_BACKEND_URL || "service";
 /** the one started with `npm start` in ../backend */
 const AT_HOME = "http://localhost:3001";
 const CLASSROOMS_SERVICE = "https://classrooms.picsartacademy.am/api/schedules";
@@ -30,7 +30,7 @@ export function servicesOf(page: PageLike): Services {
   const { href, hostname } = page.location,
     local = ["localhost", "127.0.0.1", "[::1]"].includes(hostname),
     siteRoot = new URL(page.document.documentElement.dataset.root ?? "./", href).href,
-    own = local ? AT_HOME : PUBLISHED;
+    own = local ? AT_HOME : new URL(PUBLISHED, siteRoot).href.replace(/\/+$/, "");
   let kept: string | null = null;
   try {
     const store = page.localStorage,

@@ -71,6 +71,8 @@ export const officeApi = (call: Call) => ({
 
   characters: () => call<Characters>("GET", "/api/characters"),
   setApproval: (on: boolean) => call<Characters>("PUT", "/api/characters/approval", { on }),
+  /** all who wait */
+  letAllIn: () => call<Characters>("POST", "/api/characters/approve"),
   changeCharacter: (id: string, c: { status?: CharacterStatus; wear?: readonly string[] }) =>
     call<Character>("PATCH", `/api/characters/${id}`, c),
   dropCharacter: (id: string) => call<Done>("DELETE", `/api/characters/${id}`),

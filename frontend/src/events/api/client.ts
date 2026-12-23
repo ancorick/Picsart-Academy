@@ -36,7 +36,8 @@ export function createClient(o: ClientOptions): Call {
     try {
       res = await (o.fetch ?? fetch)(o.base() + path, {
         method,
-        headers: { "content-type": "application/json", ...(sentWith ? { authorization: `Bearer ${sentWith}` } : {}) },
+        // (a question with nothing of its own to say needs no leave of the browser's to be sent to another site)
+        headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(sentWith ? { authorization: `Bearer ${sentWith}` } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {

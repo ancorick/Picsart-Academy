@@ -11,11 +11,11 @@ import { read, store } from "./kept";
 import { sessionNow } from "./session";
 
 const KEY = "office-guests",
-  ASK_MS = 20_000;
+  ASK_MS = 60_000;
 const api = characterApi(createClient({ base: () => BACKEND, token: () => null, onExpired: () => {} }));
 
 let there: readonly Guest[] = [],
-  /** this browser's own that are let in: the service's list has the newest only, and is a moment late */
+  /** this browser's own that are let in: the service's list has some of them only when they are many, and is a moment late */
   ours: readonly Guest[] = [],
   /** the one the visitor goes by now: on the map as their own */
   own = "",

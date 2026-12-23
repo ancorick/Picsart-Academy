@@ -46,21 +46,32 @@ export function readPerson(b: Body, was: Partial<PersonRow> = {}): PersonData {
 }
 
 export function createPeople(q: Queries) {
-  const written = (id: string): PersonRow => {
-    const p = q.person.get(id);
-    if (!p) throw new Error(`person ${id} was written and is not there`);
+  const written = (p: PersonRow | undefined): PersonRow => {
+    if (!p) throw new Bad("Нет такого человека", 404); // (deleted meanwhile)
     return p;
   };
   return {
-    add(p: PersonData, source = "manual", externalId: string | null = null): PersonRow {
-      const id = randomUUID(),
-        t = stamp();
-      q.addPerson.run(id, p.name, p.kind, p.role, p.floor, p.email, p.note, p.active, source, externalId, t, t);
-      return written(id);
+    async add(p: PersonData, source = "manual", externalId: string | null = null): Promise<PersonRow> {
+      const t = stamp();
+      return written(
+        await q.addPerson.get(
+          randomUUID(),
+          p.name,
+          p.kind,
+          p.role,
+          p.floor,
+          p.email,
+          p.note,
+          p.active,
+          source,
+          externalId,
+          t,
+          t,
+        ),
+      );
     },
-    update(id: string, p: PersonData): PersonRow {
-      q.setPerson.run(p.name, p.kind, p.role, p.floor, p.email, p.note, p.active, stamp(), id);
-      return written(id);
+    async update(id: string, p: PersonData): Promise<PersonRow> {
+      return written(await q.setPerson.get(p.name, p.kind, p.role, p.floor, p.email, p.note, p.active, stamp(), id));
     },
   };
 }

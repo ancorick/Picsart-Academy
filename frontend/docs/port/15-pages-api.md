@@ -1,5 +1,8 @@
 # 15. The two other pages, the server's API, the deploy
 
+> Written before the service moved from Render to `/service` of the site itself (23.12.2026, `backend/README.md`, "Published"):
+> the address, CORS and the lost data said below are of that time.
+
 Sources (old site, `frontend/` unless said otherwise): `admin/index.html`, `admin/admin.js`, `admin/admin.css`, `schedules/index.html`, `schedules/app.js`, `schedules/style.css`, `config.js`, `schedule-data.js`, `v2/lessons.js`, `v2/teachers.js`, `v2/viewers.js`, `manifest.json`, `serve.json`, `vercel.json`; repository root: `backend/*`, `vercel.json`, `render.yaml`, `tools/stamp.mjs`, `README.md`. Short names below: `admin.js:172` is `frontend/admin/admin.js`, `office.js:216` is `backend/lib/office.js`.
 
 `new/src/pages/admin.css` and `schedules.css` are byte-for-byte the old stylesheets (checked with diff); `admin.ts`, `schedules.ts` differ from the old scripts by their imports only.

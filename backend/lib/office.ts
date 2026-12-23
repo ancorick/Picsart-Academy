@@ -1,4 +1,4 @@
-// The office's people, courses and attendance (lib/db.js), as addresses under /api:
+// The office's people, courses and attendance (lib/db.ts), as addresses under /api:
 //
 //   POST /api/auth/login {login, password}  -> {token, account};  POST /api/auth/logout;  GET /api/auth/me
 //   POST /api/auth/demo                  the demo's quick way in, as the first admin (only with DEMO_LOGIN on)
@@ -21,6 +21,7 @@
 //   GET  /api/character                  PUT {first, last, wear}    DELETE     (410: an admin deleted it)
 //   GET  /api/characters (admin)         PATCH /api/characters/:id {status?, wear?}    DELETE /api/characters/:id
 //   PUT  /api/characters/approval {on}   on: a new one waits for an admin; off: it is in at once, those waiting too
+//   POST /api/characters/approve         lets in all who wait
 //   accounts (admin): GET /api/accounts  POST {login, password, role, personId?, name?}  PATCH /api/accounts/:id  DELETE
 //   for parent sites (header x-api-key: INTEGRATION_KEY), by their own ids:
 //   POST /api/import/people [{externalId, name, kind, role?, email?, floor?, active?}]
@@ -30,12 +31,13 @@
 import express from "express";
 import type { Router } from "express";
 import type { Auth } from "./auth.ts";
-import type { Db, ScheduleItem } from "./types.ts";
+import type { Db } from "./db.ts";
+import type { ScheduleItem } from "./types.ts";
 import type { Office } from "./office/context.ts";
 import { createQueries } from "./office/queries.ts";
 import { createRights } from "./office/rights.ts";
 import { createPeople } from "./office/person.ts";
-import { createCount } from "./office/count.ts";
+import { createCounts } from "./office/count.ts";
 import { authRoutes } from "./office/auth.ts";
 import { mapRoutes } from "./office/map.ts";
 import { saysRoutes } from "./office/says.ts";
@@ -55,7 +57,7 @@ export interface OfficeOptions {
   db: Db;
   auth: Auth;
   /** the schedule's entries as they are now */
-  items: () => ScheduleItem[];
+  items: () => Promise<ScheduleItem[]>;
   integrationKey?: string;
   demo?: boolean;
 }
@@ -72,7 +74,7 @@ export function officeRouter({ db, auth, items, integrationKey = "", demo = fals
     q,
     rights: createRights({ auth, items, q }),
     people: createPeople(q),
-    countOf: createCount(q),
+    countsOf: createCounts(q),
   };
   authRoutes(r, office);
   mapRoutes(r, office);

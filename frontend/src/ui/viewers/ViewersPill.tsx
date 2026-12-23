@@ -1,6 +1,6 @@
 // "Смотрят: N", beside the settings' button (on a phone in the other corner, the eye and the number only). It is the eye:
-// pressed, the others' dots are hidden here and this page's own point is no longer sent; the count stays. The connection
-// and the choice kept in this browser: app/live.ts, which follows `viewers.eye`.
+// pressed, the others' dots are hidden here and this page's own point is no longer sent; the count stays. The questions
+// to the service and the choice kept in this browser: app/live.ts, which follows `viewers.eye`.
 import { setOffice, useOffice } from "../../view/store";
 
 const flipEye = (): void => setOffice((s) => ({ viewers: { ...s.viewers, eye: !s.viewers.eye } }));

@@ -40,7 +40,7 @@ describe("the client", () => {
     await c.call("GET", "/api/meta");
     expect(c.ask.mock.calls[0][1]).toEqual({
       method: "GET",
-      headers: { "content-type": "application/json" },
+      headers: {},
       body: undefined,
     });
   });

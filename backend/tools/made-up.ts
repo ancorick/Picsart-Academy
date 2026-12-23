@@ -1,4 +1,4 @@
-// What the checks share (check.ts, tools/compare.ts): a made-up schedule served from this computer in place of the
+// What the checks share (check.ts, and the site's own: frontend/tools): a made-up schedule served from this computer in place of the
 // Academy's classrooms service, and starting the service on a free port with a data folder of its own.
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
@@ -131,6 +131,7 @@ export interface Service {
 const SETTINGS = [
   "PORT",
   "SOURCE_URL",
+  "DATABASE_URL",
   "DATA_DIR",
   "REFRESH_MINUTES",
   "HISTORY_DAYS",

@@ -11,10 +11,8 @@ export interface Count {
   markedBy: string;
   markedAt: string | null;
 }
-/** `counts`: how many are enrolled in every group, when many groups are asked about at once. */
-export type CountOf = (key: string, day: string, counts?: Map<string, number>) => Count;
-
-export const rosterCounts = (q: Queries): Map<string, number> => new Map(q.rosterCounts.all().map(x => [x.k, x.n]));
+/** What is known of the groups of a day, or of the one named, read at once; then asked group by group. */
+export type CountsOf = (day: string, key?: string) => Promise<(key: string) => Count>;
 
 const absentIn = (m: MarkRow): string[] => {
   try {
@@ -26,28 +24,39 @@ const absentIn = (m: MarkRow): string[] => {
   }
 };
 
-export function createCount(q: Queries): CountOf {
-  const activeIn = (key: string) => q.roster.all(key).filter(p => p.active);
-  return (key, day, counts) => {
-    const enrolled = counts ? counts.get(key) || 0 : activeIn(key).length;
-    const expected = q.course.get(key)?.expected ?? (enrolled || null);
-    const m = q.mark.get(key, day);
-    let absent = m ? absentIn(m) : [];
-    // (who was taken off the group's list, or switched off, after the mark is not counted as absent any more)
-    if (absent.length) {
-      const ids = new Set(activeIn(key).map(p => p.id));
-      absent = absent.filter(id => ids.has(id));
+export function createCounts(q: Queries): CountsOf {
+  return async (day, only) => {
+    const one = only ?? null;
+    const [courses, marks, enrolled] = await Promise.all([
+      only === undefined ? q.courses.all() : q.course.all(only),
+      q.marksOn.all(day, one, one),
+      q.enrolled.all(one, one),
+    ]);
+    const expectedIn = new Map(courses.map(c => [c.group_key, c.expected])),
+      markOf = new Map(marks.map(m => [m.group_key, m])),
+      idsIn = new Map<string, Set<string>>();
+    for (const e of enrolled) {
+      const ids = idsIn.get(e.group_key);
+      if (ids) ids.add(e.id);
+      else idsIn.set(e.group_key, new Set([e.id]));
     }
-    let present = expected; // (no mark: everybody is here)
-    if (m) present = m.present ?? (expected != null ? Math.max(0, expected - absent.length) : null);
-    return {
-      expected,
-      enrolled,
-      present,
-      absent,
-      marked: !!m,
-      markedBy: m ? m.marked_by : "",
-      markedAt: m ? m.updated_at : null,
+    return key => {
+      const ids = idsIn.get(key),
+        expected = expectedIn.get(key) ?? (ids?.size || null),
+        m = markOf.get(key);
+      // (who was taken off the group's list, or switched off, after the mark is not counted as absent any more)
+      const absent = m ? absentIn(m).filter(id => ids?.has(id)) : [];
+      let present = expected; // (no mark: everybody is here)
+      if (m) present = m.present ?? (expected != null ? Math.max(0, expected - absent.length) : null);
+      return {
+        expected,
+        enrolled: ids?.size ?? 0,
+        present,
+        absent,
+        marked: !!m,
+        markedBy: m ? m.marked_by : "",
+        markedAt: m ? m.updated_at : null,
+      };
     };
   };
 }

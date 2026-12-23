@@ -19,7 +19,7 @@ async function fresh(at: string | null = "https://office.example/"): Promise<Sch
     });
   return import("./schedule");
 }
-const OFFICE = "https://picsart-office-backend.onrender.com";
+const OFFICE = "https://office.example/service";
 const item = (k: number): { _id: string } => ({ _id: String(k) });
 const news = () => ({ onStaff: vi.fn(), onSays: vi.fn() });
 

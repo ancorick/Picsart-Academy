@@ -12,7 +12,7 @@ export interface Mark {
   /** taken out at once */
   remove(): void;
 }
-/** The connection as the dots need it (events/live.ts makes one). */
+/** The others as the dots need them (events/live.ts makes one). */
 export interface DotSource {
   readonly dots: ReadonlyMap<number, Dot>;
   readonly floor: FloorNo | 0;
@@ -37,7 +37,7 @@ export interface DotFrame {
   project(i: number, j: number, out: Vec2): boolean;
 }
 /** a dot is this long, about, on its way to where it was heard of (seconds) */
-const GLIDE_S = 0.14,
+const GLIDE_S = 0.5,
   STEP_MAX_S = 0.1,
   /** tiles: nearer than that it has come */
   NEAR = 0.002;

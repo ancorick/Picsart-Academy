@@ -5,21 +5,18 @@ import type { Office } from "./context.ts";
 import { bodyOf, dayKey, int, listOf, param, run, stamp, textOf } from "./input.ts";
 import { personOut } from "./person.ts";
 
-export function attendanceRoutes(r: Router, { q, countOf, rights: { who, ownGroup } }: Office): void {
+export function attendanceRoutes(r: Router, { q, countsOf, rights: { who, ownGroup } }: Office): void {
   r.get(
     "/attendance/:group/:date",
     who,
     ownGroup,
-    run((req, res) => {
+    run(async (req, res) => {
       const day = dayKey(param(req, "date"));
       res.json({
         group: req.group,
         date: day,
-        ...countOf(req.group, day),
-        roster: q.roster
-          .all(req.group)
-          .filter(p => p.active)
-          .map(personOut),
+        ...(await countsOf(day, req.group))(req.group),
+        roster: (await q.roster.all(req.group)).filter(p => p.active).map(personOut),
       });
     }),
   );
@@ -28,22 +25,22 @@ export function attendanceRoutes(r: Router, { q, countOf, rights: { who, ownGrou
     who,
     ownGroup,
     express.json(),
-    run((req, res) => {
+    run(async (req, res) => {
       const day = dayKey(param(req, "date")),
         b = bodyOf(req),
-        ids = new Set(q.roster.all(req.group).map(p => p.id));
+        ids = new Set((await q.roster.all(req.group)).map(p => p.id));
       const absent = [...new Set((listOf(b.absent) ?? []).map(textOf))].filter(id => ids.has(id));
       const present = b.present != null ? int(b.present, 0, 1000) : null;
-      q.putMark.run(req.group, day, present, JSON.stringify(absent), req.account.login, stamp());
-      res.json({ group: req.group, date: day, ...countOf(req.group, day) });
+      await q.putMark.run(req.group, day, present, JSON.stringify(absent), req.account.login, stamp());
+      res.json({ group: req.group, date: day, ...(await countsOf(day, req.group))(req.group) });
     }),
   );
   r.delete(
     "/attendance/:group/:date",
     who,
     ownGroup,
-    run((req, res) => {
-      q.dropMark.run(req.group, dayKey(param(req, "date")));
+    run(async (req, res) => {
+      await q.dropMark.run(req.group, dayKey(param(req, "date")));
       res.json({ ok: true });
     }),
   );

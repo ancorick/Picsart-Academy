@@ -1,12 +1,11 @@
 // A look that the service works: starts it on a free port with a temporary data folder and a made-up schedule (nothing
 // is asked from the network), asks every address once.  npm run check
 import { mkdtempSync, rmSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WebSocket } from "ws";
 import type { AccountRole, DayLesson } from "./lib/types.ts";
-import { sleep, startService, startSource } from "./tools/made-up.ts";
+import type { Seen } from "./lib/viewers.ts";
+import { startService, startSource } from "./tools/made-up.ts";
 
 interface Named {
   id: string;
@@ -38,13 +37,6 @@ interface Day {
   date: string;
   lessons: DayLesson[];
 }
-type Dot = [id: number, x: number, y: number];
-type Told =
-  | { t: "hi"; id: number; n: number }
-  | { t: "n"; n: number }
-  | { t: "at"; f: number; l: Dot[] }
-  | { t: "gone"; id: number };
-
 let fails = 0;
 const ok = (name: string, cond: boolean, extra = "") => {
   console.log(`${cond ? "ok  " : "FAIL"} ${name} ${extra}`);
@@ -58,6 +50,8 @@ const service = await startService(import.meta.dirname, {
   ADMIN_PASSWORD: "check-admin-pw",
   DEMO_LOGIN: "1",
   INTEGRATION_KEY: "check-key",
+  // (a server's empty database to be checked with instead of the one in the folder: never the published one)
+  ...(process.env.CHECK_DATABASE_URL ? { DATABASE_URL: process.env.CHECK_DATABASE_URL } : {}),
 });
 const base = `http://127.0.0.1:${service.port}`;
 try {
@@ -327,7 +321,7 @@ try {
   );
   ok("a leap day is a day", (await get("/api/day?date=2028-02-29")).status === 200);
   ok("nonsense for a login", (await call("POST", "/api/auth/login", { login: odd, password: odd })).status === 401);
-  // the case of the letters, in any alphabet; a line of an older database is found too
+  // the case of the letters, in any alphabet
   const says = async () => (await call<Say[]>("GET", "/api/says", undefined, A)).body ?? [];
   const put = (name: string, text: string) => call<Say>("PUT", "/api/say", { name, text }, A);
   const before = (await says()).length;
@@ -347,14 +341,6 @@ try {
     await call("DELETE", `/api/say?name=${encodeURIComponent(b)}`, undefined, A);
     ok("… and taken away in any", (await says()).length === before);
   }
-  const db = new DatabaseSync(join(dir, "office.db"));
-  const old = db.prepare("INSERT INTO says (name, text, by, updated_at) VALUES (?, 'old', '', ?)");
-  for (const name of ["Мария", "МАРИЯ"]) old.run(name, new Date().toISOString());
-  db.close();
-  await put("мария", "new");
-  ok("twice in an older database: one again", (await says()).filter(s => /^мария$/i.test(s.name)).length === 1);
-  await put("мария", "");
-  ok("… and none", (await says()).length === before);
   // the staff's roles
   interface Role {
     id: string;
@@ -421,14 +407,33 @@ try {
     all2 = async () => (await call<Characters>("GET", "/api/characters", undefined, A)).body;
   const c1 = await apply(),
     c2 = await apply({ ...aram, first: "Ани" });
-  ok("character: waits for an admin", c1?.status === "pending" && !!c1.key && (await own(c1)).body?.status === "pending");
-  ok("character: the approval is on from the start", (await get<{ approval: boolean }>("/api/character/mode")).body.approval);
-  for (const bad of [{}, { ...aram, first: "<b>" }, { ...aram, last: "я" }, { ...aram, wear: "x" }, { ...aram, wear: ["<img>:red"] }])
-    ok("character: nonsense is refused", (await call("POST", "/api/character", bad)).status === 400, JSON.stringify(bad));
+  ok(
+    "character: waits for an admin",
+    c1?.status === "pending" && !!c1.key && (await own(c1)).body?.status === "pending",
+  );
+  ok(
+    "character: the approval is on from the start",
+    (await get<{ approval: boolean }>("/api/character/mode")).body.approval,
+  );
+  for (const bad of [
+    {},
+    { ...aram, first: "<b>" },
+    { ...aram, last: "я" },
+    { ...aram, wear: "x" },
+    { ...aram, wear: ["<img>:red"] },
+  ])
+    ok(
+      "character: nonsense is refused",
+      (await call("POST", "/api/character", bad)).status === 400,
+      JSON.stringify(bad),
+    );
   // (the teacher of above is signed out by now)
   const T2 = (await call<Login>("POST", "/api/auth/login", { login: "teach1", password: "teacher-pw-1" })).body?.token;
   const seen2 = await all2();
-  ok("character: an admin sees them all, no keys", seen2?.characters.length === 2 && !JSON.stringify(seen2).includes("key"));
+  ok(
+    "character: an admin sees them all, no keys",
+    seen2?.characters.length === 2 && !JSON.stringify(seen2).includes("key"),
+  );
   ok(
     "character: the list is the admins' only",
     (await call("GET", "/api/characters")).status === 401 &&
@@ -439,8 +444,12 @@ try {
   );
   await call("PATCH", `/api/characters/${c1?.id}`, { status: "approved" }, A);
   await call("PATCH", `/api/characters/${c2?.id}`, { status: "declined" }, A);
-  ok("character: let in, declined", (await own(c1)).body?.status === "approved" && (await own(c2)).body?.status === "declined");
-  const map = async () => (await get<{ characters: { id: string; name: string; wear: string[] }[] }>("/api/character/all")).body.characters;
+  ok(
+    "character: let in, declined",
+    (await own(c1)).body?.status === "approved" && (await own(c2)).body?.status === "declined",
+  );
+  const map = async () =>
+    (await get<{ characters: { id: string; name: string; wear: string[] }[] }>("/api/character/all")).body.characters;
   ok(
     "character: on everybody's map only when let in, the surname by its letter",
     JSON.stringify(await map()) === JSON.stringify([{ id: c1?.id, name: "Арам П.", wear: aram.wear }]),
@@ -448,16 +457,22 @@ try {
   await call("PATCH", `/api/characters/${c1?.id}`, { wear: ["cap:red"] }, A);
   const dressed = (await own(c1)).body;
   ok("character: dressed by an admin", dressed?.wear.join() === "cap:red" && dressed.status === "approved");
-  const resend = async (c: object, key?: string) => (await call<Character>("PUT", "/api/character", c, key)).body?.status;
+  const resend = async (c: object, key?: string) =>
+    (await call<Character>("PUT", "/api/character", c, key)).body?.status;
   ok("character: dressed anew stays in", (await resend({ ...aram, wear: [] }, c1?.key)) === "approved");
   ok("character: another name waits again", (await resend({ ...aram, first: "Нарек" }, c1?.key)) === "pending");
   ok("character: a declined one may ask again", (await resend(aram, c2?.key)) === "pending");
   const off = (await call<Characters>("PUT", "/api/characters/approval", { on: false }, A)).body;
   ok(
     "character: the approval off, all are in at once",
-    off?.approval === false && off.characters.every(c => c.status === "approved") && (await apply())?.status === "approved",
+    off?.approval === false &&
+      off.characters.every(c => c.status === "approved") &&
+      (await apply())?.status === "approved",
   );
-  ok("character: on again", (await call<Characters>("PUT", "/api/characters/approval", { on: true }, A)).body?.approval === true);
+  ok(
+    "character: on again",
+    (await call<Characters>("PUT", "/api/characters/approval", { on: true }, A)).body?.approval === true,
+  );
   await call("DELETE", `/api/characters/${c1?.id}`, undefined, A);
   ok(
     "character: deleted by an admin, its browser is told, no map has them",
@@ -471,103 +486,82 @@ try {
       (await all2())?.characters.length === 1,
   );
 
-  // the map's viewers (lib/viewers.js): two pages of an allowed site get each other's point and how many they are; one
-  // that hides is gone from the other's map and still counted; a page of another site, or no page at all, is not let
-  // in; one that floods, or sends what is not the viewers' talk, is closed
-  const live = `ws://127.0.0.1:${service.port}/api/live`;
-  interface Page {
-    ws: WebSocket;
-    got: Told[];
-    id: number;
-  }
-  const connect = (origin: string) => new WebSocket(live, origin ? { origin } : {});
-  const refused = (origin: string) =>
-    new Promise<number>(done => {
-      const ws = connect(origin);
-      ws.on("open", () => done(0));
-      ws.on("unexpected-response", (_req, res) => done(res.statusCode ?? -1));
-      ws.on("error", () => done(-1));
+  // many of them: all let in at once, sixty on the map, the newly let in first
+  for (let k = 0; k < 70; k++)
+    await apply({ ...aram, last: `Ст${"абвгдежзик"[k % 10]}${"абвгдеж"[Math.floor(k / 10)]}` });
+  const waiting = (await all2())?.characters.filter(c => c.status === "pending").length;
+  ok(
+    "character: all who wait let in at once, by an admin only",
+    waiting === 70 &&
+      (await call("POST", "/api/characters/approve", undefined, T2)).status === 403 &&
+      ((await call<Characters>("POST", "/api/characters/approve", undefined, A)).body?.characters ?? []).every(
+        c => c.status === "approved",
+      ),
+  );
+  const crowd = await map();
+  const late = await apply({ ...aram, first: "Поздний" });
+  await call("PATCH", `/api/characters/${late?.id}`, { status: "approved" }, A);
+  const after = await map();
+  ok(
+    "character: sixty on the map, the last let in is first, the others in the day's order",
+    crowd.length === 60 &&
+      after.length === 60 &&
+      after[0]?.id === late?.id &&
+      after.slice(1).every((c, k) => c.id === crowd[k]?.id),
+  );
+
+  // the map's viewers (lib/viewers.ts): two pages of an allowed site get each other's point and how many they are; one
+  // that hides is gone from the other's map and still counted; a page of another site, or no page at all, is not let in
+  const key = (name: string) => `${name}-of-the-check-${name}`;
+  const look = async (name: string, more: object = {}, origin = "http://localhost:3000") => {
+    const r = await fetch(`${base}/api/live`, {
+      method: "POST",
+      headers: origin ? { origin } : {},
+      body: JSON.stringify({ key: key(name), f: 1, x: 0, y: 0, eye: true, ...more }),
     });
-  const page = () =>
-    new Promise<Page>((done, failed) => {
-      const ws = connect("http://localhost:3000"),
-        got: Told[] = [];
-      ws.on("error", failed);
-      ws.on("message", (d: Buffer) => {
-        const m = JSON.parse(d.toString()) as Told;
-        got.push(m);
-        if (m.t === "hi") done({ ws, got, id: m.id });
-      });
-    });
-  const say = (v: Page, m: unknown) => v.ws.send(JSON.stringify(m));
-  const at = (v: Page) => v.got.filter(m => m.t === "at");
-  const gone = (v: Page, id: number) => v.got.some(m => m.t === "gone" && m.id === id);
-  const many = (v: Page) => v.got.findLast(m => m.t === "n")?.n;
-  const hello = (v: Page) => (v.got[0]?.t === "hi" ? v.got[0].n : 0);
-  ok("viewers: no stranger's page", (await refused("https://example.com")) === 403);
-  ok("viewers: no page, no way in", (await refused("")) === 403);
-  const va = await page(),
-    vb = await page();
-  await sleep(500); // (how many they are is told three times a second at most)
-  const ida = va.id,
-    idb = vb.id;
-  ok("viewers: counted", hello(va) === 1 && hello(vb) === 2 && va.got.some(m => m.t === "n" && m.n === 2));
-  ok("viewers: numbers, not names", Number.isInteger(ida) && Number.isInteger(idb) && ida !== idb);
-  say(va, { t: "at", f: 1, x: 3.14159, y: 5 });
-  await sleep(100);
-  say(vb, { t: "at", f: 1, x: 7, y: 8.26 });
-  await sleep(800);
-  const dots = (v: Page, id: number) =>
-    at(v)
-      .flatMap(m => m.l)
-      .filter(d => d[0] === id);
+    return { status: r.status, ...((await r.json()) as Partial<Seen>) };
+  };
+  ok("viewers: no stranger's page", (await look("a", {}, "https://example.com")).status === 403);
+  ok("viewers: no page, no way in", (await look("a", {}, "")).status === 403);
+  const alone = await look("a", { x: 3.14159, y: 5 }),
+    second = await look("b", { x: 7, y: 8.26 }),
+    dotOfB = (await look("a", { x: 3.14159, y: 5 })).l;
+  ok("viewers: counted", alone.n === 1 && alone.l?.length === 0 && second.n === 2);
+  ok("viewers: alone, asked again more seldom", (alone.again ?? 0) > (second.again ?? 0));
   ok(
-    "viewers: each other's point",
-    dots(vb, ida).some(d => d[1] === 3.1 && d[2] === 5) && dots(va, idb).some(d => d[1] === 7 && d[2] === 8.3),
+    "viewers: each other's point, by a number that is not the key",
+    second.l?.length === 1 &&
+      Number.isInteger(second.l[0]?.[0]) &&
+      second.l[0]?.slice(1).join() === "3.1,5" &&
+      dotOfB?.[0]?.slice(1).join() === "7,8.3",
   );
+  ok("viewers: another floor's are not shown", (await look("c", { f: 2 })).l?.length === 0);
+  ok("viewers: nor both floors' at once", (await look("c", { f: 0 })).l?.length === 0);
+  const hid = await look("b", { eye: false }),
+    then = await look("a");
+  ok("viewers: hidden, off the map, still counted", hid.l?.length === 0 && then.l?.length === 0 && then.n === 3);
+  for (const bad of [{ key: "x" }, { f: 3 }, { x: "1" }, { y: 1e9 }, { eye: 1 }])
+    ok("viewers: nonsense is refused", (await look("d", bad)).status === 400, JSON.stringify(bad));
+  await look("b", { gone: true });
+  await look("c", { gone: true });
+  ok("viewers: those gone are not counted", (await look("a")).n === 1);
+
+  // the host's copies (lib/forAll.ts): of what is the same for everybody only
+  const kept = async (path: string) => (await get(path)).headers.get("vercel-cdn-cache-control") ?? "";
+  await put("Анна", "a line");
+  const office3 = Number(/max-age=(\d+)/.exec(await kept("/api/office"))?.[1]);
+  ok("kept by the host: no longer than two hours, any site's", office3 > 0 && office3 <= 1800);
   ok(
-    "viewers: a point says its floor",
-    [...at(va), ...at(vb)].every(m => m.f === 1),
+    "kept by the host: what is everybody's, nothing of anybody's own",
+    (await Promise.all(["/api/schedules", "/api/character/all", "/api/character/mode", "/api/meta"].map(kept))).every(
+      Boolean,
+    ) &&
+      !(
+        await Promise.all(
+          ["/api/character", "/api/people", "/api/now", "/api/auth/me", "/api/office?date=no"].map(kept),
+        )
+      ).some(Boolean),
   );
-  const vc = await page();
-  say(vc, { t: "at", f: 2, x: 1, y: 1 });
-  await sleep(500);
-  ok("viewers: another floor's are not shown", !at(vc).length && !dots(va, vc.id).length);
-  // (a floor is changed once a second at most: a change asked sooner waits its turn)
-  const vd = await page();
-  say(vd, { t: "at", f: 1, x: 9, y: 9 });
-  await sleep(450);
-  say(vd, { t: "at", f: 2, x: 1, y: 1 });
-  await sleep(250);
-  const soon = gone(va, vd.id);
-  await sleep(900);
-  ok("viewers: a floor changed once a second at most", dots(va, vd.id).length > 0 && !soon && gone(va, vd.id));
-  vd.ws.close();
-  await sleep(400);
-  say(vb, { t: "eye", on: false });
-  await sleep(200);
-  say(va, { t: "at", f: 1, x: 4, y: 5 });
-  await sleep(500);
-  ok(
-    "viewers: hidden, gone from the map, still counted",
-    gone(va, idb) &&
-      !dots(vb, ida).some(d => d[1] === 4) &&
-      // (the only one who moved then: one alone is not told of itself)
-      !dots(va, ida).some(d => d[1] === 4) &&
-      many(va) === 3,
-  );
-  let closed = 0;
-  vc.ws.on("close", code => (closed = code));
-  vc.ws.send("not the viewers' talk");
-  await sleep(300);
-  ok("viewers: nonsense closes it", closed === 1007, String(closed));
-  let flooded = 0;
-  va.ws.on("close", code => (flooded = code));
-  for (let k = 0; k < 400; k++) say(va, { t: "at", f: 1, x: k % 50, y: 5 });
-  await sleep(600);
-  ok("viewers: a flood closes it", flooded === 1008, String(flooded));
-  ok("viewers: those gone are not counted", many(vb) === 1);
-  vb.ws.close();
 } finally {
   await service.stop();
   source.close();

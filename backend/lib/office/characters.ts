@@ -1,12 +1,15 @@
 // The students' own characters: made in the map's wardrobe, sent here, looked at by an admin on the page "Управление".
 // With the approval on, a new one waits (pending) till an admin lets it in or declines it; off, it is in at once.
 // Nobody signs in to make one: the browser is given a key once, kept here only as its digest, and is its character's
-// owner by it; a browser may have several. Those let in are on every visitor's map. One an admin deleted leaves its key's digest and nothing else, so that its browser is told so (410) and
-// does not take it for one a new database never knew (404), which it sends again.
+// owner by it; a browser may have several. Those let in are on every visitor's map, in turn when they are many. One an
+// admin deleted leaves its key's digest and nothing else, so that its browser is told so (410) and does not take it for
+// one a new database never knew (404), which it sends again.
 import { randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import type { Request, Router } from "express";
 import { bearerOf, digest } from "../auth.ts";
+import { forAll } from "../forAll.ts";
+import { dayOf } from "../schedule.ts";
 import type { CharacterRow, CharacterStatus } from "../types.ts";
 import type { Office } from "./context.ts";
 import { Bad, bodyOf, clean, listOf, param, run, stamp, textOf } from "./input.ts";
@@ -15,13 +18,16 @@ import type { Body } from "./input.ts";
 const NAME_MAX = 24,
   /** things on at once: more places than there are (frontend/src/config/wear.ts, WearPlace) */
   WEAR_MAX = 20,
-  /** new ones from one address in so long: a whole class stands behind the Academy's one */
-  MANY = 60,
+  /** new ones from one address in so long: the whole Academy stands behind its one */
+  MANY = 600,
   MANY_MS = 10 * 60_000,
   /** kept in all */
   MOST = 5000,
-  /** on everybody's map at once, the newest: the building has some hundred people of its own */
-  ON_MAP = 60;
+  /** on everybody's map at once: the building has some hundred people of its own */
+  ON_MAP = 60,
+  DAY_MS = 86_400_000,
+  /** how long that list may be given without asking the database: a change of it is told of at once (app.ts) */
+  KEPT_S = 900;
 const json = express.json({ limit: "8kb" });
 
 interface Made {
@@ -43,7 +49,11 @@ function wearOf(v: unknown): string {
     throw new Bad("wear: список вещей, «hoodie:red» каждая");
   return JSON.stringify(list);
 }
-const madeOf = (b: Body): Made => ({ first: nameOf(b.first, "Имя"), last: nameOf(b.last, "Фамилия"), wear: wearOf(b.wear) });
+const madeOf = (b: Body): Made => ({
+  first: nameOf(b.first, "Имя"),
+  last: nameOf(b.last, "Фамилия"),
+  wear: wearOf(b.wear),
+});
 
 const out = (c: CharacterRow) => ({
   id: c.id,
@@ -64,15 +74,15 @@ const isDecision = (v: unknown): v is CharacterStatus => v === "approved" || v =
 
 export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: Office): void {
   // (on till an admin turns it off)
-  const approval = (): boolean => q.setting.get("characters_approval")?.value !== "0";
-  const written = (id: string): CharacterRow => {
-    const c = q.character.get(id);
+  const approval = async (): Promise<boolean> => (await q.setting.get("characters_approval"))?.value !== "0";
+  const written = async (id: string): Promise<CharacterRow> => {
+    const c = await q.character.get(id);
     if (!c) throw new Bad("Нет такого персонажа", 404);
     return c;
   };
-  const mine = (req: Request): CharacterRow => {
+  const mine = async (req: Request): Promise<CharacterRow> => {
     const key = bearerOf(req),
-      c = key ? q.characterByKey.get(digest(key)) : undefined;
+      c = key ? await q.characterByKey.get(digest(key)) : undefined;
     if (!c) throw new Bad("Нет такого персонажа", 404);
     if (c.status === "removed") throw new Bad("Администратор удалил персонажа", 410);
     return c;
@@ -89,58 +99,88 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
   }
 
   // ---------- everybody's map ----------
-  r.get("/character/all", (_req, res) => {
-    res.json({ characters: q.charactersIn.all(ON_MAP).map(seenByAll) });
-  });
+  r.get(
+    "/character/all",
+    run(async (_req, res) => {
+      const lately = new Date(Date.now() - DAY_MS).toISOString();
+      const list = await q.charactersIn.all(lately, lately, dayOf(new Date()), ON_MAP);
+      forAll(res, KEPT_S);
+      res.json({ characters: list.map(seenByAll) });
+    }),
+  );
 
   // ---------- the student's browser ----------
-  r.get("/character/mode", (_req, res) => {
-    res.json({ approval: approval() });
-  });
+  r.get(
+    "/character/mode",
+    run(async (_req, res) => {
+      const on = await approval();
+      forAll(res, KEPT_S);
+      res.json({ approval: on });
+    }),
+  );
   r.post(
     "/character",
     json,
-    run((req, res) => {
+    run(async (req, res) => {
       const c = madeOf(bodyOf(req));
-      if (!mayCome(req.ip ?? "") || (q.charactersCount.get()?.n ?? 0) >= MOST)
+      if (!mayCome(req.ip ?? "") || ((await q.charactersCount.get())?.n ?? 0) >= MOST)
         throw new Bad("Слишком много новых персонажей, попробуйте через несколько минут", 429);
       const id = randomUUID(),
         key = randomBytes(24).toString("base64url"),
         t = stamp();
-      q.addCharacter.run(id, digest(key), c.first, c.last, c.wear, approval() ? "pending" : "approved", t, t);
-      res.status(201).json({ ...out(written(id)), key });
+      await q.addCharacter.run(
+        id,
+        digest(key),
+        c.first,
+        c.last,
+        c.wear,
+        (await approval()) ? "pending" : "approved",
+        t,
+        t,
+      );
+      res.status(201).json({ ...out(await written(id)), key });
     }),
   );
   r.get(
     "/character",
-    run((req, res) => {
-      res.json(out(mine(req)));
+    run(async (req, res) => {
+      res.json(out(await mine(req)));
     }),
   );
   r.put(
     "/character",
     json,
-    run((req, res) => {
-      const was = mine(req),
+    run(async (req, res) => {
+      const was = await mine(req),
         c = madeOf(bodyOf(req)),
         // (let in, they dress as they like; another name is looked at anew, or the approval would be of no use)
         stays = was.status === "approved" && was.first === c.first && was.last === c.last;
-      q.setCharacter.run(c.first, c.last, c.wear, stays || !approval() ? "approved" : "pending", stamp(), was.id);
-      res.json(out(written(was.id)));
+      await q.setCharacter.run(
+        c.first,
+        c.last,
+        c.wear,
+        stays || !(await approval()) ? "approved" : "pending",
+        stamp(),
+        was.id,
+      );
+      res.json(out(await written(was.id)));
     }),
   );
   r.delete(
     "/character",
-    run((req, res) => {
-      q.dropCharacter.run(mine(req).id);
+    run(async (req, res) => {
+      await q.dropCharacter.run((await mine(req)).id);
       res.json({ ok: true });
     }),
   );
 
   // ---------- the admin's page ----------
-  const list = () => ({ approval: approval(), characters: q.characters.all().map(out) });
-  const known = (req: Request): CharacterRow => {
-    const c = written(param(req, "id"));
+  const list = async () => {
+    const [on, all] = await Promise.all([approval(), q.characters.all()]);
+    return { approval: on, characters: all.map(out) };
+  };
+  const known = async (req: Request): Promise<CharacterRow> => {
+    const c = await written(param(req, "id"));
     if (c.status === "removed") throw new Bad("Нет такого персонажа", 404);
     return c;
   };
@@ -148,8 +188,8 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
     "/characters",
     who,
     admin,
-    run((_req, res) => {
-      res.json(list());
+    run(async (_req, res) => {
+      res.json(await list());
     }),
   );
   r.put(
@@ -157,15 +197,24 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
     who,
     admin,
     json,
-    run((req, res) => {
+    run(async (req, res) => {
       const { on } = bodyOf(req);
       if (typeof on !== "boolean") throw new Bad("on: true или false");
-      db.tx(() => {
-        q.putSetting.run("characters_approval", on ? "1" : "0");
+      await db.tx(async () => {
+        await q.putSetting.run("characters_approval", on ? "1" : "0");
         // (nobody is left waiting for a decision that is not asked for any more)
-        if (!on) q.letAllIn.run(stamp());
+        if (!on) await q.letAllIn.run(stamp());
       });
-      res.json(list());
+      res.json(await list());
+    }),
+  );
+  r.post(
+    "/characters/approve",
+    who,
+    admin,
+    run(async (_req, res) => {
+      await q.letAllIn.run(stamp());
+      res.json(await list());
     }),
   );
   r.patch(
@@ -173,11 +222,11 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
     who,
     admin,
     json,
-    run((req, res) => {
-      const was = known(req),
+    run(async (req, res) => {
+      const was = await known(req),
         b = bodyOf(req);
       if (b.status !== undefined && !isDecision(b.status)) throw new Bad("status: approved или declined");
-      q.setCharacter.run(
+      await q.setCharacter.run(
         was.first,
         was.last,
         b.wear === undefined ? was.wear : wearOf(b.wear),
@@ -185,15 +234,15 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
         stamp(),
         was.id,
       );
-      res.json(out(written(was.id)));
+      res.json(out(await written(was.id)));
     }),
   );
   r.delete(
     "/characters/:id",
     who,
     admin,
-    run((req, res) => {
-      q.setCharacter.run("", "", "[]", "removed", stamp(), known(req).id);
+    run(async (req, res) => {
+      await q.setCharacter.run("", "", "[]", "removed", stamp(), (await known(req)).id);
       res.json({ ok: true });
     }),
   );

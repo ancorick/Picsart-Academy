@@ -1,5 +1,4 @@
 // What the service's parts share: the schedule's entries, the database's rows, the pieces handed to one another.
-import type { DatabaseSync } from "node:sqlite";
 
 /** An entry of the classrooms service's schedule, as it comes. */
 export interface ScheduleItem {
@@ -32,9 +31,6 @@ export interface Snapshot {
   source: string;
   items: ScheduleItem[];
 }
-/** The database, with a run of statements as one: all or nothing. */
-export type Db = DatabaseSync & { tx<T>(f: () => T): T };
-
 export type PersonKind = "staff" | "teacher" | "student";
 export type AccountRole = "admin" | "teacher";
 export interface PersonRow {

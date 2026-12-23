@@ -484,6 +484,16 @@ export default [
     const back = { next: (await add("Лилит")).status, on: await p.eval(`__$("#c-approval").checked`) };
     report("characters: on again", back.next === "pending" && back.on, back);
 
+    const one = await p.eval(`!!__$(".all-in button")`); // (one alone has a button of their own)
+    const last = await add("Сона");
+    await t.push(".tabs [data-tab=accounts]");
+    await t.push(".tabs [data-tab=characters]");
+    await t.must(`__$(".all-in button")`);
+    await p.picture(p.out("characters-all.png"));
+    await t.push(".all-in button");
+    const all = { sona: (await of(last)).status, ani: (await of(ani)).status, told: await p.eval(`__told.at(-1)`), left: await t.till(`!__$(".all-in button")`) };
+    report("characters: all who wait let in by one press", !one && all.sona === "approved" && all.told.includes("(2)") && all.left, { one, ...all });
+
     await p.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await t.press("#c-list", "Арам Петросян", "Переодеть");
     const phone = await p.eval(`document.documentElement.scrollWidth <= innerWidth`);

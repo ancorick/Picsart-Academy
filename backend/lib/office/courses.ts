@@ -3,23 +3,29 @@ import express from "express";
 import type { Router } from "express";
 import { dayOf } from "../schedule.ts";
 import type { Office } from "./context.ts";
-import { rosterCounts } from "./count.ts";
 import { groupsOf } from "./groups.ts";
 import type { Group } from "./groups.ts";
 import { Bad, bodyOf, int, param, run, stamp, str, textOf } from "./input.ts";
 import { personOut, readPerson } from "./person.ts";
 
-export function coursesRoutes(r: Router, { q, items, people, countOf, rights }: Office): void {
-  const { who, ownGroup, mayManage } = rights;
+export function coursesRoutes(r: Router, { q, items, people, countsOf, rights }: Office): void {
+  const { who, ownGroup, managed } = rights;
   r.get(
     "/courses",
     who,
-    run((req, res) => {
+    run(async (req, res) => {
       const today = dayOf(new Date()),
-        all = !!req.query.all,
-        counts = rosterCounts(q);
+        all = !!req.query.all;
+      const [list, courses, countOf, mine] = await Promise.all([
+        items(),
+        q.courses.all(),
+        countsOf(today),
+        managed(req.account),
+      ]);
+      const known = new Map(courses.map(c => [c.group_key, c]));
       const courseOut = (g: Group) => {
-        const c = q.course.get(g.key);
+        const c = known.get(g.key),
+          count = countOf(g.key);
         return {
           key: g.key,
           teachers: [...g.teachers],
@@ -29,13 +35,13 @@ export function coursesRoutes(r: Router, { q, items, people, countOf, rights }: 
           active: g.last >= today,
           expected: c?.expected ?? null,
           note: c?.note || "",
-          enrolled: counts.get(g.key) || 0,
-          today: countOf(g.key, today, counts),
+          enrolled: count.enrolled,
+          today: count,
         };
       };
       res.json(
-        [...groupsOf(items()).values()]
-          .filter(g => mayManage(req.account, g.key) && (all || g.last >= today))
+        [...groupsOf(list).values()]
+          .filter(g => mine(g.key) && (all || g.last >= today))
           .map(courseOut)
           .sort((a, b) => a.key.localeCompare(b.key)),
       );
@@ -46,29 +52,34 @@ export function coursesRoutes(r: Router, { q, items, people, countOf, rights }: 
     who,
     ownGroup,
     express.json(),
-    run((req, res) => {
-      const was = q.course.get(req.group),
+    run(async (req, res) => {
+      const was = await q.course.get(req.group),
         b = bodyOf(req);
       const expected = b.expected !== undefined ? int(b.expected, 0, 1000) : (was?.expected ?? null);
       const note = b.note !== undefined ? str(b.note, 500) : was?.note || "";
-      q.putCourse.run(req.group, expected, note, stamp());
-      res.json({ key: req.group, expected, note: q.course.get(req.group)?.note });
+      await q.putCourse.run(req.group, expected, note, stamp());
+      res.json({ key: req.group, expected, note });
     }),
   );
-  r.get("/courses/:group/students", who, ownGroup, (req, res) => {
-    res.json(q.roster.all(req.group).map(personOut));
-  });
+  r.get(
+    "/courses/:group/students",
+    who,
+    ownGroup,
+    run(async (req, res) => {
+      res.json((await q.roster.all(req.group)).map(personOut));
+    }),
+  );
   r.post(
     "/courses/:group/students",
     who,
     ownGroup,
     express.json(),
-    run((req, res) => {
+    run(async (req, res) => {
       const b = bodyOf(req);
-      let p = b.personId ? q.person.get(textOf(b.personId)) : undefined;
+      let p = b.personId ? await q.person.get(textOf(b.personId)) : undefined;
       if (b.personId && p?.kind !== "student") throw new Bad("Нет такого студента", 404);
-      if (!p) p = people.add(readPerson({ name: b.name, kind: "student", email: b.email }));
-      q.enroll.run(req.group, p.id);
+      if (!p) p = await people.add(readPerson({ name: b.name, kind: "student", email: b.email }));
+      await q.enroll.run(req.group, p.id);
       res.status(201).json(personOut(p));
     }),
   );
@@ -76,8 +87,8 @@ export function coursesRoutes(r: Router, { q, items, people, countOf, rights }: 
     "/courses/:group/students/:id",
     who,
     ownGroup,
-    run((req, res) => {
-      q.unenroll.run(req.group, param(req, "id"));
+    run(async (req, res) => {
+      await q.unenroll.run(req.group, param(req, "id"));
       res.json({ ok: true });
     }),
   );

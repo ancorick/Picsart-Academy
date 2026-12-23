@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import * as services from "./backend";
-import { type PageLike, PUBLISHED, servicesOf, setPage } from "./backend";
+import { type PageLike, servicesOf, setPage } from "./backend";
 import { FEATURES } from "./features";
 import { lightAt } from "./light";
 import { fullName, isName, nameError, parseProfile, tidy } from "./profile";
@@ -78,6 +78,7 @@ describe("light", () => {
 });
 
 describe("where the services are", () => {
+  const PUBLISHED = "https://office.example/service";
   const page = (href: string, kept: Record<string, string> = {}, root?: string): PageLike => ({
     location: { href, hostname: new URL(href).hostname },
     document: { documentElement: { dataset: root === undefined ? {} : { root } } },
@@ -105,6 +106,7 @@ describe("where the services are", () => {
     });
     const admin = servicesOf(page("https://host.example/office/admin/?x#y", {}, "../"));
     expect([admin.siteRoot, admin.classrooms]).toEqual(["https://host.example/office/", "https://host.example/office/api/schedules"]);
+    expect(admin.backend).toBe("https://host.example/office/service");
   });
   it("?backend= is remembered, default forgets it", () => {
     const kept: Record<string, string> = {};

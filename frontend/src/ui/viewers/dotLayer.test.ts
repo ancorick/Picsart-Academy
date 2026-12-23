@@ -46,15 +46,15 @@ describe("the others' dots", () => {
     expect(s.frame({ now: 1016 })).toEqual([]);
   });
 
-  it("glide to a new point, and are there in half a second", () => {
+  it("glide to a new point, and are there in three seconds", () => {
     const s = stage();
     s.put(7, 0, 0);
     s.frame();
     s.put(7, 10, 0);
     s.frame({ now: 1016 });
     const d = s.dots.get(7)!;
-    expect(d.x).toBeCloseTo(10 * (1 - Math.exp(-0.016 / 0.14)), 5);
-    for (let t = 1032; t < 1900; t += 16) s.frame({ now: t });
+    expect(d.x).toBeCloseTo(10 * (1 - Math.exp(-0.016 / 0.5)), 5);
+    for (let t = 1032; t < 4000; t += 16) s.frame({ now: t });
     expect(d.x).toBeCloseTo(10, 1);
   });
 
@@ -73,14 +73,14 @@ describe("the others' dots", () => {
     expect(s.frame({ version: 2 })).toEqual(["7@10.00,10.00"]);
   });
 
-  it("grow faint after 12 s without a word and wake with the next", () => {
+  it("grow faint after a minute and a half in one place and wake with the next move", () => {
     const s = stage();
     s.put(7, 1, 1);
     s.frame();
-    expect(s.frame({ now: 12_900 })).toEqual([]);
-    expect(s.frame({ now: 13_100 })).toEqual(["7 still"]);
-    s.put(7, 1, 1, 13_200);
-    expect(s.frame({ now: 13_216 })).toEqual(["7 awake"]);
+    expect(s.frame({ now: 90_900 })).toEqual([]);
+    expect(s.frame({ now: 91_100 })).toEqual(["7 still"]);
+    s.put(7, 1, 1, 91_200);
+    expect(s.frame({ now: 91_216 })).toEqual(["7 awake"]);
   });
 
   it("fade when their owner leaves, but vanish at once with the floor", () => {

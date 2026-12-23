@@ -1,10 +1,10 @@
-// Who else is looking at the map (FEATURES.viewers): the connection of events/live.ts joined to the page. It says where
+// Who else is looking at the map (FEATURES.viewers): the questions of events/live.ts joined to the page. It says where
 // this page looks (the pointer over the map on a computer, the middle of what is seen of it on a phone), puts the count
 // into the store and gives the others' dots to ui/viewers. A tab not looked at leaves, and comes back when it is.
 import { BACKEND } from "../config/backend";
 import { FEATURES } from "../config/features";
 import type { Vec2 } from "../config/types";
-import { createLive, liveUrl, SEND_MS, type LookedAt } from "../events/live";
+import { createLive, LOOK_MS, type LookedAt } from "../events/live";
 import { showDotsOf } from "../ui/viewers/dotLayer";
 import { groundUnder, screen } from "../view/screen";
 import { office, setOffice, useOffice } from "../view/store";
@@ -12,7 +12,7 @@ import { office, setOffice, useOffice } from "../view/store";
 const KEY = "office-viewers-eye",
   /** the page's first moments are the map's own */
   FIRST_MS = 1500,
-  LOOK_MS = 500;
+  BOOT_MS = 500;
 
 function keptEye(): boolean {
   try {
@@ -29,7 +29,7 @@ function keepEye(on: boolean): void {
   }
 }
 
-/** Made outside React (StrictMode would open two connections). The function given back ends it. */
+/** Made outside React (StrictMode would count the page twice). The function given back ends it. */
 export function startLive(): () => void {
   if (!FEATURES.viewers || !BACKEND) return () => {};
   const touch = matchMedia("(hover: none)"),
@@ -56,7 +56,7 @@ export function startLive(): () => void {
 
   setOffice({ viewers: { n: null, eye: keptEye() } });
   const live = createLive({
-    url: liveUrl(BACKEND),
+    base: BACKEND,
     eye: office().viewers.eye,
     where,
     onCount: (n) => {
@@ -74,13 +74,13 @@ export function startLive(): () => void {
     first = setTimeout(begin, FIRST_MS);
   function begin(): void {
     if (office().boot === "on") {
-      first = setTimeout(begin, LOOK_MS);
+      first = setTimeout(begin, BOOT_MS);
       return;
     }
     up = true;
     if (!document.hidden) live.start();
   }
-  const ticks = setInterval(live.tick, SEND_MS);
+  const ticks = setInterval(live.tick, LOOK_MS);
 
   const onMove = (e: PointerEvent): void => {
     if (e.pointerType !== "mouse") return;

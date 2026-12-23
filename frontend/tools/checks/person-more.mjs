@@ -1,6 +1,6 @@
 // One's own person by the hand: made, found, dressed anew, taken away; what the browser kept of them, good or broken; on a
 // phone; on the stairs and past the lessons. (tools/checks/person.mjs: the short of it, by the page's own presses.)
-import { NOW, sleep } from "../lib/chrome.mjs";
+import { NOW, sleep, SOON } from "../lib/chrome.mjs";
 
 const KEY = "office-v2-me",
   WAIT = 8000;
@@ -187,6 +187,7 @@ export default [
   {
     // the real service: an application, a yes, clothes changed by the admin, deleted by the admin
     name: "a person let in by an admin",
+    before: SOON,
     service: true,
     async run(p, report) {
       await p.ready();
@@ -197,7 +198,7 @@ export default [
           (await fetch(base + "/api" + path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) })).json(),
         { token } = await call("POST", "/auth/login", { login: "admin", password: "only-for-this-check" }),
         said = () => p.eval(`document.querySelector(".wd-state")?.textContent ?? ""`),
-        // (the page asks by itself every 20 s and every minute)
+        // (the page asks by itself)
         soon = good => p.waitFor(h.seen, good, 75000).then(v => !!good(v));
       await h.wardrobe();
       await h.press("[data-tab=clothes]");

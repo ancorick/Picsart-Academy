@@ -1,5 +1,6 @@
 // The service's settings, read from the environment once at the start:
-//   PORT (3001), SOURCE_URL, DATA_DIR (./data), REFRESH_MINUTES (5), HISTORY_DAYS (60)
+//   PORT (3001), SOURCE_URL, REFRESH_MINUTES (5), HISTORY_DAYS (60)
+//   DATABASE_URL    the Postgres server's address (published: Neon); none: a database of its own in DATA_DIR (./data)
 //   CORS_ORIGINS    comma list of sites allowed to read it; default: localhost on any port; `*` for everybody
 //   REFRESH_TOKEN   asked for by POST /api/refresh as `x-token`, if set
 //   ADMIN_LOGIN / ADMIN_PASSWORD   the first admin, made when there is none; without a password one is made up, printed
@@ -7,7 +8,7 @@
 //   INTEGRATION_KEY for parent sites' /api/import/*
 //   DEMO_LOGIN      off unless "1": the panel's "quick way in" button signs anybody in as the first admin, no password
 //                   asked; never on a published service
-//   VIEWERS_MAX     how many may be on /api/live at once: 200; 0 turns it off
+//   VIEWERS_MAX     how many may look at the map (/api/live) at once: 200; 0 turns it off
 import { resolve } from "node:path";
 
 const env = process.env;
@@ -15,6 +16,7 @@ const env = process.env;
 export const config = {
   port: Number(env.PORT) || 3001,
   source: env.SOURCE_URL || "https://classrooms.picsartacademy.am/api/schedules",
+  databaseUrl: env.DATABASE_URL || "",
   dataDir: resolve(env.DATA_DIR || resolve(import.meta.dirname, "data")),
   refreshMs: Math.max(1, Number(env.REFRESH_MINUTES) || 5) * 60_000,
   historyDays: Number(env.HISTORY_DAYS) || 60,

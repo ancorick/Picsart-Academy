@@ -2,12 +2,14 @@
   "name": "picsart-office-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "The office's service: the rooms' schedule, people, courses, attendance, accounts and the map's viewers",
+  "description": "The office's service: the rooms' schedule, people, courses, attendance, accounts, the students' characters and the map's viewers",
   "type": "module",
   "main": "server.ts",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.ts",
     "dev": "node --env-file-if-exists=.env --watch server.ts",
+    "build": "node tools/build.ts",
+    "migrate": "node --env-file-if-exists=.env tools/migrate.ts",
     "typecheck": "tsc --noEmit",
     "check": "node check.ts",
     "test": "npm run typecheck && npm run check"
@@ -16,15 +18,18 @@
     "node": ">=22.18"
   },
   "dependencies": {
+    "@vercel/functions": "^4.0.7",
     "cors": "^2.8.6",
     "express": "^4.22.3",
-    "ws": "^8.23.4"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/cors": "^2.8.19",
     "@types/express": "^4.17.25",
     "@types/node": "^26.6.12",
-    "@types/ws": "^8.18.2",
+    "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
     "typescript": "~5.9.3"
   }
 }

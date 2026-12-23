@@ -52,6 +52,7 @@ export function CharactersTab({ visit, onPending }: { visit: number; onPending(n
         }
       }),
     );
+  const waiting = got?.characters.filter(c => c.status === "pending").length ?? 0;
   const decide = (c: Character, status: CharacterStatus): void => work(c.id, () => api.changeCharacter(c.id, { status }));
   function drop(c: Character): void {
     if (!confirm(`Удалить персонажа «${nameOf(c)}»? Он исчезнет и у самого студента.`)) return;
@@ -59,9 +60,11 @@ export function CharactersTab({ visit, onPending }: { visit: number; onPending(n
     work(c.id, () => api.dropCharacter(c.id));
   }
   function setApproval(on: boolean): void {
-    const n = got?.characters.filter(c => c.status === "pending").length ?? 0;
-    if (!on && n && !confirm(`Отключить заявки? Те, кто ждёт решения (${n}), будут разрешены сразу.`)) return;
+    if (!on && waiting && !confirm(`Отключить заявки? Те, кто ждёт решения (${waiting}), будут разрешены сразу.`)) return;
     work("approval", () => api.setApproval(on));
+  }
+  function letAllIn(): void {
+    if (confirm(`Разрешить всех, кто ждёт решения (${waiting})? Их имена увидят все посетители карты.`)) work("all", () => api.letAllIn());
   }
   async function save(): Promise<void> {
     if (!form) return;
@@ -108,6 +111,13 @@ export function CharactersTab({ visit, onPending }: { visit: number; onPending(n
           onSave={() => told(once(`dress ${form.of.id}`, save))}
           onCancel={() => setForm(null)}
         />
+      )}
+      {waiting > 1 && (
+        <p className="all-in">
+          <button type="button" onClick={letAllIn}>
+            Разрешить всех ({waiting})
+          </button>
+        </p>
       )}
       <table className="list characters">
         <thead>

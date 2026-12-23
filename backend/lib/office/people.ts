@@ -10,14 +10,15 @@ export function peopleRoutes(r: Router, { q, people, rights: { who, admin } }: O
   r.get(
     "/people",
     who,
-    run((req, res) => {
+    run(async (req, res) => {
       const kind = str(req.query.kind, 20),
         text = clean(str(req.query.q, 80)).toLowerCase();
       if (req.account.role !== "admin" && kind !== "student")
         throw new Bad("Учителю доступен только список студентов", 403);
-      let list = kind ? q.ofKind.all(kind) : q.everybody.all();
+      let list = await (kind ? q.ofKind.all(kind) : q.everybody.all());
       if (!req.query.all) list = list.filter(p => p.active);
-      if (text) list = list.filter(p => [p.name, p.role, roleLabel(p.role), p.email].some(s => s.toLowerCase().includes(text)));
+      if (text)
+        list = list.filter(p => [p.name, p.role, roleLabel(p.role), p.email].some(s => s.toLowerCase().includes(text)));
       res.json(list.slice(0, 2000).map(personOut));
     }),
   );
@@ -25,11 +26,11 @@ export function peopleRoutes(r: Router, { q, people, rights: { who, admin } }: O
     "/people",
     who,
     express.json(),
-    run((req, res) => {
+    run(async (req, res) => {
       const p = readPerson(bodyOf(req));
       if (req.account.role !== "admin" && p.kind !== "student")
         throw new Bad("Учитель может добавлять только студентов", 403);
-      res.status(201).json(personOut(people.add(p)));
+      res.status(201).json(personOut(await people.add(p)));
     }),
   );
   r.patch(
@@ -37,24 +38,24 @@ export function peopleRoutes(r: Router, { q, people, rights: { who, admin } }: O
     who,
     admin,
     express.json(),
-    run((req, res) => {
-      const was = q.person.get(param(req, "id"));
+    run(async (req, res) => {
+      const was = await q.person.get(param(req, "id"));
       if (!was) throw new Bad("Нет такого человека", 404);
       const p = readPerson(bodyOf(req), was);
       if (ofSchedule(was) && ((p.name !== was.name && p.name !== was.external_id) || p.kind !== was.kind))
         throw new Bad("Учитель из расписания Академии: имя и тип меняются только там");
-      res.json(personOut(people.update(was.id, p)));
+      res.json(personOut(await people.update(was.id, p)));
     }),
   );
   r.delete(
     "/people/:id",
     who,
     admin,
-    run((req, res) => {
-      const was = q.person.get(param(req, "id"));
+    run(async (req, res) => {
+      const was = await q.person.get(param(req, "id"));
       if (!was) throw new Bad("Нет такого человека", 404);
       if (ofSchedule(was)) throw new Bad("Учителя из расписания Академии нельзя удалить, можно только убрать с места");
-      q.dropPerson.run(was.id);
+      await q.dropPerson.run(was.id);
       res.json({ ok: true });
     }),
   );

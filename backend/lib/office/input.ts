@@ -1,5 +1,6 @@
 // What comes in with a request, read with care: nothing in it is trusted to be of the right type.
-import type { Request, RequestHandler, Response } from "express";
+import type { NextFunction, Request, RequestHandler, Response } from "express";
+import { isTwice } from "../db.ts";
 import { isDayKey } from "../schedule.ts";
 
 /** A mistake of the asker's: its text and status are the answer. */
@@ -42,6 +43,11 @@ export const dayKey = (v: unknown, error = "date must look like 2026-12-01"): st
 };
 export const stamp = (): string => new Date().toISOString();
 
+/** A step before a handler; its own failure is told by the app's last one (app.ts). */
+export const step =
+  (f: (req: Request, res: Response, next: NextFunction) => Promise<void>): RequestHandler =>
+  (req, res, next) =>
+    void f(req, res, next).catch(next);
 /** A handler whose mistakes become answers. */
 export const run =
   (f: (req: Request, res: Response) => unknown): RequestHandler =>
@@ -53,7 +59,7 @@ export const run =
         res.status(e.status).json({ error: e.message });
         return;
       }
-      if (/UNIQUE/.test(e instanceof Error ? e.message : String(e))) {
+      if (isTwice(e)) {
         res.status(409).json({ error: "Такая запись уже есть" });
         return;
       }

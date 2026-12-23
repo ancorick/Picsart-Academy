@@ -1,32 +1,29 @@
 // Who else is looking at the map now: a dot each on the floor where they look, and how many they are. Nobody is known:
-// not to this page, not to the service (../backend/lib); a dot has the random number of its connection and no name.
-// What this page says of itself: the floor shown and the point of it looked at, when it has moved. Nothing else.
-// The service asleep, full or out of reach: no count, no dots, the map as it is; it is tried again more and more seldom,
-// six times in all (as long as a sleeping service takes to wake), then left alone until start() is called anew.
-// The connection and its rules only: app/live.ts makes it, calls tick() every SEND_MS, start() and stop() as the tab is
+// not to this page, not to the service (../backend/lib/viewers.ts); this page has a key made up for as long as it is
+// open, the others are told a number made from it and no name.
+// What this page says of itself: the floor shown and the point of it looked at. It says so when it asks after the others,
+// every so often: the service tells how long to wait till the next time (alone, a minute; fewer than ten, a third of it).
+// The service full or out of reach: no count, no dots, the map as it is; it is tried again more and more seldom, six times
+// in all, then left alone until start() is called anew.
+// The questions and their rules only: app/live.ts makes it, calls tick() every LOOK_MS, start() and stop() as the tab is
 // shown and hidden; ui/viewers draws the dots.
 import type { FloorNo } from "../config/types";
 
-export const SEND_MS = 220;
+export const LOOK_MS = 250;
 /** a dot that has not moved for so long is faint */
-export const STILL_S = 12;
-/** … and for so long: gone */
-const GONE_S = 90;
+export const STILL_S = 90;
 /** tiles: less than that is not a move */
 const STEP = 0.15;
 /** dots at once */
 const MOST = 60;
-const FIRST_WAIT_MS = 3000,
+const FIRST_WAIT_MS = 5000,
   LAST_WAIT_MS = 300_000,
   TRIES = 6,
-  /** let in for so long: it works, the next loss is tried from the start again */
-  HELD_MS = 10_000,
-  /**
-   * between two changes of floor said. The service takes one a second at most: one there and back within it would be to it
-   * no change at all, and those standing still on the floor would not be told of again.
-   */
-  FLOOR_MS = 1000;
-const OPEN = 1; // (WebSocket.OPEN)
+  /** another floor come to, or the eye turned on: asked at once, but not sooner after the last question than this */
+  SOON_MS = 3000,
+  /** the shortest and the longest wait the service may ask for, seconds */
+  AGAIN_MIN = 10,
+  AGAIN_MAX = 300;
 
 export interface Dot {
   readonly id: number;
@@ -36,7 +33,7 @@ export interface Dot {
   /** where it is */
   tx: number;
   ty: number;
-  /** when it was last heard of, by `now` */
+  /** when it was last seen to move, by `now` */
   at: number;
 }
 /** Where this page looks: tiles of the floor shown; floor 0: on no floor (both of them shown). */
@@ -57,124 +54,98 @@ export interface Live {
   stop(): void;
 }
 export interface LiveOptions {
-  /** liveUrl(BACKEND) */
-  url: string;
+  /** the office's service: BACKEND */
+  base: string;
   eye: boolean;
-  /**
-   * Written into `out`; false: nothing to say now (the map not up yet, the pointer not over it).
-   */
+  /** Written into `out`; false: nothing to say now (the map not up yet, the pointer not over it): what was said stays. */
   where(out: LookedAt): boolean;
   /** how many are looking, this page too; null: not known, nothing is to be shown */
   onCount(n: number | null): void;
   now?: () => number;
   random?: () => number;
-  socket?: (url: string) => WebSocket;
+  /** the body sent, the answer's: null when there is none; `last`: the page is going, no answer is waited for */
+  send?: (url: string, body: string, last: boolean) => Promise<unknown>;
 }
-export const liveUrl = (backend: string): string => `${backend.replace(/^http/, "ws")}/api/live`;
 
-interface Message {
-  t?: unknown;
-  id?: unknown;
-  n?: unknown;
-  f?: unknown;
-  l?: unknown;
+/** (plain text, whatever it is: a browser asks leave of another site's service for anything else, a request more) */
+async function post(url: string, body: string, last: boolean): Promise<unknown> {
+  const res = await fetch(url, { method: "POST", body, keepalive: last });
+  return res.ok ? res.json() : null;
 }
-function read(data: unknown): Message | null {
-  try {
-    const m: unknown = JSON.parse(String(data));
-    return m && typeof m === "object" ? m : null;
-  } catch {
-    return null;
-  }
-}
+const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 export function createLive(o: LiveOptions): Live {
   const now = o.now ?? (() => performance.now()),
     random = o.random ?? Math.random,
-    open = o.socket ?? ((url: string) => new WebSocket(url)),
+    send = o.send ?? post,
+    url = `${o.base}/api/live`,
+    key = Array.from({ length: 24 }, () => Math.floor(random() * 36).toString(36)).join(""),
     dots = new Map<number, Dot>(),
-    look: LookedAt = { floor: -1, i: 0, j: 0 };
+    /** where it was looked last, and as it is read now */
+    look: LookedAt = { floor: 0, i: 0, j: 0 },
+    read: LookedAt = { floor: 0, i: 0, j: 0 };
   let eye = o.eye,
     floor: FloorNo | 0 = 0,
-    ws: WebSocket | null = null,
-    me: number | null = null, // this connection's number: given once it is let in
+    on = false,
+    /** +1 at each question and at each stop: an answer to an earlier one is nobody's */
+    round = 0,
+    askedAt = -Infinity,
+    /** the floor asked about last, 0 with the eye off */
+    askedFloor = 0,
     fails = 0, // tries in a row that came to nothing
-    wait = FIRST_WAIT_MS,
-    again: ReturnType<typeof setTimeout> | undefined,
-    held: ReturnType<typeof setTimeout> | undefined;
-  // this page's point as it was last said; floor -1: not said yet
-  let saidFloor = -1,
-    saidI = 0,
-    saidJ = 0,
-    saidFloorAt = 0; // when that floor was first said
+    again: ReturnType<typeof setTimeout> | undefined;
 
-  const say = (m: object): void => {
-    if (ws?.readyState === OPEN) ws.send(JSON.stringify(m));
-  };
+  const tiles = (v: number): number => Math.round(v * 10) / 10;
+  const seen = (): number => (eye ? look.floor : 0);
   function put(id: number, x: number, y: number): void {
     let d = dots.get(id);
     if (!d) {
       if (dots.size >= MOST) return;
-      dots.set(id, (d = { id, x, y, tx: x, ty: y, at: 0 }));
-    }
+      dots.set(id, (d = { id, x, y, tx: x, ty: y, at: now() }));
+    } else if (Math.hypot(d.tx - x, d.ty - y) > STEP) d.at = now();
     d.tx = x;
     d.ty = y;
-    d.at = now();
   }
-  /** Nothing of the connection is left; whatever its socket still says is not listened to. */
-  function forget(): void {
-    ws = null;
-    me = null;
-    saidFloor = -1;
-    clearTimeout(held);
+  /** Those of the answer, on the floor it was asked about: whoever is not in it is not there any more. */
+  function show(list: unknown, of: number): void {
+    const there = new Set<number>();
+    if (!of || of !== seen()) return void dots.clear(); // (gone from that floor meanwhile: asked about the new one soon)
+    if (of !== floor) dots.clear();
+    floor = of as FloorNo | 0;
+    for (const d of Array.isArray(list) ? (list as unknown[]) : []) {
+      if (!Array.isArray(d)) continue;
+      const [id, x, y] = d as unknown[];
+      if (!isNumber(id) || !isNumber(x) || !isNumber(y)) continue;
+      there.add(id);
+      put(id, x, y);
+    }
+    for (const id of dots.keys()) if (!there.has(id)) dots.delete(id);
+  }
+  function heard(answer: unknown, of: number): void {
+    const { n, l, again: s } = (answer ?? {}) as { n?: unknown; l?: unknown; again?: unknown };
+    if (!isNumber(n)) return lost();
+    fails = 0;
+    o.onCount(Math.max(1, Math.floor(n)));
+    show(l, of);
+    // (not all at the same moment)
+    const wait = Math.min(AGAIN_MAX, Math.max(AGAIN_MIN, isNumber(s) ? s : 60)) * 1000;
+    again = setTimeout(ask, wait * (0.9 + random() / 5));
+  }
+  function lost(): void {
     dots.clear();
     o.onCount(null);
+    if (++fails < TRIES) again = setTimeout(ask, Math.min(LAST_WAIT_MS, FIRST_WAIT_MS * 2 ** (fails - 1)) * (0.75 + random() / 2));
   }
-  function heard(m: Message): void {
-    if (m.t === "hi") {
-      me = Number(m.id);
-      saidFloor = -1;
-      // (let in and shut at once, over and over, counts as tries that came to nothing)
-      clearTimeout(held);
-      held = setTimeout(() => {
-        fails = 0;
-        wait = FIRST_WAIT_MS;
-      }, HELD_MS);
-      if (!eye) say({ t: "eye", on: false });
-    }
-    if (m.t === "hi" || m.t === "n") {
-      if (typeof m.n === "number" && Number.isFinite(m.n)) o.onCount(Math.max(1, Math.floor(m.n)));
-    } else if (m.t === "at") {
-      // (of the floor said last only: one sent before the service knew of a change is of the floor left)
-      if (!eye || !Array.isArray(m.l) || saidFloor < 1 || m.f !== saidFloor) return;
-      floor = saidFloor as FloorNo;
-      for (const d of m.l as unknown[]) {
-        if (!Array.isArray(d)) continue;
-        const [id, x, y] = d as unknown[];
-        if (typeof id === "number" && id !== me && Number.isFinite(x) && Number.isFinite(y)) put(id, x as number, y as number);
-      }
-    } else if (m.t === "gone") dots.delete(Number(m.id));
-  }
-  function connect(): void {
+  function ask(): void {
     clearTimeout(again);
-    if (ws) return;
-    let s: WebSocket;
-    try {
-      s = open(o.url);
-    } catch {
-      return; // (an address that is not one: no viewers)
-    }
-    ws = s;
-    s.onmessage = (e) => {
-      const m = ws === s ? read(e.data) : null;
-      if (m) heard(m);
-    };
-    s.onclose = () => {
-      if (ws !== s) return;
-      forget();
-      if (++fails < TRIES) again = setTimeout(connect, wait * (0.75 + random() / 2));
-      wait = Math.min(LAST_WAIT_MS, wait * 2);
-    };
+    const mine = ++round,
+      of = seen();
+    askedAt = now();
+    askedFloor = of;
+    send(url, JSON.stringify({ key, f: look.floor, x: tiles(look.i), y: tiles(look.j), eye }), false).then(
+      (a) => mine === round && heard(a, of),
+      () => mine === round && lost(),
+    );
   }
 
   return {
@@ -182,51 +153,38 @@ export function createLive(o: LiveOptions): Live {
     get floor() {
       return floor;
     },
-    setEye(on) {
-      if (on === eye) return;
-      eye = on;
-      say({ t: "eye", on });
-      saidFloor = -1; // (back: this page's point is said anew, the floor's dots come with the answer)
-      if (!on) dots.clear();
+    setEye(to) {
+      if (to === eye) return;
+      eye = to;
+      if (!to) dots.clear();
     },
     start() {
-      wait = FIRST_WAIT_MS;
+      if (on) return;
+      this.tick(); // (where it looks now)
+      on = true;
       fails = 0;
-      connect();
+      if (!round || askedAt + SOON_MS < now()) ask();
+      else again = setTimeout(ask, SOON_MS); // (hidden and shown over and over)
     },
     stop() {
+      if (!on) return;
+      on = false;
+      round++;
       clearTimeout(again);
-      const s = ws;
-      if (!s) return;
-      forget();
-      s.close();
+      dots.clear();
+      o.onCount(null);
+      send(url, JSON.stringify({ key, gone: true }), true).catch(() => {});
     },
     tick() {
-      const t = now();
-      for (const d of dots.values()) if (t - d.at > GONE_S * 1000) dots.delete(d.id);
-      look.floor = -1;
-      const known = o.where(look),
-        f = look.floor;
-      if (!known || f < 0 || !eye || me === null || ws?.readyState !== OPEN) return;
-      if (f !== saidFloor) {
-        if (saidFloor >= 0 && t - saidFloorAt < FLOOR_MS) return;
-        // (not sooner: until another floor is said the service goes on telling of this one, and tells of all who stand on a
-        // floor only when it is come to. Shown they are on their own floor alone: `floor`)
-        dots.clear();
-        saidFloorAt = t;
+      if (o.where(read)) {
+        look.floor = read.floor;
+        if (read.floor) {
+          look.i = read.i;
+          look.j = read.j;
+        }
       }
-      if (f === 0) {
-        if (saidFloor !== 0) say({ t: "at", f: 0, x: 0, y: 0 });
-        saidFloor = 0;
-        return;
-      }
-      const di = look.i - saidI,
-        dj = look.j - saidJ;
-      if (saidFloor === f && di * di + dj * dj < STEP * STEP) return;
-      saidFloor = f;
-      saidI = look.i;
-      saidJ = look.j;
-      say({ t: "at", f, x: Math.round(look.i * 10) / 10, y: Math.round(look.j * 10) / 10 });
+      // (a service that does not answer is not asked sooner for it)
+      if (on && !fails && seen() !== askedFloor && now() - askedAt >= SOON_MS) ask();
     },
   };
 }

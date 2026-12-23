@@ -1,6 +1,6 @@
 // More of the addresses (README.md, the table), and what the browser and the service may be like: the storage shut or full of
 // rubbish, no answer, a late one, the clock over a lesson's start and over midnight; the small map, the viewers' pill.
-import { chrome, NOW, SCHEDULE, sleep } from "../lib/chrome.mjs";
+import { chrome, NOW, SCHEDULE, sleep, SOON } from "../lib/chrome.mjs";
 import { hand } from "../lib/input.mjs";
 
 // The page's own clock, set to a moment as it opens; __later(ms) moves it on. (Date only: frames and timers go as they go)
@@ -24,6 +24,7 @@ const service = (how, list = SCHEDULE) => `(() => {
   window.__service = ${JSON.stringify(how)};
   window.fetch = async (what, more) => {
     const url = String(what?.url ?? what), which = url.match(/\\/api\\/(schedules|office)/)?.[1];
+    if (/\\/api\\/live$/.test(url)) throw new TypeError("no viewers here");
     if (!which) return real(what, more);
     window.__asked.push(url);
     (what?.signal ?? more?.signal)?.addEventListener("abort", () => { window.__dropped = true; });
@@ -32,8 +33,6 @@ const service = (how, list = SCHEDULE) => `(() => {
     if (window.__service === "500") return new Response("<h1>500</h1>", { status: 500 });
     return new Response(JSON.stringify(window.__service === "empty" ? [] : which === "office" ? office : ${JSON.stringify(list)}), { headers: { "Content-Type": "application/json" } });
   };
-  window.__sockets = [];
-  window.WebSocket = class { constructor(url) { window.__sockets.push(url); throw new Error("no viewers here"); } };
 })();`;
 /** the visitor's browser has this kept as the page opens the first time */
 const kept = what =>
@@ -757,6 +756,7 @@ export default [
   },
   {
     name: "the viewers' pill",
+    before: SOON,
     sites: ["new"],
     service: true,
     async run(p, report) {
@@ -766,6 +766,7 @@ export default [
         const page = await other.page("about:blank"),
           q = hand(page, { url: await p.eval(`location.href`), old: false });
         await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+        await page.send("Page.addScriptToEvaluateOnNewDocument", { source: SOON });
         await q.open();
         await q.ready();
         const pill = o =>
@@ -785,9 +786,9 @@ export default [
           n.every(v => v.n === "2"),
           n,
         );
-        // (each hand over the map, moved till the other has it: said a few times a second)
+        // (each hand over the map, moved till the other has it: said once a second here)
         const wave = async (o, seen, good) => {
-          for (let k = 0; k < 40; k++) {
+          for (let k = 0; k < 60; k++) {
             await o.move(700 + (k % 5) * 25, 420);
             await sleep(150);
             const v = await pill(seen);
@@ -829,7 +830,7 @@ export default [
           ),
         ];
         await p.move(800, 440);
-        await sleep(700);
+        await sleep(3000);
         off.push(await pill(q));
         const keptOff = await p.eval(`localStorage.getItem("office-viewers-eye")`);
         report(

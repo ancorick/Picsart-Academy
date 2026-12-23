@@ -20,8 +20,9 @@ import { office, setOffice, type OfficeState } from "./store";
 
 /** The old site's own key: on the same domain the person made there comes over. */
 const KEY = "office-v2-me";
-/** one waiting is asked after so often, any other every third time */
-const ASK_MS = 20_000;
+/** one waiting is asked after so often, any other every fifth time */
+const ASK_MS = 60_000,
+  SELDOM = 5;
 
 interface Ticket {
   readonly key: string;
@@ -208,8 +209,8 @@ export function startProfile(): void {
   timer = setInterval(() => {
     n++;
     if (document.hidden) return;
-    if (ticket?.status === "pending" || n % 3 === 0) void ask();
-    if (others.some((o) => o.status === "pending") || n % 3 === 0) void askOthers();
+    if (ticket?.status === "pending" || n % SELDOM === 0) void ask();
+    if (others.some((o) => o.status === "pending") || n % SELDOM === 0) void askOthers();
   }, ASK_MS);
 }
 /** Does a new person wait for an admin? For the wardrobe's words; no answer: not known. */

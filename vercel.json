@@ -1,9 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm --prefix frontend ci",
-  "buildCommand": "npm --prefix frontend run build",
+  "installCommand": "npm --prefix frontend ci && npm --prefix backend ci",
+  "buildCommand": "npm --prefix backend run migrate && npm --prefix backend run build && npm --prefix frontend run build",
   "outputDirectory": "frontend/dist",
+  "functions": { "api/service.mjs": { "maxDuration": 30, "includeFiles": "backend/dist/service.mjs" } },
   "redirects": [
     { "source": "/v1", "destination": "/", "permanent": true },
     { "source": "/v1/(.*)", "destination": "/", "permanent": true },
@@ -11,7 +12,10 @@
     { "source": "/v2/(.*)", "destination": "/", "permanent": false },
     { "source": "/lq", "destination": "/?lq", "permanent": false }
   ],
-  "rewrites": [{ "source": "/api/schedules", "destination": "https://classrooms.picsartacademy.am/api/schedules" }],
+  "rewrites": [
+    { "source": "/service/(.*)", "destination": "/api/service" },
+    { "source": "/api/schedules", "destination": "https://classrooms.picsartacademy.am/api/schedules" }
+  ],
   "headers": [
     { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
     { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },

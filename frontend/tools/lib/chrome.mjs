@@ -58,6 +58,13 @@ const ADMIN = { account: { id: "a1", login: "admin", name: "Администра
 /** What a page runs first to be signed in with the made-up service at that address: the logs and the editor are there. */
 export const signedIn = service => `try { localStorage.setItem(${JSON.stringify(`office-admin-token@${service}`)}, "made-up") } catch {}`;
 
+/** What a page runs first to ask its service twenty times as often: it asks after the people and the viewers once a minute, or thrice. */
+export const SOON = `{
+  const every = window.setInterval, once = window.setTimeout;
+  window.setInterval = (f, ms, ...more) => every(f, ms === 60000 ? 3000 : ms, ...more);
+  window.setTimeout = (f, ms, ...more) => once(f, ms >= 15000 && ms <= 72000 ? ms / 20 : ms, ...more);
+};`;
+
 /** The page of the map, in a build. */
 export const pageOf = () => "index.html";
 

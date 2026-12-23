@@ -1,13 +1,14 @@
 # backend: the office's service
 
-Keeps its own copy of the Academy's classrooms schedule (`https://classrooms.picsartacademy.am/api/schedules`),
-refreshes it every few minutes, saves it on disk (the latest copy and one snapshot per day, 60 days back) and serves it
-to the site. The site (`../frontend`) reads it for the `/schedules/` page and for the map: while a lesson is on in a room,
-people walk there and the room's plate shows the group and when the lesson ends.
+Serves the site (`../frontend`) a copy of the Academy's classrooms schedule
+(`https://classrooms.picsartacademy.am/api/schedules`), taken again when somebody asks and it is some minutes old, for the
+`/schedules/` page and for the map: while a lesson is on in a room, people walk there and the room's plate shows the group and
+when the lesson ends. The latest copy of every day is kept, 60 days back. With it come the office's own people, courses,
+attendance and accounts, the students' characters, and who is looking at the map now.
 
-If this service is not running, the site falls back to the classrooms service directly (on localhost), so nothing breaks.
+If this service is not running, the site falls back to the classrooms service directly, so nothing breaks.
 
-It is written in TypeScript and has no build step: Node runs the `.ts` files as they are (it drops the types), so only
+It is written in TypeScript and has no build step at home: Node runs the `.ts` files as they are (it drops the types), so only
 such TypeScript is used as can be dropped, and a file is imported by its full name, `./lib/store.ts`.
 
 ## Run
@@ -24,27 +25,31 @@ With the site together: `npm run dev` in the repository's root.
 ## Check
 
     npm run typecheck      the types (tsc)
-    npm run check          starts a copy on a free port with a data folder of its own and asks every address once
+    npm run check          starts a copy on a free port with a data folder of its own and asks every address once;
+                           with CHECK_DATABASE_URL, on that server's empty database (never the published one)
     npm test               both
 
 ## Where things are
 
 | | |
 |---|---|
-| `server.ts` | the start: puts the parts together and listens |
+| `server.ts`, `vercel.ts` | the start at home; the start published; `lib/parts.ts`: what both put together |
 | `config.ts` | the settings, read from the environment once |
 | `app.ts` | the addresses |
-| `lib/schedule.ts`, `lib/store.ts`, `lib/sync.ts` | the schedule read by day and room; its copy on the disk; taken again every few minutes |
-| `lib/db.ts`, `lib/auth.ts` | the database; the accounts and who is signed in |
+| `lib/schedule.ts`, `lib/store.ts`, `lib/sync.ts` | the schedule read by day and room; its copies in the database; taken again when it is old |
+| `lib/db.ts`, `lib/dbLocal.ts`, `lib/dbPool.ts` | the database: its tables; the one inside this process; a server's |
+| `lib/auth.ts` | the accounts and who is signed in |
+| `lib/forAll.ts` | the answers the host may keep and give to everybody |
 | `lib/office.ts`, `lib/office/` | people, courses, attendance, accounts, parent sites: the addresses and what is behind them |
 | `lib/viewers.ts` | who is looking at the map now |
 | `lib/types.ts` | the types they share |
-| `data/` | what is kept (`DATA_DIR`); not in git |
+| `tools/` | the tables made (`migrate.ts`), the published file made (`build.ts`), what the checks share |
+| `data/` | what is kept at home (`DATA_DIR`); not in git |
 
 ## The office: people, courses, attendance, accounts
 
-Besides the schedule the service keeps the office's own data in a SQLite database (`DATA_DIR/office.db`, Node's built-in
-`node:sqlite`):
+Besides the schedule the service keeps the office's own data in a Postgres database. At home it is one inside the service itself
+(PGlite, `DATA_DIR/pg`): nothing to install or start. With `DATABASE_URL` it is a server's:
 
 - **people**: staff (director, HR, cleaner, video editor, SMM, … with a floor), teachers (every teacher of the schedule is
   added by name on each refresh; more can be added by hand) and students. Each person is active (on site) or not;
@@ -52,8 +57,9 @@ Besides the schedule the service keeps the office's own data in a SQLite databas
   list of their students by name);
 - **attendance**: per group and day, who is absent (ticked off the list) or simply how many came;
 - **characters**: the students' own robots, made in the map's wardrobe ("Мой персонаж"). While the approval is on (it is
-  till an admin turns it off in the panel's tab "Персонажи") a new one, or one renamed, waits for an admin's yes or no;
-  off, everybody's is in at once. The browser that made one keeps its key; the names are told to the admins only;
+  till an admin turns it off in the panel's tab "Персонажи") a new one, or one renamed, waits for an admin's yes or no
+  (or for "Разрешить всех"); off, everybody's is in at once. The map has sixty of them at once: those let in or dressed anew in the last day first,
+  the others change every day; one's own is always there. The browser that made one keeps its key; the names are told to the admins only;
 - **accounts**: `admin` (everything) and `teacher` (their own groups: the schedule names them as the teacher).
 
 The panel for all this is the site's `/admin/` page ("Управление"). The map reads `GET /api/office`:
@@ -83,8 +89,8 @@ the header `x-api-key: INTEGRATION_KEY` (and `x-source: <their name>`), by their
 | `GET /api/history`, `/api/history/:date` | the days with a saved snapshot, and one snapshot |
 | `POST /api/refresh` | take the schedule again now (header `x-token` if `REFRESH_TOKEN` is set) |
 | `GET /api/office` | the office's numbers for the map |
-| `/api/character`, `/api/character/all`, `/api/characters` | a student's own character; those let in, for every visitor's map (at most 60, "Арам П."); all of them, for an admin (`lib/office.ts` lists them) |
-| `WS /api/live` | the map's viewers |
+| `/api/character`, `/api/character/all`, `/api/characters` | a student's own character; those let in, for every visitor's map (60 at once, "Арам П."); all of them, for an admin (`lib/office.ts` lists them) |
+| `POST /api/live` | the map's viewers |
 
 ## Settings
 
@@ -96,28 +102,39 @@ one is. All may be left out. What is set in the environment wins over the file; 
 | `PORT` | 3001 |
 | `SOURCE_URL` | where the schedule is taken from |
 | `DATA_DIR` | `./data` |
+| `DATABASE_URL` | a Postgres server's address; without it the database is in `DATA_DIR` |
 | `REFRESH_MINUTES`, `HISTORY_DAYS` | 5, 60 |
 | `CORS_ORIGINS` | the sites allowed to read the service, comma separated (localhost on any port is always allowed; `*` allows everybody) |
 | `REFRESH_TOKEN` | asked for by `POST /api/refresh` |
 | `ADMIN_LOGIN`, `ADMIN_PASSWORD` | the first admin, made while there is none |
 | `INTEGRATION_KEY` | for parent sites (`/api/import/*`) |
 | `DEMO_LOGIN` | the quick way in with no password: off, `1` turns it on |
-| `VIEWERS_MAX` | 200: how many browsers may be on `/api/live` at once; `0` turns the map's viewers off |
+| `VIEWERS_MAX` | 200: how many may look at the map at once; `0` turns the map's viewers off |
 
 ## The map's viewers (`/api/live`)
 
-A WebSocket the map's page keeps open (`lib/viewers.ts`): each page says which floor it shows and the point of it looked
-at; the service passes that to the others on that floor a few times a second and tells everybody how many are
-connected. Nobody is known: a connection has a random number for as long as it lasts, nothing is written to the disk or
-the log, and the visitor's address is never read. Only pages of the sites in `CORS_ORIGINS` (and localhost) are let in:
-the site's real address must be there, or its pages get no viewers. A connection may say 8 things a second and is
-closed if it floods or sends anything else; it changes floors once a second at most, and one that does not read what
-it is sent (64 KB waiting) is let go.
+Every open map says now and then which floor it shows and the point of it looked at, and is told where the others on that floor
+look and how many there are (`lib/viewers.ts`): once a minute when it is alone, every 20 seconds when there are a few, less often
+when there are many. Nobody is known: a page makes up a key for as long as it is open, the others get a number made from it;
+nothing is written to the database or the log, and the visitor's address is never read. Only pages of the service's own site, of
+those in `CORS_ORIGINS` and of localhost are let in.
 
-## Render
+## Published
 
-`render.yaml` in the repository's root describes the service (root folder `backend`, `npm ci`, `npm start`). After it
-is deployed: set `CORS_ORIGINS` to the site's address, and give the site's build the service's address (`VITE_BACKEND_URL`,
-or `PUBLISHED` in `frontend/src/config/backend.ts`). A free Render instance forgets its files when it sleeps (the first
-refresh fills the copy again, but the database and the daily snapshots are lost); to keep them, add a disk and set `DATA_DIR`
-to its path.
+The service is a function of Vercel's beside the site, at `/service` (`../vercel.json`, `../api/service.mjs`): asleep between
+requests. `npm run migrate` and `npm run build` are run at each publishing. The database is Neon's; its integration with Vercel sets
+`DATABASE_URL`. Of the other settings none is needed.
+
+The first admin, once, from here (the login and the password from `.env`, the database's address from Neon's or Vercel's page,
+in the terminal only):
+
+    DATABASE_URL="postgresql://…" npm run migrate
+
+What is free has limits (December 2026): Vercel's Hobby plan gives a million requests and four hours of the processor's time a month,
+Neon's gives 1 GB and about 400 hours awake a month on its smallest machine (it falls asleep after five minutes
+without a question). So:
+
+- the answers that are the same for everybody (the schedule, the characters on the map, the office's numbers) are kept by Vercel's
+  CDN and given from there; a change made through the service throws them away at once (`lib/forAll.ts`, `purge` in `app.ts`);
+- the open pages ask seldom, and not at all while their tab is hidden;
+- the viewers are never written down, and there is no connection kept open.

@@ -1,8 +1,8 @@
 // People made on other devices, and by this browser under another name, on this map: with the office's real service under
 // it, its admin and the other devices played from here.
-import { sleep } from "../lib/chrome.mjs";
+import { sleep, SOON } from "../lib/chrome.mjs";
 
-const WAIT = 40_000; // (the map asks every 20 s)
+const WAIT = 20_000;
 const SEEN = `(() => {
   const all = [...__office.worlds.values()].flatMap(w => w.robots).concat(__office.flyers), q = s => document.querySelector(s);
   return {
@@ -36,6 +36,7 @@ const guests = (name, size) => ({
   sites: ["new"],
   service: true,
   url: "&guest",
+  before: SOON,
   async run(p, report) {
     await p.ready();
     const them = await devices(p),

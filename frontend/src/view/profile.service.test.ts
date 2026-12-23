@@ -5,7 +5,9 @@ import type { OfficeState } from "./store";
 vi.mock("./session", () => ({ sessionNow: () => ({ sim }) }));
 vi.mock("../config/backend", () => ({ BACKEND: "http://s", characterKey: () => "k" }));
 const ANI = { first: "Ани", last: "Саргсян", wear: ["tee:pink"] },
-  ASK = 20_000;
+  ASK = 60_000,
+  /** one let in is asked after so often */
+  SELDOM = 5 * ASK;
 /** what the service tells everybody */
 let all: { id: string; name: string; wear: string[] }[] = [];
 type Answer = [status: number, body: object];
@@ -68,10 +70,10 @@ describe("one's own person with the service", () => {
     await vi.advanceTimersByTimeAsync(ASK);
     expect([said, now().mine, asked.at(-1)]).toEqual([["door"], "approved", "GET character Bearer K"]);
     answer = () => is("approved", { wear: ["cap:red"] });
-    await vi.advanceTimersByTimeAsync(3 * ASK);
+    await vi.advanceTimersByTimeAsync(SELDOM);
     expect(said.at(-1)).toBe("dressed Ани Саргсян cap:red");
     answer = () => [410, { error: "gone" }];
-    await vi.advanceTimersByTimeAsync(3 * ASK);
+    await vi.advanceTimersByTimeAsync(SELDOM);
     expect([said.slice(-2), now().profile, now().mine, kept.has("k")]).toEqual([["forget", "removed"], null, "removed", false]);
   });
   it("opened again: waiting they are not there, let in they are inside, no answer changes nothing", () => {
@@ -108,7 +110,7 @@ describe("one's own person with the service", () => {
     await profile.saveProfile(ANI);
     let free = (_: Answer): void => {};
     answer = what => (what.startsWith("GET") ? new Promise<Answer>(r => (free = r)) : is("approved", { wear: ["cap:red"] }));
-    await vi.advanceTimersByTimeAsync(3 * ASK);
+    await vi.advanceTimersByTimeAsync(SELDOM);
     expect(asked.at(-1)).toBe("GET character Bearer K");
     await profile.saveProfile({ ...ANI, wear: ["cap:red"] });
     free(is("approved")); // (as they were before the Save)
@@ -158,7 +160,7 @@ describe("one's own person with the service", () => {
     await vi.advanceTimersByTimeAsync(ASK);
     expect(guests).toEqual(["Лия Саргсян"]);
     answer = () => [410, {}];
-    await vi.advanceTimersByTimeAsync(2 * ASK);
+    await vi.advanceTimersByTimeAsync(SELDOM);
     expect([guests, now().others.length]).toEqual([[], 0]);
   });
   it("changed in another page of the browser: the same here", async () => {

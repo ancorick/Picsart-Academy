@@ -13,29 +13,33 @@ export function authRoutes(r: Router, { auth, demo, rights: { who, teacherName }
   r.post(
     "/auth/login",
     express.json(),
-    run((req, res) => {
+    run(async (req, res) => {
       const { login, password } = bodyOf(req);
-      answer(res, auth.login(textOf(login), textOf(password), req.ip));
+      answer(res, await auth.login(textOf(login), textOf(password), req.ip));
     }),
   );
   r.post(
     "/auth/demo",
-    run((_req, res) => {
+    run(async (_req, res) => {
       if (!demo) return res.status(404).json({ error: "Быстрый вход выключен" });
-      return answer(res, auth.demoLogin());
+      return answer(res, await auth.demoLogin());
     }),
   );
   r.post(
     "/auth/logout",
-    run((req, res) => {
-      auth.logout(bearerOf(req));
+    run(async (req, res) => {
+      await auth.logout(bearerOf(req));
       res.json({ ok: true });
     }),
   );
-  r.get("/auth/me", who, (req, res) => {
-    res.json({
-      account: auth.public(req.account),
-      teacherName: req.account.role === "teacher" ? teacherName(req.account) : null,
-    });
-  });
+  r.get(
+    "/auth/me",
+    who,
+    run(async (req, res) => {
+      res.json({
+        account: auth.public(req.account),
+        teacherName: req.account.role === "teacher" ? await teacherName(req.account) : null,
+      });
+    }),
+  );
 }

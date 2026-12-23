@@ -1,5 +1,4 @@
-// The office's own database (SQLite, a file in DATA_DIR: office.db): the people of the office and what the schedule
-// does not know.
+// The office's own database (Postgres): the people of the office and what the schedule does not know.
 // - people: staff (directors, HR, cleaners, video editors, SMM, …), teachers (taken from the schedule by name, and any
 //   added by hand) and students. Each comes from somewhere: `manual` (the admin panel), `classrooms` (the schedule's
 //   teachers) or a parent site (`api`, with its own id: external_id);
@@ -10,14 +9,14 @@
 // - characters: the students' own robots, made in the map's wardrobe, and whether an admin has let them in;
 // - settings: what an admin turned on or off in the panel;
 // - accounts and sessions: who may change all this (admin: everything; teacher: the attendance and the students of their
-//   own groups).
-import { DatabaseSync } from "node:sqlite";
-import type { SQLInputValue } from "node:sqlite";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
-import type { Db } from "./types.ts";
+//   own groups);
+// - schedules: the service's copy of the schedule, one a day (lib/store.ts).
+// Two kinds of Postgres are behind it: a server's (dbPool.ts, published) and one inside this process with a folder for
+// its data (dbLocal.ts, on one's own machine and in the checks). They are made in files of their own, so that the
+// published service does not carry the second.
+import { AsyncLocalStorage } from "node:async_hooks";
 
-const SCHEMA = `
+export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS people (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -56,7 +55,7 @@ CREATE TABLE IF NOT EXISTS attendance (
 );
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,
-  login TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  login TEXT NOT NULL,
   name TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL CHECK (role IN ('admin', 'teacher')),
   person_id TEXT REFERENCES people (id) ON DELETE SET NULL,
@@ -64,8 +63,9 @@ CREATE TABLE IF NOT EXISTS accounts (
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_login ON accounts (lower(login));
 CREATE TABLE IF NOT EXISTS says (
-  name TEXT PRIMARY KEY COLLATE NOCASE,
+  name TEXT PRIMARY KEY,
   text TEXT NOT NULL,
   by TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
@@ -89,32 +89,74 @@ CREATE TABLE IF NOT EXISTS sessions (
   account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
   expires TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS schedules (
+  day TEXT PRIMARY KEY,
+  fetched_at TEXT NOT NULL,
+  source TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  items TEXT NOT NULL
+);
 `;
 
-export function openDb(dir: string): Db {
-  if (dir !== ":memory:") mkdirSync(dir, { recursive: true });
-  const db = new DatabaseSync(dir === ":memory:" ? ":memory:" : join(dir, "office.db"));
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
-  db.exec(SCHEMA);
-  // a run of statements as one: all or nothing
-  const tx = <T>(f: () => T): T => {
-    db.exec("BEGIN");
-    try {
-      const r = f();
-      db.exec("COMMIT");
-      return r;
-    } catch (e) {
-      db.exec("ROLLBACK");
-      throw e;
-    }
+export type Value = string | number | null;
+/** One statement: its rows. */
+export type Ask = (sql: string, values: Value[]) => Promise<{ rows: unknown[] }>;
+/** What a kind of Postgres has to be able to do. */
+export interface Engine {
+  ask: Ask;
+  /** `f` is given what asks inside the run: all or nothing */
+  tx<T>(f: (ask: Ask) => Promise<T>): Promise<T>;
+  /** the schema's statements, one after another */
+  exec(sql: string): Promise<unknown>;
+  close(): Promise<void>;
+}
+export interface Db {
+  ask: Ask;
+  /** a run of statements as one: all or nothing, the prepared ones asked inside `f` too */
+  tx<T>(f: () => Promise<T>): Promise<T>;
+  /** makes the tables that are not there yet */
+  prepare(): Promise<void>;
+  close(): Promise<void>;
+}
+export function createDb(engine: Engine): Db {
+  const inside = new AsyncLocalStorage<Ask>();
+  return {
+    ask: (sql, values) => (inside.getStore() ?? engine.ask)(sql, values),
+    tx: f => engine.tx(ask => inside.run(ask, f)),
+    async prepare() {
+      await engine.exec(SCHEMA);
+    },
+    close: () => engine.close(),
   };
-  return Object.assign(db, { tx });
 }
 
-/** A prepared SELECT whose rows are known. */
+/** Written with a `?` for every value, as they are given; Postgres wants them numbered. */
+const numbered = (sql: string): string => {
+  let n = 0;
+  return sql.replace(/\?/g, () => `$${++n}`);
+};
+/** A SELECT (or RETURNING) whose rows are known. */
 export interface Query<Row> {
-  get(...values: SQLInputValue[]): Row | undefined;
-  all(...values: SQLInputValue[]): Row[];
+  get(...values: Value[]): Promise<Row | undefined>;
+  all(...values: Value[]): Promise<Row[]>;
 }
 // (the one place where a row of the database is taken for its type: the schema above is what makes it so)
-export const query = <Row>(db: Db, sql: string): Query<Row> => db.prepare(sql) as unknown as Query<Row>;
+export function query<Row>(db: Db, sql: string): Query<Row> {
+  const text = numbered(sql);
+  const all = async (...values: Value[]): Promise<Row[]> => (await db.ask(text, values)).rows as Row[];
+  return { all, get: async (...values) => (await all(...values))[0] };
+}
+/** A statement that gives nothing back. */
+export interface Command {
+  run(...values: Value[]): Promise<void>;
+}
+export function command(db: Db, sql: string): Command {
+  const text = numbered(sql);
+  return {
+    async run(...values) {
+      await db.ask(text, values);
+    },
+  };
+}
+/** Was it refused because there is one already (a unique index)? */
+export const isTwice = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === "23505";

@@ -46,7 +46,7 @@ export async function start(failed?: (e: unknown) => void): Promise<void> {
   if (!BACKEND) {
     useSession.setState({
       phase: "boot",
-      boot: "Сервис офиса (backend) не подключён: впишите его адрес в src/config/backend.ts (PUBLISHED) или откройте страницу с ?backend=https://…",
+      boot: "Сервис офиса (backend) не подключён: задайте VITE_BACKEND_URL при сборке или откройте страницу с ?backend=https://…",
     });
     return;
   }

@@ -9,7 +9,8 @@ attendance.
 | Folder | What it is |
 |---|---|
 | `frontend/` | the site: TypeScript, React, three.js, built by Vite into plain static files (`frontend/README.md`) |
-| `backend/` | the service: TypeScript run by Node as it is, Express, SQLite, WebSocket (`backend/README.md`) |
+| `backend/` | the service: TypeScript run by Node as it is, Express, Postgres (`backend/README.md`) |
+| `api/` | the function by which the host runs the service beside the site |
 | `scripts/` | `dev.mjs`: both parts started together |
 | `docs/` | the photos and plans of the office that the map is drawn from |
 | `robots/` | the robots' 3D models and how their pictures are made; not needed to run the site (`robots/README.md`) |
@@ -62,14 +63,16 @@ What the service keeps (the database, the schedule's copies) is in `backend/data
 
 ## Publish
 
-- **The site**: Vercel (`vercel.json`), from GitHub. Import the repository and leave its settings as
-  they are, the file sets the rest: `frontend/` is built, `frontend/dist/` published.
-- **The service**: Render (`render.yaml`, a blueprint). Its `CORS_ORIGINS` must hold the site's real address, or the published
-  site is not let in. A free instance forgets its data when it restarts: `backend/README.md` says how to keep it.
-- **Together**: the site's build asks for the service at the address in `VITE_BACKEND_URL`, or at the one written in
-  `frontend/src/config/backend.ts`.
+Everything is one project of Vercel's (`vercel.json`), taken from GitHub: a push to `main` publishes it. Import the repository
+and leave its settings as they are, the file sets the rest.
 
-The panel's admin is `ADMIN_LOGIN` / `ADMIN_PASSWORD`, set in Render's dashboard and never written in the repository.
+- **The site**: `frontend/` is built, `frontend/dist/` published.
+- **The service**: at `/service` of the same address, a function (`api/service.mjs`) that wakes when it is asked. Its database is
+  Postgres at Neon, joined to the project by Neon's integration, which sets `DATABASE_URL`; the tables are made at each publishing.
+- Both are free of charge. `backend/README.md` says what the limits are and how the service keeps within them.
+
+The first admin of the panel is made once, from one's own machine: `backend/README.md`, "Published". Neither the password nor the
+database's address is ever written in the repository.
 
 ## The old version
 
