@@ -83,10 +83,10 @@ function tools(p) {
       hold: (...what) => p.eval(`__hold(...${$(what)}); 1`),
       held: n => t.must(`__held.length >= ${n}`),
       free: n => t.act(`__free(${n ?? ""})`),
-      api: async (method, path, body) =>
+      api: async (method, path, body, token) =>
         JSON.parse(
           await p.eval(
-            `__api(${$(method)}, ${$(path)}, ${body === undefined ? "undefined" : $(body)}).then(r => JSON.stringify(r))`,
+            `__api(${$(method)}, ${$(path)}, ${body === undefined ? "undefined" : $(body)}, ${token ? $(token) : "undefined"}).then(r => JSON.stringify(r))`,
           ),
         ),
       async signIn(login, password) {
@@ -440,7 +440,9 @@ export default [
 
   manage("characters", async (t, report, p) => {
     await t.admin();
-    const add = async first => (await t.api("POST", "/character", { first, last: "Петросян", wear: ["hoodie:red", "jeans:blue"] })).body,
+    // (a character is made in a visitor's account)
+    const { token } = (await t.api("POST", "/member/register", { first: "Арам", last: "Петросян", password: "of-the-check" })).body;
+    const add = async first => (await t.api("POST", "/character", { first, last: "Петросян", wear: ["hoodie:red", "jeans:blue"] }, token)).body,
       of = async c => (await t.api("GET", "/characters")).body.characters.find(x => x.id === c.id) ?? null,
       row = name =>
         p.json(

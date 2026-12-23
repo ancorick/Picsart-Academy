@@ -59,7 +59,11 @@ Besides the schedule the service keeps the office's own data in a Postgres datab
 - **characters**: the students' own robots, made in the map's wardrobe ("Мой персонаж"). While the approval is on (it is
   till an admin turns it off in the panel's tab "Персонажи") a new one, or one renamed, waits for an admin's yes or no
   (or for "Разрешить всех"); off, everybody's is in at once. The map has sixty of them at once: those let in or dressed anew in the last day first,
-  the others change every day; one's own is always there. The browser that made one keeps its key; the names are told to the admins only;
+  the others change every day; one's own is always there. The names are told to the admins only;
+- **members**: the visitors' own accounts on the map, made by anybody: a name, a surname and a password (4 characters or
+  more). A character is made in one and is there on every device it is signed in to; one signs in once a year. They open
+  nothing of the panel. There is no e-mail: a forgotten password is given anew by an admin (the tab "Аккаунты"). The
+  characters made before there were accounts go to the account first signed in to in their browser;
 - **accounts**: `admin` (everything) and `teacher` (their own groups: the schedule names them as the teacher).
 
 The panel for all this is the site's `/admin/` page ("Управление"). The map reads `GET /api/office`:
@@ -89,7 +93,8 @@ the header `x-api-key: INTEGRATION_KEY` (and `x-source: <their name>`), by their
 | `GET /api/history`, `/api/history/:date` | the days with a saved snapshot, and one snapshot |
 | `POST /api/refresh` | take the schedule again now (header `x-token` if `REFRESH_TOKEN` is set) |
 | `GET /api/office` | the office's numbers for the map |
-| `/api/character`, `/api/character/all`, `/api/characters` | a student's own character; those let in, for every visitor's map (60 at once, "Арам П."); all of them, for an admin (`lib/office.ts` lists them) |
+| `/api/member`, `/api/members` | a visitor's account on the map: signing up, in and out, what it has; all of them, for an admin |
+| `/api/character`, `/api/character/all`, `/api/characters` | the characters of one's account; those let in, for every visitor's map (60 at once, "Арам П."); all of them, for an admin (`lib/office.ts` lists them) |
 | `POST /api/live` | the map's viewers |
 
 ## Settings
