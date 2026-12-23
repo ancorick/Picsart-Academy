@@ -2,6 +2,7 @@
 // the same, and where Tab goes. The buttons stand before every panel: see Hud.tsx.
 import { useEffect } from "react";
 import { commands } from "../view/commands";
+import { Door } from "./account/Door";
 import { hudIn, watchBoot } from "./boot";
 import { Editor } from "./editor/Editor";
 import { Hello } from "./Hello";
@@ -47,6 +48,7 @@ export function Shell() {
       <ViewersPill />
       <Wardrobe />
       <Settings />
+      <Door />
       <Perf />
       <Hello />
       <NoWebGl />

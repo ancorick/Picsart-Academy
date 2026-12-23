@@ -1580,7 +1580,7 @@ body {
 
 /* ---------- the settings (ui/Settings.tsx) ----------
    A round button at the top left, of the buttons' family; under it a small card: a list of what there is to set: the
-   picture's quality, one of three, on a page of its own in the card; one's own person, a panel of its own (below). */
+   picture's quality, one of three, on a page of its own in the card; one's account and one's own person, panels of their own (below). */
 .settings-btn {
   position: fixed;
   left: 16px;
@@ -1670,7 +1670,7 @@ body {
   color: #6b7488;
   font-size: 12px;
 }
-.st-list button:hover {
+.st-list button:hover:not(:disabled) {
   background: #f5f7fb;
 }
 .st-list button[aria-checked="true"] {
@@ -1685,6 +1685,11 @@ body {
 }
 .settings [hidden] {
   display: none;
+}
+/* (one's own person, till one is signed in) */
+.st-list button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 /* (a page's title, the way back before it) */
 .st-top {
@@ -2455,6 +2460,276 @@ body {
     height: 40px;
   }
 }
+/* ---------- letting a visitor in (ui/account) ----------
+   A window in the middle, on the wardrobe's navy and in its parts: the word to a newcomer, signing in and up, one's account. */
+.door {
+  --soft: #b9c2d3;
+  --muted: #9aa5bb;
+  --mid: rgb(148 163 184 / 0.14);
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  background: #1a2740;
+  color: #e8ecf4;
+  color-scheme: dark;
+  font-size: 14px;
+  box-shadow:
+    0 28px 70px rgba(4, 8, 20, 0.6),
+    0 2px 8px rgba(4, 8, 20, 0.35);
+}
+.door:focus {
+  outline: none;
+}
+.door::backdrop {
+  background: rgb(8 14 30 / 0.55);
+}
+.dr-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 28px 24px;
+}
+.dr-body[data-page="invite"] {
+  align-items: stretch;
+  text-align: center;
+}
+.door button {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    transform 0.1s;
+}
+.door :is(button, input):focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 2px;
+}
+.door .dr-shut {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 1;
+}
+.door h2 {
+  margin: 0;
+  padding-right: 32px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 26px;
+}
+.dr-body[data-page="invite"] h2 {
+  padding: 0;
+  font-size: 22px;
+}
+.dr-text {
+  margin: 8px 0 20px;
+  color: var(--soft);
+  line-height: 20px;
+  text-wrap: pretty;
+}
+.dr-name {
+  margin: 14px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 600;
+}
+.dr-name + .dr-text {
+  margin-top: 2px;
+}
+/* three of whom one may be, in the wardrobe's soft light */
+.dr-three {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 176px;
+  margin: 0 0 14px;
+  background: radial-gradient(closest-side, rgb(148 175 230 / 0.2), rgb(148 175 230 / 0.07) 60%, transparent);
+}
+.dr-three canvas {
+  flex: none;
+  width: 104px;
+  height: 138px;
+  margin: 0 -8px;
+}
+.dr-three canvas:nth-child(2) {
+  z-index: 1;
+  width: 128px;
+  height: 174px;
+}
+.door .dr-main {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: #6366f1;
+  color: #fff;
+  font-weight: 600;
+}
+.door .dr-main:hover {
+  background: #5458e8;
+}
+.door .dr-main:active {
+  transform: scale(0.98);
+}
+.door .dr-main[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+.door .dr-quiet {
+  min-height: 44px;
+  margin-top: 6px;
+  border-radius: 14px;
+  background: none;
+  color: var(--soft);
+  font-weight: 500;
+}
+.door .dr-quiet:hover {
+  background: var(--mid);
+  color: #f1f4f9;
+}
+.dr-form {
+  margin-top: 18px;
+}
+.dr-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.dr-field label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+.dr-input {
+  position: relative;
+}
+.dr-input input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--mid);
+  color: inherit;
+  font: inherit;
+  font-size: 16px; /* (smaller, an iPhone zooms the page in) */
+  transition:
+    background-color 0.16s,
+    box-shadow 0.16s;
+}
+.dr-input input:hover {
+  background: rgb(148 163 184 / 0.18);
+}
+.door .dr-input input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px #a5b4fc;
+}
+.dr-input input[aria-invalid="true"]:not(:focus) {
+  box-shadow: 0 0 0 1px #f87171;
+}
+.dr-input:has(.dr-show) input {
+  padding-right: 96px;
+}
+.door .dr-show {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.door .dr-show:hover {
+  color: #f1f4f9;
+}
+/* (its line is always there: a word in it moves nothing) */
+.dr-err {
+  display: block;
+  min-height: 18px;
+  padding-top: 3px;
+  box-sizing: content-box;
+  color: #fca5a5;
+  font-size: 12px;
+  line-height: 15px;
+}
+.dr-note {
+  margin: 2px 0 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 17px;
+  text-wrap: pretty;
+}
+.dr-bad {
+  margin: 0 0 12px;
+  color: #fca5a5;
+  font-size: 13px;
+  line-height: 18px;
+}
+.dr-bad:empty {
+  display: none;
+}
+.dr-turn {
+  margin: 14px 0 0;
+  color: var(--muted);
+  text-align: center;
+}
+.door .dr-link {
+  padding: 6px 4px;
+  margin: -6px 0;
+  border-radius: 8px;
+  background: none;
+  color: #a5b4fc;
+  font-weight: 500;
+}
+.door .dr-link:hover {
+  color: #c7d2fe;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .door[open] {
+    animation: dr-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .door[open]::backdrop {
+    animation: dr-shade 0.22s ease-out;
+  }
+  @keyframes dr-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes dr-shade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+@media (max-width: 400px) {
+  .dr-body {
+    padding: 22px 20px 20px;
+  }
+}
+/* (a phone on its side: no room for the three) */
+@media (max-height: 480px) {
+  .dr-three {
+    display: none;
+  }
+}
 /* ---------- who else is looking (ui/viewers) ----------
    A pill beside the settings' button: an eye and how many are looking; pressed off, the eye is struck through. The
    others' dots on the floor: small, coloured each by its own number, over the map and under everything else. */
@@ -2921,7 +3196,7 @@ body:has(.minimap.on) .hello {
   border-color: rgb(148 163 184 / 0.22);
   color: var(--ink);
 }
-.night .st-list button:hover {
+.night .st-list button:hover:not(:disabled) {
   background: rgb(148 163 184 / 0.12);
 }
 .night .st-list button[aria-checked="true"] {

@@ -8,6 +8,7 @@ import { COLORS, LOOKS, SHELVES, WEAR, asWorn, partsOf, putOn, wearIndex, type C
 
 export type Wear = readonly string[];
 export type NameField = "first" | "last";
+export type Name = Pick<Profile, NameField>;
 
 export interface Draft {
   /** what it had on, step by step, and which of the steps is on now */
@@ -26,6 +27,8 @@ export interface Draft {
   liked: Readonly<Record<string, ColorId>>;
   /** the profile as the panel shows it: read when it opens, so that nothing jumps while it shuts after Save */
   kept: Profile | null;
+  /** nobody made yet: they are to go by the account's name; null: the name is asked for at Save */
+  named: Name | null;
   /** the visitor's other people, and, one more being made, the one there is: read as `kept` is */
   others: readonly Other[];
   back: Profile | null;
@@ -43,6 +46,7 @@ export const useDraft = create<Draft>()(() => ({
   errors: FINE,
   liked: {},
   kept: null,
+  named: null,
   others: [],
   back: null,
   round: 0,
@@ -84,9 +88,9 @@ function settle(s: Draft, painted: string): Pick<Draft, "liked" | "painted"> {
   };
 }
 /** The panel opens: as the profile is kept (none yet, or one more than `back`: a bare robot). */
-export function begin(kept: Profile | null, others: readonly Other[] = [], back: Profile | null = null): void {
+export function begin(kept: Profile | null, others: readonly Other[] = [], back: Profile | null = null, account: Name | null = null): void {
   set((s) => {
-    const next: Draft = { ...s, steps: [kept?.wear ?? []], at: 0, side: 0, tab: "looks", naming: false, errors: FINE, kept, others, back, round: s.round + 1 };
+    const next: Draft = { ...s, steps: [kept?.wear ?? []], at: 0, side: 0, tab: "looks", naming: false, errors: FINE, kept, named: kept ? null : account, others, back, round: s.round + 1 };
     return { ...next, ...settle(next, "") };
   });
 }
@@ -127,6 +131,6 @@ export function nameIt(on: boolean): void {
 }
 export const say = (errors: Partial<Record<NameField, string>>): void => set((s) => ({ errors: { ...s.errors, ...errors } }));
 /** Sent, the panel still open: from now on this is what is kept. */
-export const keptNow = (kept: Profile, others: readonly Other[]): void => set({ kept, others, back: null, naming: false, errors: FINE });
+export const keptNow = (kept: Profile, others: readonly Other[]): void => set({ kept, named: null, others, back: null, naming: false, errors: FINE });
 /** Their person is deleted: the draft stays, one Save brings them back. */
 export const forgetKept = (): void => set({ kept: null });

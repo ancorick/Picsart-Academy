@@ -59,7 +59,9 @@ export let BACKEND = "";
 export let BACKEND_CHOSEN = false;
 /** localStorage: the session of the page "Управление". Another service has a key of its own. */
 export const tokenKey = (): string => (BACKEND_CHOSEN ? `office-admin-token@${BACKEND}` : "office-admin-token");
-/** localStorage: the key of the visitor's own character with the service (view/profile.ts). */
+/** localStorage: the visitor's account on the map (view/member.ts). */
+export const memberKey = (): string => (BACKEND_CHOSEN ? `office-member@${BACKEND}` : "office-member");
+/** localStorage: how the visitor's own character is with the service (view/profile.ts). */
 export const characterKey = (): string => (BACKEND_CHOSEN ? `office-me-key@${BACKEND}` : "office-me-key");
 /** The schedule's second choice: the Academy's classrooms service itself. */
 export let CLASSROOMS = "/api/schedules";

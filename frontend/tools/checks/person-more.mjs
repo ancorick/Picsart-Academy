@@ -1,11 +1,13 @@
 // One's own person by the hand: made, found, dressed anew, taken away; what the browser kept of them, good or broken; on a
 // phone; on the stairs and past the lessons. (tools/checks/person.mjs: the short of it, by the page's own presses.)
-import { NOW, sleep, SOON } from "../lib/chrome.mjs";
+import { MEMBER, NOW, sleep, SOON } from "../lib/chrome.mjs";
 
 const KEY = "office-v2-me",
   WAIT = 8000;
 /** what the browser has from before, as the old site wrote it; once: a page loaded anew has what it left itself */
 const kept = text => `try { if (!sessionStorage.kept) { sessionStorage.kept = 1; localStorage.setItem("${KEY}", ${JSON.stringify(text)}); } } catch {}`;
+/** the made-up service's account (tools/lib/chrome.mjs), as its name stands in the two fields */
+const ACCOUNT = `${MEMBER.first}|${MEMBER.last}`;
 const ARAM = { first: "Арам", last: "Петросян", wear: ["jeans:blue", "hoodie:red"] };
 
 const ALL = `[...__office.worlds.values()].flatMap(w => w.robots).concat(__office.flyers)`;
@@ -70,6 +72,10 @@ function at(p, finger = false) {
       await p.eval(`document.activeElement.select?.(); 1`);
       await h.type(text);
     },
+    /** both names rubbed out, the first to be written */
+    async empty() {
+      await p.eval(`for (const s of ["#wd-last", "#wd-first"]) { const e = document.querySelector(s); e.value = ""; e.focus(); } 1`);
+    },
     async wardrobe() {
       await h.press("#settings-btn");
       await h.press("[data-open=me]");
@@ -129,8 +135,10 @@ export default [
       await h.wardrobe();
       await h.press("[data-tab=clothes]");
       await h.press("[data-thing=hoodie]");
-      await h.press(".wd-save");
-      r["Save asks for the names"] = await h.is(v => v.open && v.naming && v.focus === "wd-first" && v.errors === "|" && !v.me && !v.kept);
+      r["under the account's name"] = await h.is(v => v.who === ACCOUNT.replace("|", " ") && !v.naming);
+      await h.press(".wd-who");
+      r["another name can be written"] = await h.is(v => v.open && v.naming && v.typed === ACCOUNT && v.focus === "wd-first" && v.errors === "|" && !v.me && !v.kept);
+      await h.empty();
       await h.press(".wd-save");
       r["both are missed"] = await h.is(v => v.errors === "Напишите имя|Напишите фамилию" && v.focus === "wd-first" && !v.me);
       await h.type("Анна");
@@ -144,8 +152,9 @@ export default [
       r["one letter is no name"] = await h.is(v => v.open && v.errors === "|Хотя бы две буквы" && !v.me);
       await h.escape();
       r["Escape: from the names to the colours"] = await h.is(v => v.open && !v.naming && v.focus === "wd-save");
-      await h.press(".wd-save");
-      r["what was typed is there still"] = await h.is(v => v.naming && v.typed === "Анна|я");
+      await h.press(".wd-who");
+      r["and the account's name again"] = await h.is(v => v.naming && v.typed === ACCOUNT);
+      await h.write("#wd-first", "Анна");
       await h.write("#wd-last", "Ян");
       // (life stands while they are saved: where they came in is seen on any computer)
       await p.eval(`__office.still(true); 1`);
@@ -199,14 +208,14 @@ export default [
         { token } = await call("POST", "/auth/login", { login: "admin", password: "only-for-this-check" }),
         said = () => p.eval(`document.querySelector(".wd-state")?.textContent ?? ""`),
         // (the page asks by itself)
-        soon = good => p.waitFor(h.seen, good, 75000).then(v => !!good(v));
+        soon = good => p.waitFor(h.seen, good, 75000).then(v => !!good(v)),
+        mine = await call("POST", "/member/register", { first: "Анна", last: "Ян", password: "1234" });
+      await p.eval(`localStorage.setItem(${JSON.stringify(`office-member@${base}`)}, ${JSON.stringify(JSON.stringify({ token: mine.token, ...mine.member }))}); 1`);
+      await p.again();
       await h.wardrobe();
       await h.press("[data-tab=clothes]");
       await h.press("[data-thing=hoodie]");
       r["the button says what it does"] = !!(await p.waitFor(() => p.eval(`document.querySelector(".wd-save").textContent === "Отправить заявку"`), Boolean, WAIT));
-      await h.press(".wd-save");
-      await h.write("#wd-first", "Анна");
-      await h.write("#wd-last", "Ян");
       await p.picture(p.out("person-apply.png"));
       await h.press(".wd-save");
       r["sent: the panel stays and says so"] = !!(await p.waitFor(said, t => t.startsWith("Заявка отправлена"), WAIT)) && (await h.is(v => v.open && !v.naming && !v.me && v.who === "Анна Ян"));
@@ -376,7 +385,7 @@ export default [
       const h = at(p),
         r = {};
       await h.wardrobe();
-      await h.press(".wd-save");
+      await h.press(".wd-who");
       for (const bad of ["<b>Кот</b>", '"Кот"', "Кот2", "&lt;Кот"]) {
         await h.write("#wd-first", bad);
         await h.write("#wd-last", "Кот");
@@ -415,8 +424,8 @@ export default [
       await p.eval(`localStorage.setItem("${KEY}", "{"); 1`);
       await p.again();
       b["the service has them whole"] = await h.is(w => w.me === 1 && w.name === v.name && w.kept === v.kept);
-      // (without their key: one the service was never told of)
-      await p.eval(`for (const k of Object.keys(localStorage)) if (k.startsWith("office-me-key")) localStorage.removeItem(k); 1`);
+      // (with another account, that has nobody: one the service was never told of)
+      await p.eval(`for (const k of Object.keys(localStorage)) if (k.startsWith("office-me-key")) localStorage.removeItem(k); else if (k.startsWith("office-member")) localStorage.setItem(k, localStorage.getItem(k).replace(/"token":"/, '$&another-')); 1`);
       for (const [name, text, want] of [
         ["not JSON", "{", null],
         ["a list", "[1]", null],
@@ -455,8 +464,9 @@ export default [
       await h.press("[data-tab=clothes]");
       await h.press("[data-thing=hoodie]");
       r["put on"] = await h.is(v => /Худи/.test(v.look));
-      await h.press(".wd-save");
-      r["the names asked for"] = await h.is(v => v.naming && v.focus === "wd-first" && !v.me);
+      await h.press(".wd-who");
+      r["the names open"] = await h.is(v => v.naming && v.focus === "wd-first" && !v.me);
+      await h.empty();
       await p.picture(p.out("person-phone-names.png"));
       await h.type("Нарек");
       await h.press("#wd-last");

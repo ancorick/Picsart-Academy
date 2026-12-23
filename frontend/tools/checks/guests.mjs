@@ -24,8 +24,12 @@ async function devices(p) {
       })
     ).json();
   const { token } = await call("POST", "/auth/login", { login: "admin", password: "only-for-this-check" });
+  /** somebody with an account of their own, on a device of their own */
+  const sign = (first, last) => call("POST", "/member/register", { first, last, password: "1234" });
   return {
-    make: (first, last, wear) => call("POST", "/character", { first, last, wear }),
+    base,
+    sign,
+    make: async (first, last, wear) => call("POST", "/character", { first, last, wear }, (await sign(first, last)).token),
     admin: (method, path, body) => call(method, path, body, token),
     all: async () => (await call("GET", "/characters", undefined, token)).characters,
   };
@@ -56,10 +60,12 @@ const guests = (name, size) => ({
     report(`${name}: the approval off, the other is there too`, v?.guests === "Ани С.,Арам П.", v);
 
     // this browser's own two
+    const { token, member } = await them.sign("Тигран", "Оганян");
+    await p.eval(`localStorage.setItem(${JSON.stringify(`office-member@${them.base}`)}, ${JSON.stringify(JSON.stringify({ token, ...member }))}); 1`);
+    await p.open();
+    await p.ready();
     await p.eval(`document.querySelector("#settings-btn").click(); document.querySelector("[data-open=me]").click(); 1`);
     await till(o => o.open);
-    await press(".wd-save");
-    await write("Тигран", "Оганян");
     await press(".wd-save");
     v = await till(o => o.me && !o.open);
     report(`${name}: one's own is in`, v?.me === "Тигран Оганян", v);

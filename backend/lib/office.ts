@@ -16,9 +16,15 @@
 //   GET  /api/say?name=                  PUT /api/say {text, name?}   (an empty text takes the line away)
 //   GET  /api/says                       the lines showing now (an admin: everybody's; a teacher: their own)
 //   DELETE /api/say?name=                takes a line away. A line stays two hours at most (SAY_HOURS).
-//   the students' own characters, no login: the browser that made one has its key (Authorization: Bearer <key>)
-//   GET  /api/character/mode {approval}  POST /api/character {first, last, wear} -> {…, status, key}
-//   GET  /api/character                  PUT {first, last, wear}    DELETE     (410: an admin deleted it)
+//   the visitors' accounts on the map, open to all: a name, a surname and a password (keys: of the characters this
+//   browser made before there were accounts, to be the account's from now on)
+//   POST /api/member/register {first, last, password, keys?} -> {token, member, characters, removed}
+//   POST /api/member/login    the same   POST /api/member/logout   GET /api/member -> {member, characters, removed}
+//   GET  /api/members (admin)            PATCH /api/members/:id {password}    DELETE /api/members/:id
+//   their own characters (Authorization: Bearer <the account's token>):
+//   GET  /api/character/mode {approval}  POST /api/character {first, last, wear} -> {…, status}
+//   PUT  /api/character/:id {first, last, wear}    DELETE /api/character/:id     (410: an admin deleted it)
+//   GET  /api/character                  one made before there were accounts, by its browser's key
 //   GET  /api/characters (admin)         PATCH /api/characters/:id {status?, wear?}    DELETE /api/characters/:id
 //   PUT  /api/characters/approval {on}   on: a new one waits for an admin; off: it is in at once, those waiting too
 //   POST /api/characters/approve         lets in all who wait
@@ -46,6 +52,7 @@ import { coursesRoutes } from "./office/courses.ts";
 import { attendanceRoutes } from "./office/attendance.ts";
 import { accountsRoutes } from "./office/accounts.ts";
 import { charactersRoutes } from "./office/characters.ts";
+import { membersRoutes } from "./office/members.ts";
 import { importRoutes } from "./office/import.ts";
 
 export { KINDS, ROLES, SAY_MAX, SAY_HOURS } from "./office/names.ts";
@@ -83,6 +90,7 @@ export function officeRouter({ db, auth, items, integrationKey = "", demo = fals
   coursesRoutes(r, office);
   attendanceRoutes(r, office);
   accountsRoutes(r, office);
+  membersRoutes(r, office);
   charactersRoutes(r, office);
   importRoutes(r, office);
   return r;

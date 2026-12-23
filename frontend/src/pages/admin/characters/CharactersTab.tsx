@@ -168,7 +168,7 @@ export function CharactersTab({ visit, onPending }: { visit: number; onPending(n
           {got?.characters.length === 0 && (
             <tr>
               <td colSpan={4} className="muted">
-                Пока никого. Студент создаёт персонажа на карте: «Настройки» → «Мой персонаж».
+                Пока никого. Студент входит в аккаунт на карте и создаёт персонажа: «Настройки» → «Мой персонаж».
               </td>
             </tr>
           )}

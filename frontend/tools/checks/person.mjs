@@ -30,7 +30,7 @@ export default [
         await press(".wd-strip"); out.bare = /без вещей/.test(said()) && q(".wd-strip").disabled;
         await press("[aria-label='Отменить']");
         await tab("extras"); await thing("headphones"); await sl(500);
-        await press(".wd-save"); put("#wd-first", " Арам "); await press(".wd-save");
+        await press(".wd-who"); put("#wd-first", " Арам "); put("#wd-last", ""); await press(".wd-save");
         out.half = ${ME}; out.asked = q("#wd-last-err").textContent;
         put("#wd-last", "Петросян"); q(".wd-save").click();
         for (let k = 0; k < 400 && !${ME}.length; k++) await sl(10);

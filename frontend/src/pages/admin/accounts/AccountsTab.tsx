@@ -4,6 +4,7 @@ import { useLatest } from "../hooks";
 import { api } from "../session";
 import { told } from "../tell";
 import { AccountForm } from "./AccountForm";
+import { MembersList } from "./MembersList";
 
 /** Who signs in to this page. One's own account (`meId`) stands apart: it is neither deleted nor turned off here. */
 export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; meId: string }) {
@@ -35,8 +36,8 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
     <>
       <div className="card own-account">
         <p>
-          Аккаунт — это логин и пароль учителя или администратора для входа на эту страницу. Человечки студентов — на вкладке
-          «Персонажи».
+          Аккаунт — это логин и пароль учителя или администратора для входа на эту страницу. Аккаунты, которые люди создали
+          себе на карте, — ниже отдельным списком.
         </p>
         {own && (
           <div className="row">
@@ -93,6 +94,7 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
           )}
         </tbody>
       </table>
+      <MembersList visit={visit} />
     </>
   );
 }

@@ -2,6 +2,7 @@
 // The dialog itself is asked whether it is open, never the store: the browser shuts it by itself (Escape), and its word of
 // it comes late. The store's `wardrobe` follows the dialog; set by somebody else, it opens and shuts it too.
 import { flushSync } from "react-dom";
+import { isLocked } from "../../view/member";
 import { askApproval } from "../../view/profile";
 import { forgetPictures } from "../../view/robots/picture";
 import { office, setOffice, useOffice } from "../../view/store";
@@ -27,10 +28,12 @@ export function controlWardrobe(dialog: HTMLDialogElement): Control {
     if (office().wardrobe !== dialog.open) setOffice({ wardrobe: dialog.open });
   };
   const open = (): void => {
+    // (led here by its address: one signs in first, and comes here from there)
+    if (isLocked()) return setOffice({ wardrobe: false, door: "login" });
     dialog.inert = false; // (opened again while it still goes back into its button: ui/dom/morph.ts)
     dialog.showModal();
     follow();
-    flushSync(() => begin(office().profile, office().others));
+    flushSync(() => begin(office().profile, office().others, null, office().member));
     void askApproval();
     dialog.focus();
   };

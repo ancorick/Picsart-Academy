@@ -29,6 +29,7 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
     bare = useDraft((s) => worn(s).length === 0),
     naming = useDraft((s) => s.naming),
     kept = useDraft((s) => s.kept),
+    named = useDraft((s) => s.kept ?? s.named),
     mine = useOffice((s) => s.mine),
     asks = useOffice((s) => s.approval === true && (!kept || (s.mine !== "approved" && s.mine !== "pending")));
   /** what went wrong with the service; busy: it is being asked */
@@ -63,7 +64,7 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
   };
   const keep = (): void => {
     if (!first.current || !last.current) return;
-    if (!draft().naming && !draft().kept) return ask(true);
+    if (!draft().naming && !draft().kept && !draft().named) return ask(true);
     const a = nameError(first.current.value, "first"),
       b = nameError(last.current.value, "last");
     act(() => say({ first: a, last: b }));
@@ -132,10 +133,10 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
           ref={who}
           aria-expanded={naming}
           aria-controls="wd-form"
-          hidden={!kept}
+          hidden={!named}
           onClick={() => ask(!naming)}
         >
-          <span>{kept && fullName(kept)}</span>
+          <span>{named && fullName(named)}</span>
           <Icon d={ICONS.pencil} size={16} />
         </button>
       </Mine>

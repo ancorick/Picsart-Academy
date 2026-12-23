@@ -6,7 +6,9 @@
 // - enrollments: which students are in a group (when they are known by name);
 // - attendance: per group and day, who is absent (or just how many are present);
 // - says: the line a teacher (or a member of staff) put over their character on the map, by the person's name;
-// - characters: the students' own robots, made in the map's wardrobe, and whether an admin has let them in;
+// - members and member_sessions: the visitors' accounts on the map (a name, a surname, a password): each has the
+//   characters made in it and nothing else, none of them opens the panel;
+// - characters: the members' own robots, made in the map's wardrobe, and whether an admin has let them in;
 // - settings: what an admin turned on or off in the panel;
 // - accounts and sessions: who may change all this (admin: everything; teacher: the attendance and the students of their
 //   own groups);
@@ -70,9 +72,22 @@ CREATE TABLE IF NOT EXISTS says (
   by TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS members (
+  id TEXT PRIMARY KEY,
+  first TEXT NOT NULL,
+  last TEXT NOT NULL,
+  name_key TEXT NOT NULL UNIQUE,
+  pass TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS member_sessions (
+  token TEXT PRIMARY KEY,
+  member_id TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+  expires TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS characters (
   id TEXT PRIMARY KEY,
-  key TEXT NOT NULL UNIQUE,
+  key TEXT UNIQUE,
   first TEXT NOT NULL,
   last TEXT NOT NULL,
   wear TEXT NOT NULL DEFAULT '[]',
@@ -80,6 +95,9 @@ CREATE TABLE IF NOT EXISTS characters (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+ALTER TABLE characters ALTER COLUMN key DROP NOT NULL;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS member_id TEXT REFERENCES members (id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS characters_member ON characters (member_id);
 CREATE TABLE IF NOT EXISTS settings (
   name TEXT PRIMARY KEY,
   value TEXT NOT NULL

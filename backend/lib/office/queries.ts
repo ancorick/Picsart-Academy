@@ -2,7 +2,7 @@
 // (COLLATE "C"), the same wherever the database stands.
 import { command, query } from "../db.ts";
 import type { Db } from "../db.ts";
-import type { AccountListRow, AccountRow, CharacterRow, CourseRow, MarkRow, PersonRow, SayRow } from "../types.ts";
+import type { AccountListRow, AccountRow, CharacterRow, CourseRow, MarkRow, MemberRow, PersonRow, SayRow } from "../types.ts";
 
 export const createQueries = (db: Db) => ({
   // people
@@ -76,7 +76,30 @@ export const createQueries = (db: Db) => ({
   putSay: command(db, "INSERT INTO says (name, text, by, updated_at) VALUES (?, ?, ?, ?)"),
   dropSay: command(db, "DELETE FROM says WHERE name = ?"),
 
-  // the students' own characters
+  // the visitors' accounts on the map
+  members: query<Pick<MemberRow, "id" | "first" | "last" | "created_at"> & { characters: number }>(
+    db,
+    "SELECT m.id, m.first, m.last, m.created_at, COUNT(c.id)::int AS characters FROM members m LEFT JOIN characters c ON c.member_id = m.id AND c.status <> 'removed' GROUP BY m.id ORDER BY m.created_at DESC",
+  ),
+  member: query<MemberRow>(db, "SELECT * FROM members WHERE id = ?"),
+  memberByName: query<MemberRow>(db, "SELECT * FROM members WHERE name_key = ?"),
+  membersCount: query<{ n: number }>(db, "SELECT COUNT(*)::int AS n FROM members"),
+  addMember: command(
+    db,
+    "INSERT INTO members (id, first, last, name_key, pass, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  ),
+  setMemberPass: command(db, "UPDATE members SET pass = ? WHERE id = ?"),
+  dropMember: command(db, "DELETE FROM members WHERE id = ?"),
+  memberOf: query<MemberRow>(
+    db,
+    "SELECT m.* FROM member_sessions s JOIN members m ON m.id = s.member_id WHERE s.token = ? AND s.expires > ?",
+  ),
+  addMemberSession: command(db, "INSERT INTO member_sessions (token, member_id, expires) VALUES (?, ?, ?)"),
+  dropMemberSession: command(db, "DELETE FROM member_sessions WHERE token = ?"),
+  dropMemberSessions: command(db, "DELETE FROM member_sessions WHERE member_id = ?"),
+  dropOldMemberSessions: command(db, "DELETE FROM member_sessions WHERE expires <= ?"),
+
+  // their own characters
   characters: query<CharacterRow>(
     db,
     "SELECT * FROM characters WHERE status <> 'removed' ORDER BY status <> 'pending', created_at DESC",
@@ -90,9 +113,14 @@ export const createQueries = (db: Db) => ({
   charactersCount: query<{ n: number }>(db, "SELECT COUNT(*)::int AS n FROM characters WHERE status <> 'removed'"),
   character: query<CharacterRow>(db, "SELECT * FROM characters WHERE id = ?"),
   characterByKey: query<CharacterRow>(db, "SELECT * FROM characters WHERE key = ?"),
+  charactersOf: query<CharacterRow>(db, "SELECT * FROM characters WHERE member_id = ? ORDER BY created_at, id"),
+  claimCharacter: command(
+    db,
+    "UPDATE characters SET member_id = ?, key = NULL WHERE key = ? AND member_id IS NULL AND status <> 'removed'",
+  ),
   addCharacter: command(
     db,
-    "INSERT INTO characters (id, key, first, last, wear, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO characters (id, member_id, first, last, wear, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   ),
   setCharacter: command(
     db,

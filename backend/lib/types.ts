@@ -79,9 +79,20 @@ export interface SayRow {
 }
 
 export type CharacterStatus = "pending" | "approved" | "declined" | "removed";
+export interface MemberRow {
+  id: string;
+  first: string;
+  last: string;
+  /** the name and the surname as they are compared: lib/office/members.ts */
+  name_key: string;
+  pass: string;
+  created_at: string;
+}
 export interface CharacterRow {
   id: string;
-  key: string;
+  /** made before there were accounts: the digest of its browser's key; null once an account has it */
+  key: string | null;
+  member_id: string | null;
   first: string;
   last: string;
   wear: string;

@@ -1,10 +1,12 @@
 // The settings: a round button at the top left and a small card under it, a list of what there is to set: the picture's
-// quality (a page of its own in the same card) and the visitor's own person (ui/wardrobe, over the whole screen).
+// quality (a page of its own in the same card), the visitor's account (ui/account, a window) and, once they are signed in,
+// their own person (ui/wardrobe, over the whole screen).
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { fullName } from "../config/profile";
 import { setQualityMode, type QualityMode } from "../view/quality";
-import { setOffice, useOffice } from "../view/store";
+import { isLocked } from "../view/member";
+import { office, setOffice, useOffice } from "../view/store";
 import { useMorph } from "./hooks/useMorph";
 import { buttonOf, panelEl, panelRef, shutPanel, togglePanel } from "./panels";
 
@@ -18,11 +20,16 @@ const GROW = { from: () => buttonOf("settings") };
 const GEAR =
   "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
 
-/** The focus on its button first: that is where it comes back to when the wardrobe is shut. */
+/** The focus on its button first: that is where it comes back to when what is opened is shut. */
 function toWardrobe(): void {
   shutPanel("swap");
   buttonOf("settings")?.focus();
   setOffice({ wardrobe: true });
+}
+function toAccount(): void {
+  shutPanel("swap");
+  buttonOf("settings")?.focus();
+  setOffice({ door: office().member ? "me" : "login" });
 }
 
 export function Settings() {
@@ -31,7 +38,9 @@ export function Settings() {
     mode = useOffice((s) => s.qualityMode),
     low = useOffice((s) => s.quality === "low"),
     profile = useOffice((s) => s.profile),
-    mine = useOffice((s) => s.mine);
+    mine = useOffice((s) => s.mine),
+    member = useOffice((s) => s.member),
+    locked = useOffice(isLocked);
   const [page, setPage] = useState<"list" | "quality">("list"),
     [was, setWas] = useState(open);
   const back = useRef<HTMLButtonElement>(null),
@@ -76,9 +85,14 @@ export function Settings() {
               <small>{CHOICES.find((c) => c.mode === mode)?.name}</small>
               <Arrow d="m8 4.5 5.5 5.5L8 15.5" />
             </button>
-            <button type="button" className="st-row" data-open="me" onClick={toWardrobe}>
+            <button type="button" className="st-row" data-open="account" onClick={toAccount}>
+              <span>{member ? "Аккаунт" : "Войти в аккаунт"}</span>
+              <small>{member ? fullName(member) : "Или создать новый"}</small>
+              <Arrow d="m8 4.5 5.5 5.5L8 15.5" />
+            </button>
+            <button type="button" className="st-row" data-open="me" disabled={locked} onClick={toWardrobe}>
               <span>Мой персонаж</span>
-              <small>{!profile ? "Добавить себя" : mine === "pending" ? "Заявка ждёт решения" : mine === "declined" ? "Заявка отклонена" : fullName(profile)}</small>
+              <small>{locked ? "Сначала войдите в аккаунт" : !profile ? "Добавить себя" : mine === "pending" ? "Заявка ждёт решения" : mine === "declined" ? "Заявка отклонена" : fullName(profile)}</small>
               <Arrow d="m8 4.5 5.5 5.5L8 15.5" />
             </button>
           </div>

@@ -106,6 +106,25 @@ export interface Character {
   readonly createdAt: string;
   readonly updatedAt: string;
 }
+/** A visitor's account on the map: a name, a surname, a password. */
+export interface Member {
+  readonly id: string;
+  readonly first: string;
+  readonly last: string;
+}
+/** An account with what was made in it. */
+export interface MemberSeen {
+  readonly member: Member;
+  /** the first made first */
+  readonly characters: readonly Character[];
+  /** the ids of those an admin deleted */
+  readonly removed: readonly string[];
+}
+/** The same for an admin: how many characters it has. */
+export interface MemberRow extends Member {
+  readonly characters: number;
+  readonly createdAt: string;
+}
 /** The same as every visitor of the map is told: "Арам П." */
 export interface SeenCharacter {
   readonly id: string;

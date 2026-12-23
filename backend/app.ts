@@ -9,7 +9,7 @@
 //   GET  /api/history         the days that have a saved snapshot;  /api/history/:date  that day's snapshot
 //   POST /api/refresh         take the schedule again now (needs REFRESH_TOKEN as `x-token`, if one is set)
 //   POST /api/live            who is looking at the map now (lib/viewers.ts)
-//   … and the office's people, courses, attendance and accounts (lib/office.ts)
+//   … and the office's people, courses, attendance, accounts and characters (lib/office.ts)
 import express from "express";
 import type { Express, NextFunction, Request, RequestHandler, Response } from "express";
 import cors from "cors";
@@ -71,7 +71,7 @@ function sendJson(packs: boolean, purge: Purge): RequestHandler {
       res.set("Content-Encoding", "gzip");
       return res.send(zip);
     };
-    const changes = !["GET", "HEAD", "OPTIONS"].includes(req.method) && !/^\/(auth|live|refresh)\b/.test(req.path);
+    const changes = !["GET", "HEAD", "OPTIONS"].includes(req.method) && !/^\/(auth|live|member|refresh)\b/.test(req.path);
     res.json = changes
       ? body => {
           purge()

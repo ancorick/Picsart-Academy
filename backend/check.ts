@@ -389,27 +389,89 @@ try {
     (await call("POST", "/api/auth/logout", undefined, T)).status === 200 &&
       (await call("GET", "/api/auth/me", undefined, T)).status === 401,
   );
-  // the students' own characters: an application, an admin's yes and no, the approval off, deleted by either
+  // the visitors' accounts on the map: a name, a surname, a password
+  interface MemberSeen {
+    token: string;
+    member: { id: string; first: string };
+    characters: Character[];
+    removed: string[];
+    error?: string;
+  }
+  const signUp = (first: string, last: string, password: string, more: object = {}) =>
+      call<MemberSeen>("POST", "/api/member/register", { first, last, password, ...more }),
+    memberIn = (first: string, last: string, password: string, more: object = {}) =>
+      call<MemberSeen>("POST", "/api/member/login", { first, last, password, ...more }),
+    seenBy = async (token?: string) => await call<MemberSeen>("GET", "/api/member", undefined, token);
+  const up = await signUp("Семён", "Петров", "1234"),
+    M = up.body?.token;
+  ok(
+    "member: signed up, signed in at once, no password told",
+    up.status === 201 && !!M && (await seenBy(M)).body?.member.first === "Семён" && !/scrypt|pass/.test(JSON.stringify(up.body)),
+  );
+  ok("member: one name, one account, whatever its case and ё", (await signUp(" семен ", "ПЕТРОВ", "other")).status === 409);
+  for (const [first, last, pw] of [
+    ["", "Петров", "1234"],
+    ["<b>", "Петров", "1234"],
+    ["Иван", "Петров", "123"],
+    ["Иван", "Петров", "x".repeat(101)],
+  ] as const)
+    ok("member: nonsense is refused", (await signUp(first, last, pw)).status === 400, `${first} ${pw.slice(0, 4)}`);
+  const in2 = await memberIn("семен", " Петров ", "1234");
+  ok("member: signed in on another device", in2.status === 200 && in2.body?.token !== M);
+  ok(
+    "member: not by a wrong password, nor by a name nobody has",
+    (await memberIn("Семён", "Петров", "4321")).status === 401 && (await memberIn("Никто", "Никакой", "1234")).status === 401,
+  );
+  ok(
+    "member: it opens nothing of the panel, and the panel's session is no member's",
+    (await call("GET", "/api/auth/me", undefined, M)).status === 401 &&
+      (await call("GET", "/api/people", undefined, M)).status === 401 &&
+      (await call("GET", "/api/members", undefined, M)).status === 401 &&
+      (await seenBy(A)).status === 401,
+  );
+  ok(
+    "member: signed out here, still in there",
+    (await call("POST", "/api/member/logout", undefined, in2.body?.token)).status === 200 &&
+      (await seenBy(in2.body?.token)).status === 401 &&
+      (await seenBy(M)).status === 200,
+  );
+  for (let k = 0; k < 8; k++) await memberIn("Лев", "Громов", "wrong");
+  ok(
+    "member: too many wrong passwords to one name: a pause, for that name only",
+    (await memberIn("Лев", "Громов", "wrong")).status === 429 && (await memberIn("Семён", "Петров", "1234")).status === 200,
+  );
+
+  // the members' own characters: an application, an admin's yes and no, the approval off, deleted by either
   interface Character {
     id: string;
     first: string;
     wear: string[];
     status: string;
-    key?: string;
   }
   interface Characters {
     approval: boolean;
     characters: Character[];
   }
   const aram = { first: "Арам", last: "Петросян", wear: ["hoodie:red", "jeans:blue"] },
-    apply = async (c: object = aram) => (await call<Character>("POST", "/api/character", c)).body,
-    own = async (c: Character | null) => await call<Character>("GET", "/api/character", undefined, c?.key),
+    apply = async (c: object = aram, token = M) => (await call<Character>("POST", "/api/character", c, token)).body,
+    own = async (c: Character | null, token = M) => (await seenBy(token)).body?.characters.find(x => x.id === c?.id),
+    change = async (c: Character | null, to: object, token = M) =>
+      await call<Character>("PUT", `/api/character/${c?.id}`, to, token),
     all2 = async () => (await call<Characters>("GET", "/api/characters", undefined, A)).body;
   const c1 = await apply(),
     c2 = await apply({ ...aram, first: "Ани" });
   ok(
     "character: waits for an admin",
-    c1?.status === "pending" && !!c1.key && (await own(c1)).body?.status === "pending",
+    c1?.status === "pending" && (await own(c1))?.status === "pending",
+  );
+  const stranger = (await signUp("Чужой", "Человек", "1234")).body?.token;
+  ok(
+    "character: made in an account only, and changed and deleted in its own only",
+    (await call("POST", "/api/character", aram)).status === 401 &&
+      (await change(c1, aram, stranger)).status === 404 &&
+      (await call("DELETE", `/api/character/${c1?.id}`, undefined, stranger)).status === 404 &&
+      (await call("DELETE", `/api/character/${c1?.id}`)).status === 401 &&
+      (await seenBy(stranger)).body?.characters.length === 0,
   );
   ok(
     "character: the approval is on from the start",
@@ -424,7 +486,7 @@ try {
   ])
     ok(
       "character: nonsense is refused",
-      (await call("POST", "/api/character", bad)).status === 400,
+      (await call("POST", "/api/character", bad, M)).status === 400,
       JSON.stringify(bad),
     );
   // (the teacher of above is signed out by now)
@@ -439,14 +501,14 @@ try {
     (await call("GET", "/api/characters")).status === 401 &&
       (await call("GET", "/api/characters", undefined, T2)).status === 403 &&
       (await call("PATCH", `/api/characters/${c1?.id}`, { status: "approved" }, T2)).status === 403 &&
-      (await call("DELETE", `/api/characters/${c1?.id}`, undefined, c1?.key)).status === 401 &&
+      (await call("DELETE", `/api/characters/${c1?.id}`, undefined, M)).status === 401 &&
       (await call("PUT", "/api/characters/approval", { on: false }, T2)).status === 403,
   );
   await call("PATCH", `/api/characters/${c1?.id}`, { status: "approved" }, A);
   await call("PATCH", `/api/characters/${c2?.id}`, { status: "declined" }, A);
   ok(
     "character: let in, declined",
-    (await own(c1)).body?.status === "approved" && (await own(c2)).body?.status === "declined",
+    (await own(c1))?.status === "approved" && (await own(c2))?.status === "declined",
   );
   const map = async () =>
     (await get<{ characters: { id: string; name: string; wear: string[] }[] }>("/api/character/all")).body.characters;
@@ -455,13 +517,12 @@ try {
     JSON.stringify(await map()) === JSON.stringify([{ id: c1?.id, name: "Арам П.", wear: aram.wear }]),
   );
   await call("PATCH", `/api/characters/${c1?.id}`, { wear: ["cap:red"] }, A);
-  const dressed = (await own(c1)).body;
+  const dressed = await own(c1);
   ok("character: dressed by an admin", dressed?.wear.join() === "cap:red" && dressed.status === "approved");
-  const resend = async (c: object, key?: string) =>
-    (await call<Character>("PUT", "/api/character", c, key)).body?.status;
-  ok("character: dressed anew stays in", (await resend({ ...aram, wear: [] }, c1?.key)) === "approved");
-  ok("character: another name waits again", (await resend({ ...aram, first: "Нарек" }, c1?.key)) === "pending");
-  ok("character: a declined one may ask again", (await resend(aram, c2?.key)) === "pending");
+  const resend = async (c: object, of: Character | null) => (await change(of, c)).body?.status;
+  ok("character: dressed anew stays in", (await resend({ ...aram, wear: [] }, c1)) === "approved");
+  ok("character: another name waits again", (await resend({ ...aram, first: "Нарек" }, c1)) === "pending");
+  ok("character: a declined one may ask again", (await resend(aram, c2)) === "pending");
   const off = (await call<Characters>("PUT", "/api/characters/approval", { on: false }, A)).body;
   ok(
     "character: the approval off, all are in at once",
@@ -475,14 +536,16 @@ try {
   );
   await call("DELETE", `/api/characters/${c1?.id}`, undefined, A);
   ok(
-    "character: deleted by an admin, its browser is told, no map has them",
-    (await own(c1)).status === 410 && !(await map()).some(c => c.id === c1?.id),
+    "character: deleted by an admin, its owner is told, no map has them",
+    (await change(c1, aram)).status === 410 &&
+      !(await own(c1)) &&
+      (await seenBy(M)).body?.removed.join() === c1?.id && !(await map()).some(c => c.id === c1?.id),
   );
   ok(
     "character: deleted by its owner, or never there",
-    (await call("DELETE", "/api/character", undefined, c2?.key)).status === 200 &&
-      (await own(c2)).status === 404 &&
-      (await own(null)).status === 404 &&
+    (await call("DELETE", `/api/character/${c2?.id}`, undefined, M)).status === 200 &&
+      (await change(c2, aram)).status === 404 &&
+      (await call("GET", "/api/character", undefined, "never-there")).status === 404 &&
       (await all2())?.characters.length === 1,
   );
 
@@ -508,6 +571,33 @@ try {
       after.length === 60 &&
       after[0]?.id === late?.id &&
       after.slice(1).every((c, k) => c.id === crowd[k]?.id),
+  );
+
+  // the admin and the members
+  const members = async () =>
+      (await call<{ id: string; first: string; characters: number }[]>("GET", "/api/members", undefined, A)).body ?? [],
+    him = (await members()).find(m => m.first === "Чужой"),
+    his = await apply(aram, stranger);
+  ok(
+    "member: the admins see them all, no passwords; a teacher does not",
+    him?.characters === 0 &&
+      (await members()).find(m => m.first === "Чужой")?.characters === 1 &&
+      !/scrypt|pass/.test(JSON.stringify(await members())) &&
+      (await call("GET", "/api/members", undefined, T2)).status === 403 &&
+      (await call("DELETE", `/api/members/${him?.id}`, undefined, T2)).status === 403,
+  );
+  ok(
+    "member: a new password from an admin, the old one and its sessions are over",
+    (await call("PATCH", `/api/members/${him?.id}`, { password: "new-one" }, A)).status === 200 &&
+      (await seenBy(stranger)).status === 401 &&
+      (await memberIn("Чужой", "Человек", "1234")).status === 401 &&
+      (await memberIn("Чужой", "Человек", "new-one")).body?.characters[0]?.id === his?.id,
+  );
+  ok(
+    "member: deleted by an admin, their characters with them",
+    (await call("DELETE", `/api/members/${him?.id}`, undefined, A)).status === 200 &&
+      (await memberIn("Чужой", "Человек", "new-one")).status === 401 &&
+      !(await all2())?.characters.some(c => c.id === his?.id),
   );
 
   // the map's viewers (lib/viewers.ts): two pages of an allowed site get each other's point and how many they are; one

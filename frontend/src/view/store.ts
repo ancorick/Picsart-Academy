@@ -4,12 +4,14 @@ import { create } from "zustand";
 import type { FloorNo } from "../config/types";
 import type { Profile } from "../config/profile";
 import type { ScheduleItem } from "../config/schedule";
-import type { CharacterStatus } from "../events/api/types";
+import type { CharacterStatus, Member } from "../events/api/types";
 import type { Other } from "./profile";
 import type { QualityLevel, QualityMode } from "./quality";
 
 /** the panels of which only one is open at a time */
 export type Panel = "time" | "logs" | "admin" | "settings" | "more";
+/** the window over the map: the word to a newcomer, signing in, signing up, one's own account */
+export type Door = "invite" | "login" | "register" | "me";
 /** what the small dark label at the pointer says; where it is: tipAt of view/screen.ts */
 export interface Tip {
   dot: string;
@@ -36,6 +38,8 @@ export interface OfficeState {
   /** what teachers and staff say today, by their name in groupKey() and lower case: the bubbles over their heads */
   says: ReadonlyMap<string, string>;
 
+  /** the visitor's account; null: not signed in */
+  member: Member | null;
   /** the visitor's own person with the office's service; removed: an admin deleted them; null: not sent to it */
   mine: CharacterStatus | "removed" | null;
   /** the visitor's other people: each under a name of its own, on the map as everybody's */
@@ -48,6 +52,9 @@ export interface OfficeState {
   lessons: boolean;
   search: boolean;
   wardrobe: boolean;
+  door: Door | null;
+  /** a newcomer was spoken to, or there was no need: the other cards may come */
+  greeted: boolean;
   tip: Tip | null;
   /** CSS px of the window's foot covered by a sheet */
   covered: number;
@@ -81,6 +88,7 @@ export const useOffice = create<OfficeState>()(() => ({
   schedule: null,
   numbers: null,
   says: new Map(),
+  member: null,
   mine: null,
   approval: null,
   others: [],
@@ -89,6 +97,8 @@ export const useOffice = create<OfficeState>()(() => ({
   lessons: false,
   search: false,
   wardrobe: false,
+  door: null,
+  greeted: false,
   tip: null,
   covered: 0,
   boot: "on",

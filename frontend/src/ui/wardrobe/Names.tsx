@@ -53,9 +53,9 @@ export function Names({ first, last, onSave, onShow, onDelete }: Props) {
     kept = useDraft((s) => s.kept),
     approval = useOffice((s) => s.approval),
     away = useOffice((s) => s.mine === "pending" || s.mine === "declined");
-  // (shut without Save: as they were. Without a profile what was typed stays, for the next time too)
+  // (shut without Save: as they were. Without a profile or an account what was typed stays, for the next time too)
   useLayoutEffect(() => {
-    const p = draft().kept;
+    const p = draft().kept ?? draft().named;
     if (naming || !p || !first.current || !last.current) return;
     first.current.value = p.first;
     last.current.value = p.last;

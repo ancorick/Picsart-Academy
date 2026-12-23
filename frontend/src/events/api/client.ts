@@ -24,7 +24,7 @@ export interface ClientOptions {
 const NO_ANSWER = "Сервис офиса не отвечает: проверьте связь и попробуйте ещё раз";
 const EXPIRED = "Сессия закончилась, войдите снова";
 /** Here a 401 is a wrong password. */
-const LOGIN = "/api/auth/login";
+const LOGINS = ["/api/auth/login", "/api/member/login"];
 
 const errorIn = (data: unknown): string =>
   typeof data === "object" && data !== null && "error" in data && data.error ? String(data.error) : "";
@@ -44,7 +44,7 @@ export function createClient(o: ClientOptions): Call {
       throw new ApiError(NO_ANSWER, 0);
     }
     const data: unknown = await res.json().catch(() => ({}));
-    if (res.status === 401 && path !== LOGIN) {
+    if (res.status === 401 && !LOGINS.includes(path)) {
       // (a late answer to an old session must not end the new one)
       if (o.token() !== sentWith) throw new ApiError(EXPIRED, 401);
       o.onExpired();

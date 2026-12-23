@@ -12,6 +12,7 @@ import type {
   Kind,
   Mark,
   Me,
+  MemberRow,
   Meta,
   Person,
   PersonInput,
@@ -82,4 +83,9 @@ export const officeApi = (call: Call) => ({
   changeAccount: (id: string, a: { password?: string; active?: boolean }) =>
     call<Account>("PATCH", `/api/accounts/${id}`, a),
   dropAccount: (id: string) => call<Done>("DELETE", `/api/accounts/${id}`),
+
+  /** the visitors' own accounts on the map */
+  members: () => call<MemberRow[]>("GET", "/api/members"),
+  newMemberPassword: (id: string, password: string) => call<Done>("PATCH", `/api/members/${id}`, { password }),
+  dropMember: (id: string) => call<Done>("DELETE", `/api/members/${id}`),
 });

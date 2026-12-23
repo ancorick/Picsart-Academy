@@ -7,8 +7,8 @@ import { CornerCard } from "./shell/CornerCard";
 import { helloWanted, keepSeen, seen } from "./shell/hello";
 
 const STAY_MS = 25_000,
-  /** after the buttons at the bottom have come */
-  AFTER_MS = 3200,
+  /** after the word to a newcomer (ui/account/invite.ts), or its moment gone by */
+  AFTER_MS = 800,
   ASKED_MS = 300;
 
 const ROWS: readonly (readonly [keys: readonly string[], what: string])[] = [
@@ -24,10 +24,10 @@ const ROWS: readonly (readonly [keys: readonly string[], what: string])[] = [
 const taken = (s: OfficeState): boolean => s.panel === "time" || s.panel === "logs" || s.panel === "admin";
 
 export function Hello() {
-  const up = useOffice((s) => s.boot !== "on" && s.nogl === null);
+  const up = useOffice((s) => s.boot !== "on" && s.nogl === null && s.greeted);
   return up ? <Card /> : null;
 }
-/** Made in the very frame the loading card begins to go: the window and the address are asked then, once. */
+/** Made once the loading card goes and the newcomer was spoken to: the window and the address are asked then, once. */
 function Card() {
   const [asked] = useState(() => new URLSearchParams(location.search)),
     [here, setHere] = useState(

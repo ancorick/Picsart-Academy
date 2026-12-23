@@ -55,8 +55,14 @@ const OFFICE = {
 /** Whoever has a session with the made-up service: its admin. */
 const ADMIN = { account: { id: "a1", login: "admin", name: "Администратор", role: "admin", personId: null, active: true }, teacherName: null };
 
-/** What a page runs first to be signed in with the made-up service at that address: the logs and the editor are there. */
-export const signedIn = service => `try { localStorage.setItem(${JSON.stringify(`office-admin-token@${service}`)}, "made-up") } catch {}`;
+/** Whoever has an account of the map's with it: each browser one of its own. */
+export const MEMBER = { first: "Гость", last: "Проверкин" };
+
+/** What a page runs first to be signed in with the made-up service at that address: the logs and the editor are there, and the wardrobe. */
+export const signedIn = service => `try {
+  localStorage.setItem(${JSON.stringify(`office-admin-token@${service}`)}, "made-up");
+  if (!sessionStorage.member) localStorage.setItem(${JSON.stringify(`office-member@${service}`)}, JSON.stringify({ token: sessionStorage.member = crypto.randomUUID(), id: "m", ...${JSON.stringify(MEMBER)} }));
+} catch {}`;
 
 /** What a page runs first to ask its service twenty times as often: it asks after the people and the viewers once a minute, or thrice. */
 export const SOON = `{
@@ -85,25 +91,30 @@ export async function serve(dirs, { isolated = false } = {}) {
     ? { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp", "Cache-Control": "no-store" }
     : {};
   const missing = new Set(),
-    /** the visitors' characters by their keys: all let in at once, as with the approval off */
+    /** the visitors' characters by their accounts' tokens: all let in at once, as with the approval off */
     characters = new Map();
-  /** what the made-up service says of /api/character: [status, answer] */
+  let made = 0;
+  /** what the made-up service says of /api/character and /api/member: [status, answer] */
   async function characterOf(req, path) {
     if (path === "api/character/mode") return [200, { approval: false }];
     // (the checks count people: each page has its own only; everybody's on every map: tools/checks/guests.mjs)
     if (path === "api/character/all") return [200, { characters: [] }];
-    const key = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
-    if (req.method === "POST" || (req.method === "PUT" && characters.has(key))) {
+    const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
+    if (!token) return [401, { error: "none" }];
+    if (!characters.has(token)) characters.set(token, []);
+    const mine = characters.get(token),
+      k = mine.findIndex(c => c.id === path.split("/")[2]);
+    if (path === "api/member") return [200, { member: { id: "m", ...MEMBER }, characters: mine, removed: [] }];
+    if (req.method === "POST" || (req.method === "PUT" && k >= 0)) {
       let text = "";
       for await (const part of req) text += part;
-      const mine = req.method === "POST" ? `made-up-${characters.size}` : key;
-      characters.set(mine, { ...JSON.parse(text), id: mine, status: "approved" });
-      return [200, { ...characters.get(mine), key: mine }];
+      const c = { ...JSON.parse(text), id: mine[k]?.id ?? `made-up-${made++}`, status: "approved" };
+      if (k < 0) mine.push(c);
+      else mine[k] = c;
+      return [200, c];
     }
-    if (!characters.has(key)) return [404, { error: "none" }];
-    const c = characters.get(key);
-    if (req.method === "DELETE") characters.delete(key);
-    return [200, c];
+    if (k < 0) return [404, { error: "none" }];
+    return [200, req.method === "DELETE" ? mine.splice(k, 1)[0] : mine[k]];
   }
   const server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, "http://x").pathname),
@@ -114,7 +125,7 @@ export async function serve(dirs, { isolated = false } = {}) {
       res.end();
       return;
     }
-    if (name === "backend" && rest[1] === "character") {
+    if (name === "backend" && (rest[1] === "character" || rest[1] === "member")) {
       const [status, answer] = await characterOf(req, rest.join("/"));
       res.writeHead(status, { ...cors, "Content-Type": "application/json" });
       res.end(JSON.stringify(answer));

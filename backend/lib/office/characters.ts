@@ -1,10 +1,10 @@
 // The students' own characters: made in the map's wardrobe, sent here, looked at by an admin on the page "Управление".
 // With the approval on, a new one waits (pending) till an admin lets it in or declines it; off, it is in at once.
-// Nobody signs in to make one: the browser is given a key once, kept here only as its digest, and is its character's
-// owner by it; a browser may have several. Those let in are on every visitor's map, in turn when they are many. One an
-// admin deleted leaves its key's digest and nothing else, so that its browser is told so (410) and does not take it for
-// one a new database never knew (404), which it sends again.
-import { randomBytes, randomUUID } from "node:crypto";
+// It is made in an account (members.ts), which may have several. Those let in are on every visitor's map, in turn when
+// they are many. One an admin deleted leaves its id and whose it was, and nothing else, so that its owner is told so.
+// Those made before there were accounts have none: the browser that made one has its key (kept here as its digest), by
+// which it is told how they are, and which gives them to the account it signs in to.
+import { randomUUID } from "node:crypto";
 import express from "express";
 import type { Request, Router } from "express";
 import { bearerOf, digest } from "../auth.ts";
@@ -13,6 +13,7 @@ import { dayOf } from "../schedule.ts";
 import type { CharacterRow, CharacterStatus } from "../types.ts";
 import type { Office } from "./context.ts";
 import { Bad, bodyOf, clean, listOf, param, run, stamp, textOf } from "./input.ts";
+import { limit } from "./limit.ts";
 import type { Body } from "./input.ts";
 
 const NAME_MAX = 24,
@@ -37,7 +38,7 @@ interface Made {
   wear: string;
 }
 // (the same rule as the wardrobe's: frontend/src/config/profile.ts)
-function nameOf(v: unknown, what: string): string {
+export function nameOf(v: unknown, what: string): string {
   const s = clean(v);
   if (s.length > NAME_MAX || !/^[\p{L}\p{M}'’ʼ. -]+$/u.test(s) || (s.match(/\p{L}/gu) ?? []).length < 2)
     throw new Bad(`${what}: от 2 до ${NAME_MAX} букв`);
@@ -55,7 +56,8 @@ const madeOf = (b: Body): Made => ({
   wear: wearOf(b.wear),
 });
 
-const out = (c: CharacterRow) => ({
+/** As its owner and the admins are told of it. */
+export const out = (c: CharacterRow) => ({
   id: c.id,
   first: c.first,
   last: c.last,
@@ -72,7 +74,7 @@ const seenByAll = ({ id, first, last, wear }: Pick<CharacterRow, "id" | "first" 
 });
 const isDecision = (v: unknown): v is CharacterStatus => v === "approved" || v === "declined";
 
-export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: Office): void {
+export function charactersRoutes(r: Router, { db, q, rights: { who, admin, member } }: Office): void {
   // (on till an admin turns it off)
   const approval = async (): Promise<boolean> => (await q.setting.get("characters_approval"))?.value !== "0";
   const written = async (id: string): Promise<CharacterRow> => {
@@ -80,23 +82,16 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
     if (!c) throw new Bad("Нет такого персонажа", 404);
     return c;
   };
-  const mine = async (req: Request): Promise<CharacterRow> => {
-    const key = bearerOf(req),
-      c = key ? await q.characterByKey.get(digest(key)) : undefined;
+  const there = (c: CharacterRow | undefined): CharacterRow => {
     if (!c) throw new Bad("Нет такого персонажа", 404);
     if (c.status === "removed") throw new Bad("Администратор удалил персонажа", 410);
     return c;
   };
-  const came = new Map<string, { n: number; until: number }>();
-  /** false: too many of them from there */
-  function mayCome(ip: string): boolean {
-    const now = Date.now(),
-      was = came.get(ip),
-      t = was && was.until > now ? was : { n: 0, until: now + MANY_MS };
-    came.set(ip, t);
-    if (came.size > 5000) for (const [k, v] of came) if (v.until <= now) came.delete(k);
-    return ++t.n <= MANY;
-  }
+  const mine = async (req: Request): Promise<CharacterRow> => {
+    const c = await q.character.get(param(req, "id"));
+    return there(c?.member_id === req.member.id ? c : undefined);
+  };
+  const came = limit(MANY, MANY_MS);
 
   // ---------- everybody's map ----------
   r.get(
@@ -109,7 +104,7 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
     }),
   );
 
-  // ---------- the student's browser ----------
+  // ---------- one's own ----------
   r.get(
     "/character/mode",
     run(async (_req, res) => {
@@ -120,17 +115,19 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
   );
   r.post(
     "/character",
+    member,
     json,
     run(async (req, res) => {
-      const c = madeOf(bodyOf(req));
-      if (!mayCome(req.ip ?? "") || ((await q.charactersCount.get())?.n ?? 0) >= MOST)
+      const c = madeOf(bodyOf(req)),
+        ip = req.ip ?? "";
+      came.count(ip);
+      if (came.over(ip) || ((await q.charactersCount.get())?.n ?? 0) >= MOST)
         throw new Bad("Слишком много новых персонажей, попробуйте через несколько минут", 429);
       const id = randomUUID(),
-        key = randomBytes(24).toString("base64url"),
         t = stamp();
       await q.addCharacter.run(
         id,
-        digest(key),
+        req.member.id,
         c.first,
         c.last,
         c.wear,
@@ -138,17 +135,19 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
         t,
         t,
       );
-      res.status(201).json({ ...out(await written(id)), key });
+      res.status(201).json(out(await written(id)));
     }),
   );
   r.get(
     "/character",
     run(async (req, res) => {
-      res.json(out(await mine(req)));
+      const key = bearerOf(req);
+      res.json(out(there(key ? await q.characterByKey.get(digest(key)) : undefined)));
     }),
   );
   r.put(
-    "/character",
+    "/character/:id",
+    member,
     json,
     run(async (req, res) => {
       const was = await mine(req),
@@ -167,7 +166,8 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
     }),
   );
   r.delete(
-    "/character",
+    "/character/:id",
+    member,
     run(async (req, res) => {
       await q.dropCharacter.run((await mine(req)).id);
       res.json({ ok: true });
