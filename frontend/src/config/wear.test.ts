@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 // The old site's own answers (../vanilla/frontend/v2/wear.js run in node): the look of everybody of both floors, the pools, and
 // sums over what is too long to write out.
 import golden from "./golden/wear.json";
+import { isHerName } from "./names";
 import {
-  askedWear, asWorn, colorIndex, COLORS, goTogether, linearOf, LOOKS, lookOf, partsOf, poolOf, putOn, secondOf, shadeOf, SHELVES, WEAR, wearIndex,
+  askedWear, asWorn, colorIndex, COLORS, goTogether, linearOf, LOOKS, lookOf, partsOf, poolOf, putOn, secondOf, shadeOf, SHELVES, teacherLook, WEAR, wearIndex,
 } from "./wear";
 
 const sum = (s: string): number => {
@@ -100,7 +101,28 @@ describe("what can be worn together", () => {
   });
 });
 
-describe("everybody's look", () => {
+describe("a teacher's look", () => {
+  const looks = (name: string): string[][] => [1, 2].flatMap((n) => Array.from({ length: 300 }, (_, k) => [...teacherLook(n, `teacher-${k}`, name)]));
+  it("has a top always, and nothing of a woman's under any name but a woman's", () => {
+    const hers = /^(skirt|bunnies|cat-ears|bangs|wings|necklace|heart|pearls|hoops|bracelets):|:(pink|rose)$/;
+    for (const name of ["Hayk Darbinyan", "Sasha Hovsepyan", "Учитель", ""])
+      for (const wear of looks(name)) {
+        expect(wear.some((w) => partsOf(w)?.t.on === "top")).toBe(true);
+        expect(wear.filter((w) => hers.test(w))).toEqual([]);
+        expect(asWorn(wear)).toEqual(wear);
+      }
+    expect(looks("Tamara Babayan").flat().some((w) => hers.test(w))).toBe(true);
+  });
+  it("is the same list each time", () => expect(teacherLook(1, "teacher-1", "Hayk")).toBe(teacherLook(1, "teacher-1", "Armen")));
+  it("knows the schedule's names", () => {
+    const her = "Anna Armine Edith Haykuhi Kristine Lida Maria Nuard Syunik Syuniq Tamara",
+      not = "Arman Armen Arthur Artur Ashot Bagrat Edgar Gurgen Hayk Hovhannes Hrachya John Levon Narek Sargis Sasha Vardan Yenok Rafayel Students";
+    expect(her.split(" ").filter((n) => !isHerName(`${n} X`))).toEqual([]);
+    expect(not.split(" ").filter((n) => isHerName(`${n} X`))).toEqual([]);
+  });
+});
+
+describe("a look as it is dealt", () => {
   it("is dealt from the floor's own seventeen things", () => {
     expect(poolOf(1).map((t) => t.id)).toEqual(golden.pools[1]);
     expect(poolOf(2).map((t) => t.id)).toEqual(golden.pools[2]);

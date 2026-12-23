@@ -3,6 +3,7 @@
 // `over`: ["jeans:blue", "hoodie:red"]. Pure: the address (?wear=) is read by app/ and passed in (askedWear).
 // A new thing is one line here and its sheets (robots/master3d/tools: wardrobe.py makes its form by its id, layers.py
 // renders it, things_to_site.py packs it).
+import { isHerName } from "./names";
 
 /** where a thing is worn: one thing to a place */
 export type WearPlace =
@@ -187,8 +188,8 @@ export function putOn(worn: readonly string[], w: string): string[] {
 /** A list from anywhere (the page's address, what the browser kept), as it can be worn: of two that do not go together the later. */
 export const asWorn = (list: readonly string[]): string[] => list.reduce<string[]>(putOn, []);
 /**
- * What ?wear= dresses everybody in, by the value the address gives. Not there (null): their own looks. There and empty: [],
- * in nothing: test the answer for null, never for its length.
+ * What ?wear= dresses everybody in, by the value the address gives. Not there (null): the teachers in their own looks.
+ * There and empty: [], in nothing: test the answer for null, never for its length.
  */
 export const askedWear = (value: string | null): string[] | null => (value === null ? null : asWorn(value.split(",")));
 
@@ -220,8 +221,8 @@ const WHOLE: readonly (readonly [string, readonly string[]])[] = [
 export const LOOKS: readonly (readonly [name: string, wear: readonly string[]])[] = WHOLE.map(([name, list]) => [name, asWorn(list)]);
 
 // ---------- what people on the map have on ----------
-// Everyone their own look, dealt by their seat's id: the same at every visit, so the order of the rolls below is data. One
-// to four things of one style and one season which can be worn together, their colours quiet but for one, which others of
+// The teachers only: everybody else is the bare white robot (teacherLook, at the end). A look is dealt by the seat's id:
+// the same at every visit, so the order of the rolls below is data. One to four things of one style and one season which can be worn together, their colours quiet but for one, which others of
 // them may repeat. A floor's people are dealt from a part of the things only (POOL: so many of a place): each thing's
 // pictures are some 250 KB, and a phone loads those of the floor it shows.
 type ByPlace = Readonly<Partial<Record<WearPlace, number>>>;
@@ -313,4 +314,30 @@ export function lookOf(seed: string, from: readonly Thing[] = WEAR): string[] {
   }
   if (!worn.length) add(one(fits.filter((t) => t.on === "top"), roll));
   return worn;
+}
+
+// Of a woman's: dealt to those with a woman's name only. In the wardrobe everything is there for anyone.
+const HERS: readonly string[] = ["skirt", "bunnies", "cat-ears", "bangs", "wings", "necklace", "heart", "pearls", "hoops", "bracelets"],
+  HER_COLORS: readonly ColorId[] = ["pink", "rose"];
+/** The same things without a woman's, and without the colours that are. */
+const forAnyone = (from: readonly Thing[]): Thing[] =>
+  from.filter((t) => !HERS.includes(t.id)).map((t) => ({ ...t, colors: t.colors.filter((c) => !HER_COLORS.includes(c)) }));
+
+const dealt = new Map<string, readonly string[]>();
+/**
+ * What a teacher has on, by the floor and the id of their seat and the name they are shown by (a name not known for a
+ * woman's: nothing of a woman's). The same list, not a like one, each time it is asked for.
+ */
+export function teacherLook(floor: number, id: string, name: string): readonly string[] {
+  const hers = isHerName(name),
+    key = `${floor}/${id}|${hers}`,
+    known = dealt.get(key);
+  if (known) return known;
+  const from = hers ? poolOf(floor) : forAnyone(poolOf(floor)),
+    hasTop = (look: readonly string[]): boolean => look.some((w) => partsOf(w)?.t.on === "top");
+  let look = lookOf(`${floor}/${id}`, from);
+  // (nobody teaches in trousers alone: dealt again until there is a top)
+  for (let k = 1; k < 50 && !hasTop(look); k++) look = lookOf(`${floor}/${id}+${k}`, from);
+  dealt.set(key, look);
+  return look;
 }

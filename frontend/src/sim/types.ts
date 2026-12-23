@@ -147,7 +147,7 @@ export interface OfficeSim {
 export interface SimOptions {
   floors: Readonly<Record<FloorNo, FloorModel>>;
   seed: number;
-  /** everybody dressed so (?wear=): null: their own looks; []: in nothing */
+  /** everybody dressed so (?wear=): null: the teachers in their own looks, the others in nothing; []: all in nothing */
   wearAll?: readonly string[] | null;
   /** the crowd this many times over (?stress=N), 1 */
   times?: number;

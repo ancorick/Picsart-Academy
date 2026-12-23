@@ -48,7 +48,7 @@ What the map's address may say (each for that visit, unless said otherwise):
 | `?who=<name>` | on that teacher or member of staff, keeping them in view, also up and down the stairs |
 | `?open=lessons`, `search`, `floor2` | the ways in from the icon on a phone's home screen |
 | `?wardrobe` | "Мой персонаж" open; "back" shuts it, not the page |
-| `?wear=hoodie:red,jeans:blue` | everyone dressed so; `?wear=` alone: in nothing |
+| `?wear=hoodie:red,jeans:blue` | everyone dressed so; `?wear=` alone: in nothing. Without it only the teachers are dressed, by their names (`src/config/names.ts`) |
 | `?snow=1`, `?snow=0` | with the snow, or without it |
 | `?lq`, `?lq=0`, `?lq=auto` | the picture's quality: low, high, chosen by itself (`/lq` leads to `/?lq`) |
 | `?hello` | the first visit's card about how the map is handled |

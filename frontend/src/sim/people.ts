@@ -2,8 +2,7 @@
 // chairs of the others stay, free for anyone), and each floor's workers. The visitor's own person comes and goes.
 import { ME_COLOR, WORKERS, WORKER_COLOR } from "../config/people";
 import type { FloorNo } from "../config/types";
-import { lookOf, poolOf } from "../config/wear";
-import { type FloorState, type Soul, facing, newBody, snap } from "./state";
+import { type FloorState, type Soul, facing, newBody, rename, snap } from "./state";
 import type { Rng } from "./rng";
 import { poseOf } from "./walk";
 
@@ -18,13 +17,14 @@ interface Start {
   born: FloorNo;
   person: string;
   color: string;
-  wear: readonly string[];
+  /** what they have on for good; null: by who they are, rename() */
+  wear: readonly string[] | null;
   teacher?: boolean;
   worker?: boolean;
   me?: boolean;
 }
 export function newSoul(o: Start): Soul {
-  return {
+  const p: Soul = {
     uid: o.uid,
     id: o.id,
     born: o.born,
@@ -32,7 +32,8 @@ export function newSoul(o: Start): Soul {
     person: o.person,
     plain: o.person,
     color: o.color,
-    wear: o.wear,
+    wear: o.wear ?? [],
+    dressed: !!o.wear,
     teacher: !!o.teacher,
     worker: !!o.worker,
     me: !!o.me,
@@ -73,21 +74,22 @@ export function newSoul(o: Start): Soul {
     hurry: false,
     moves: false,
   };
+  rename(p);
+  return p;
 }
 
 export interface Crowd {
   rng: Rng;
-  /** everybody dressed so; null: their own looks */
+  /** everybody dressed so; null: the teachers in their own looks, the others in nothing */
   wearAll: readonly string[] | null;
   /** the crowd this many times over */
   times: number;
 }
 /** Adds a floor's people to all and to the floor's own list, each at their seat; the workers have no place yet. */
 export function populate(f: FloorState, all: Soul[], { rng, wearAll, times }: Crowd): void {
-  const { L, n } = f,
-    pool = poolOf(n);
+  const { L, n } = f;
   const add = (id: string, o: Pick<Start, "person" | "color" | "teacher" | "worker">): Soul => {
-    const p = newSoul({ ...o, uid: all.length, id, born: n, wear: wearAll ?? lookOf(`${n}/${id}`, pool) });
+    const p = newSoul({ ...o, uid: all.length, id, born: n, wear: wearAll });
     all.push(p);
     f.robots.push(p);
     p.now.floor = n;

@@ -36,11 +36,35 @@ describe("the people", () => {
       expect([robots.length, robots.filter((p) => p.teacher).length, robots.filter((p) => p.worker).length]).toEqual([all, teachers, workers]);
     }
   });
-  test("dressed as at every visit", () => {
-    expect(who(sim, "student-3").wear).toEqual(["tuxedo:black", "star:gold"]);
-    expect(who(sim, "student-1", 2).wear).toEqual(["sneakers:white", "skirt:black", "chain:violet"]);
+  test("the teachers are dressed, as at every visit; nobody else is", () => {
+    for (const p of sim.people) expect(p.wear.length > 0, p.id).toBe(p.teacher);
     expect(who(sim, "teacher-2", 2).wear).toEqual(["denim-jacket:sky", "curls:white"]);
     expect(make({ wearAll: ["cap:red"] }).people.every((p) => p.wear.join() === "cap:red")).toBe(true);
+  });
+  test("a teacher's clothes fit the name they are shown by, whoever gives the lesson", () => {
+    const s = make(),
+      hers = (p: Person) => p.wear.some((w) => /^(skirt|heart|wings|bangs):|:(pink|rose)$/.test(w)),
+      t = who(s, "teacher-8");
+    expect(hers(t)).toBe(false);
+    const all = (name: string) => Array.from({ length: 8 }, (_, k) => `${name} ${k}`);
+    s.setTeachers(names(all("Hayk"), []));
+    expect(t.person).toMatch(/^Hayk/);
+    expect(hers(t)).toBe(false);
+    s.setTeachers(names(all("Tamara"), []));
+    expect(t.person).toMatch(/^Tamara/);
+    expect(hers(t)).toBe(true);
+    // a lesson of somebody not on the map: one of them, or a student, bears that name for it
+    const rooms = [...new Set(s.floors[1].L.rooms.map((r) => r.name))].slice(0, 11);
+    s.setLessons(lessonsOf(...rooms.map((r, k) => lesson(r, `G${k}`, `Armen ${k}`, { expected: 1 }))));
+    s.step();
+    const leads = s.people.filter((p) => p.lessonTeacher);
+    expect(leads.length).toBeGreaterThanOrEqual(rooms.length);
+    expect(leads.some((p) => !p.teacher)).toBe(true);
+    for (const p of leads) expect([p.person.slice(0, 5), p.wear.length > 0, hers(p)], p.id).toEqual(["Armen", true, false]);
+    s.setLessons(lessonsOf());
+    s.step();
+    for (const p of s.people) expect(p.wear.length > 0, p.id).toBe(p.teacher);
+    expect(hers(t)).toBe(true);
   });
   test("the office's staff and the resident by the sofa are there from the start", () => {
     const staff = sim.people.filter((p) => p.staff);

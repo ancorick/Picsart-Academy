@@ -8,7 +8,7 @@ export interface Asked {
   readonly test: boolean;
   /** ?perf: the frames' counter; window.__office too, tools/bench.mjs reads it */
   readonly perf: boolean;
-  /** ?wear=hoodie:red,jeans:blue: everyone dressed so; []: ?wear= alone, in nothing; null: their own looks */
+  /** ?wear=hoodie:red,jeans:blue: everyone dressed so; []: ?wear= alone, in nothing; null: the teachers in their own looks */
   readonly wearAll: readonly string[] | null;
   /** ?stress: how many times the building's people */
   readonly times: number;

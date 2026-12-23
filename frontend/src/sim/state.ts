@@ -1,6 +1,7 @@
 // What the sim keeps while it runs, and the few words all its parts use. Only sim/ sees this: everybody else reads
 // types.ts.
 import type { FloorNo } from "../config/types";
+import { teacherLook } from "../config/wear";
 import type { FloorModel, Place, Room } from "../office/types";
 import { STEP_MS } from "./clock";
 import type { PathFinder } from "./path";
@@ -54,6 +55,8 @@ export interface Soul extends Person {
   post: Spot | null;
   /** the name they have when nobody named them: the plan's, or the trade */
   plain: string;
+  /** the page's address (?wear=) dressed them: they stay so */
+  dressed: boolean;
   /** the lesson's teacher's name they bear while they give it */
   lead: string;
   /** a change of lists that waits, so no list changes while it is gone over: on to the flight and off it as the next step
@@ -143,9 +146,15 @@ export const isGuest = (p: Person): boolean => !!p.realName && p.base !== 0 && p
 export const mayTravel = (p: Person): boolean =>
   !p.staff && !p.worker && !p.absent && !p.gone && p.lesson === null && p.now.floor === p.of;
 
-/** The name they are shown by now. The visitor's own person keeps theirs. */
+const NOTHING: readonly string[] = [];
+/**
+ * The name they are shown by now, and what goes by it: clothes are the teachers' only, whoever gives a lesson among them,
+ * and fit the name. The visitor's own person keeps theirs.
+ */
 export function rename(p: Soul): void {
-  if (!p.me) p.person = (p.lessonTeacher && p.lead) || p.staff?.name || p.realName || p.plain;
+  if (p.me) return;
+  p.person = (p.lessonTeacher && p.lead) || p.staff?.name || p.realName || p.plain;
+  if (!p.dressed) p.wear = p.teacher || p.lessonTeacher ? teacherLook(p.born, p.id, p.person) : NOTHING;
 }
 
 /** Nothing of what they were at holds any more (the place is let go apart, places.ts). */
