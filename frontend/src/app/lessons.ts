@@ -4,6 +4,7 @@
 // sim, which sends its people there.
 // Nobody answers: the office lives on without lessons, as it was. The office's service asleep: it answers when it has
 // woken, up to a minute and a half later, and the people walk to the lessons then.
+import { trAny } from "../config/lang";
 import { dayOf, liveLessons, type ScheduleItem } from "../config/schedule";
 import { askDay, knownDay, loadSchedule, type OfficeNews, type OfficeStaff } from "../events/schedule";
 import { countOf, type DayNumbers } from "../sim/lessonsNow";
@@ -29,7 +30,7 @@ export function lessonsAt(items: readonly ScheduleItem[] | null, at: Date, numbe
 }
 /** The office's list as the sim knows people: what is shown of their work is its label. */
 export const staffOf = (list: readonly OfficeStaff[]): (StaffMember & Pick<OfficeStaff, "floor">)[] =>
-  list.map((p) => ({ id: String(p.id), name: p.name, role: p.roleLabel || p.role || "", floor: p.floor }));
+  list.map((p) => ({ id: String(p.id), name: p.name, role: trAny(p.roleLabel || p.role || ""), floor: p.floor }));
 
 /** Are these the same numbers? Today's come anew every minute: the panels are not to be drawn again for nothing. */
 export function sameNumbers(a: GroupNumbers | null, b: GroupNumbers | null): boolean {

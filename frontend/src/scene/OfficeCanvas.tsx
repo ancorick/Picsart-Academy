@@ -1,5 +1,6 @@
 // The map: one canvas, both storeys in one group, everything else over them. What a frame does and in which order is
 // FrameDriver's and the priorities' of the parts (docs/port/90-gaps-contradictions.md 6.4).
+import { tr } from "../config/lang";
 import { Canvas, type CanvasProps } from "@react-three/fiber";
 import { useCallback, useLayoutEffect, useState } from "react";
 import { FEATURES } from "../config/features";
@@ -28,7 +29,7 @@ import { QUALITY } from "./quality/levels";
 import { Solids } from "./solids/Solids";
 import { Warmup } from "./Warmup";
 
-const LABEL = "Этаж Академии в 2.5D: тяните мышью, колесо — масштаб, Q и E — поворот";
+const LABEL = tr("Этаж Академии в 2.5D: тяните мышью, колесо — масштаб, Q и E — поворот");
 /** manual: its size and place are camera/pose.ts's, fiber leaves them alone */
 const EYE = { manual: true, near: NEAR, far: FAR } as NonNullable<CanvasProps["camera"]>;
 const GL = { antialias: true, powerPreference: "high-performance" } as const;

@@ -1,6 +1,7 @@
 // «Мой персонаж»: a panel over the whole screen. At the left the robot, large, as it would be, with what it has on by name
 // and in what colours; at the right what there is to put on, each on the robot itself. Nothing changes on the map before
 // Save; shut without it, all is as it was. Opened by the store's `wardrobe` (the settings' row) or by ?wardrobe.
+import { tr } from "../../config/lang";
 import { useEffect, useRef, type SyntheticEvent } from "react";
 import { controlWardrobe, type Control } from "./control";
 import { act } from "./dom";
@@ -34,7 +35,7 @@ export function Wardrobe() {
         <Side save={save} leave={leave} />
         <Shelf />
       </div>
-      <IconButton name="Закрыть" d={ICONS.shut} className="wd-shut" onClick={leave} />
+      <IconButton name={tr("Закрыть")} d={ICONS.shut} className="wd-shut" onClick={leave} />
     </dialog>
   );
 }

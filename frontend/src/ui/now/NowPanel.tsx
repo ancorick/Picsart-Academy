@@ -1,6 +1,7 @@
 // The lessons on at the moment shown and the next ones of the next two hours: a row takes the camera to its room, a
 // teacher's name to the teacher, and what the camera was taken to from here is in the address (view/address.ts). Folded to
 // a pill by its head, kept so in this browser. On a phone it is a sheet over a shade.
+import { tr } from "../../config/lang";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { hhmm } from "../../config/schedule";
 import { onAndSoon, type LessonsNow, type MapLesson } from "../../sim/lessonsNow";
@@ -138,11 +139,11 @@ export function NowPanel() {
       {now.length > 0 ? (
         rows(now, true, minutes)
       ) : (
-        <p className="nw-note">{picked ? "В это время уроков нет." : "Сейчас уроков нет."}</p>
+        <p className="nw-note">{picked ? tr("В это время уроков нет.") : tr("Сейчас уроков нет.")}</p>
       )}
       {next.length > 0 && (
         <>
-          <p className="nw-sec">Скоро</p>
+          <p className="nw-sec">{tr("Скоро")}</p>
           {rows(next, false, minutes)}
         </>
       )}
@@ -156,7 +157,7 @@ export function NowPanel() {
         hidden={!(phone && shown && full)}
         onClick={() => setOffice({ lessons: false })}
       />
-      <section className="now sheet" aria-label="Уроки сейчас" ref={panel}>
+      <section className="now sheet" aria-label={tr("Уроки сейчас")} ref={panel}>
         <div className="sh-grip sh-handle" aria-hidden="true" ref={grip} />
         <button
           type="button"
@@ -167,14 +168,14 @@ export function NowPanel() {
           onClick={() => setOffice((s) => ({ lessons: !s.lessons }))}
         >
           <i className="nw-live" aria-hidden="true" />
-          <span className="nw-title">{data?.picked ? `В ${hhmm(data.minutes)} идёт` : "Сейчас идёт"}</span>
+          <span className="nw-title">{data?.picked ? tr("В {0} идёт", hhmm(data.minutes)) : tr("Сейчас идёт")}</span>
           <span className="nw-count">{data ? String(now.length) : ""}</span>
           <span className="nw-fold" aria-hidden="true">
             ▾
           </span>
         </button>
         <div className="nw-body" id="now-list">
-          {shown && (data ? body(data) : <p className="nw-note">Расписание ещё загружается…</p>)}
+          {shown && (data ? body(data) : <p className="nw-note">{tr("Расписание ещё загружается…")}</p>)}
         </div>
       </section>
     </>

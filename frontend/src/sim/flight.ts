@@ -1,6 +1,7 @@
 // People between the floors: on to the flight, along it, off it; out of the building at the main door and in again. One
 // person all the way: an absent student of the second floor walks down, across the first floor and out, and stays the
 // second floor's (`of`); whoever takes the stairs on their own or called becomes the other floor's.
+import { tr } from "../config/lang";
 import type { FloorNo } from "../config/types";
 import { roomAt } from "./grid";
 import { FOOT, RUN_TILES, SLOPE, TOP, endOf, flightPoint, stairsEnd } from "./stairs";
@@ -17,10 +18,10 @@ const LANDED = [0, 0.4] as const;
 /** At the stairs' end, about to go on along the flight: what the logs say of it. */
 export function toFlight(w: World, p: Soul): void {
   const n = p.now.floor as FloorNo,
-    from = roomName(w.floors[n].L, p.room) || `${n} этаж`;
+    from = roomName(w.floors[n].L, p.room) || tr("{0} этаж", n);
   p.next = "board";
   if (p.absent) say(w, n, "out", p, from, "", p.yields ? "home" : "absent");
-  else say(w, n, "move", p, from, `лестница, на ${otherFloor(n)} этаж`, p.called ? "lesson" : p.of === n ? "walk" : "absent");
+  else say(w, n, "move", p, from, tr("лестница, на {0} этаж", otherFloor(n)), p.called ? "lesson" : p.of === n ? "walk" : "absent");
 }
 
 /** On to the flight, or off it on to a floor: the first thing of a step, from the very point the last one ended at. */

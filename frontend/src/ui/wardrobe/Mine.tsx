@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import type { ReactNode } from "react";
 import { fullName } from "../../config/profile";
 import { useOffice } from "../../view/store";
@@ -26,7 +27,7 @@ export function Mine({ children, onChange, onMore }: { children: ReactNode; onCh
         </button>
       ))}
       {/* (one not sent to the service yet: the next Save sends them, and then there may be more) */}
-      {kept && sent && <IconButton name="Ещё один персонаж" d={ICONS.plus} onClick={onMore} />}
+      {kept && sent && <IconButton name={tr("Ещё один персонаж")} d={ICONS.plus} onClick={onMore} />}
     </div>
   );
 }

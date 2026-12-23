@@ -1,4 +1,5 @@
 // Whose names people bear: the office's staff.
+import { tr } from "../config/lang";
 import type { FloorNo } from "../config/types";
 import { stay } from "./giveWay";
 import { hashString } from "./rng";
@@ -9,10 +10,10 @@ import { meet } from "./visitors";
 /** The staff there always is at least, and who makes it up when the list is short: nobody's name, their work instead. */
 const STAFF_MIN = 4;
 const OFFICE_STAFF: readonly StaffMember[] = [
-  { id: "office:admin", name: "Администратор", role: "Персонал", floor: 1 },
-  { id: "office:coordinator", name: "Координатор", role: "Персонал", floor: 2 },
-  { id: "office:manager", name: "Менеджер по обучению", role: "Персонал", floor: 1 },
-  { id: "office:methodist", name: "Методист", role: "Персонал", floor: 2 },
+  { id: "office:admin", name: tr("Администратор"), role: tr("Персонал"), floor: 1 },
+  { id: "office:coordinator", name: tr("Координатор"), role: tr("Персонал"), floor: 2 },
+  { id: "office:manager", name: tr("Менеджер по обучению"), role: tr("Персонал"), floor: 1 },
+  { id: "office:methodist", name: tr("Методист"), role: tr("Персонал"), floor: 2 },
 ];
 const floorOf = (p: StaffMember): FloorNo => p.floor ?? ([...p.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 2 ? 2 : 1);
 

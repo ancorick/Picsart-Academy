@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="ru" data-root="../">
+<html lang="en" data-root="../">
 <head>
 <meta charset="utf-8">
 <!-- opened without the slash at the end the page would look for everything a folder higher -->
 <script>(function (l) { if (!/\/$|\.[^/]+$/.test(l.pathname)) l.replace(l.pathname + "/" + l.search + l.hash); })(location);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Управление · AI Office</title>
+<!-- the language (config/lang.ts): English, or what was chosen in the settings -->
+<script>try { window.officeLang = localStorage.getItem("office-lang"); } catch (e) {} if (window.officeLang === "ru") document.documentElement.lang = "ru";</script>
+<title data-ru="Управление · AI Office">Management · AI Office</title>
 <link rel="icon" href="data:,">
 <meta name="robots" content="noindex, nofollow">
 <link rel="stylesheet" href="/src/pages/admin/style/index.css">
@@ -14,13 +16,14 @@
 <!-- what is seen until React is here; it puts its own in this place -->
 <div id="root">
 <header class="top">
-  <a class="back" href="../">← Карта</a>
-  <b>Управление офисом</b>
+  <a class="back" href="../" data-ru="← Карта">← Map</a>
+  <b data-ru="Управление офисом">Office management</b>
 </header>
 <main id="app">
-  <p class="note" id="boot">Загрузка…</p>
+  <p class="note" id="boot" data-ru="Загрузка…">Loading…</p>
 </main>
 </div>
+<script>if (window.officeLang === "ru") document.querySelectorAll("[data-ru]").forEach(function (e) { e.textContent = e.dataset.ru; });</script>
 <script type="module" src="/src/pages/admin/main.tsx"></script>
 <!-- Vercel Web Analytics: page views (the script is served by Vercel once Analytics is on for the project) -->
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>

@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import type { DayLesson } from "../../../config/schedule";
 import { groupKey } from "../../../config/words";
 import type { Count, Course, Mark } from "../../../events/api/types";
@@ -15,8 +16,8 @@ export function groupsOfDay(mine: readonly Course[], lessons: readonly DayLesson
 
 export const countText = (m: Count): string =>
   m.expected === null
-    ? "Число студентов группы не задано (вкладка «Курсы»)"
-    : `Присутствуют ${m.present} из ${m.expected}${m.marked ? "" : " (не отмечено: считаются все)"}`;
+    ? tr("Число студентов группы не задано (вкладка «Курсы»)")
+    : tr("Присутствуют {0} из {1}{2}", m.present ?? 0, m.expected, m.marked ? "" : ` ${tr("(не отмечено: считаются все)")}`);
 
 /** The number typed instead of the ticks, "" when it says only what the list does: put in the field it would be sent
  *  back with the next save and win over the ticks changed since. */

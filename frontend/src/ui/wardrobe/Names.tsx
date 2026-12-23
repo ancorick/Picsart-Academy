@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import { useLayoutEffect, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { NAME_MAX, tidy } from "../../config/profile";
 import { act } from "./dom";
@@ -71,18 +72,18 @@ export function Names({ first, last, onSave, onShow, onDelete }: Props) {
     };
   return (
     <form className="wd-names" id="wd-form" noValidate onSubmit={submit}>
-      <Field id="first" label="Имя" auto="given-name" next="next" input={first} onKeyDown={onKey} />
-      <Field id="last" label="Фамилия" auto="family-name" next="done" input={last} />
+      <Field id="first" label={tr("Имя")} auto="given-name" next="next" input={first} onKeyDown={onKey} />
+      <Field id="last" label={tr("Фамилия")} auto="family-name" next="done" input={last} />
       <p className="wd-note" hidden={!!kept}>
-        {approval ? "Заявку рассмотрит администратор. " : ""}На карте все увидят имя и первую букву фамилии.
+        {approval ? `${tr("Заявку рассмотрит администратор.")} ` : ""}{tr("На карте все увидят имя и первую букву фамилии.")}
       </p>
       <div className="wd-more" hidden={!kept}>
         <button type="button" className="wd-quiet" disabled={away} onClick={onShow}>
-          Показать на карте
+          {tr("Показать на карте")}
         </button>
-        <small>Другое имя — ещё один персонаж</small>
+        <small>{tr("Другое имя — ещё один персонаж")}</small>
         <button type="button" className="wd-quiet wd-danger" onClick={onDelete}>
-          Удалить
+          {tr("Удалить")}
         </button>
       </div>
     </form>

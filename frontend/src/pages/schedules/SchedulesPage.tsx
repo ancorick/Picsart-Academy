@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { dayOf, minutesOf, onDay, roomsOf, type ScheduleItem } from "../../config/schedule";
 import { loadSchedule } from "../../events/schedule";
@@ -65,23 +66,23 @@ export function SchedulesPage({ asked }: { asked: string | null }) {
   return (
     <main>
       <header className="top">
-        <h1>Расписание аудиторий</h1>
+        <h1>{tr("Расписание аудиторий")}</h1>
         <p className="when" id="when">
           {items ? (
             headline(shown, rooms.length, lessons.length)
           ) : loaded && "error" in loaded ? (
             <span className="error">
-              {`Не удалось загрузить расписание с classrooms.picsartacademy.am (${loaded.error}). Обновите страницу.`}
+              {tr("Не удалось загрузить расписание с classrooms.picsartacademy.am ({0}). Обновите страницу.", loaded.error)}
             </span>
           ) : (
-            "Загружаю расписание…"
+            tr("Загружаю расписание…")
           )}
         </p>
       </header>
 
       <section className="day" aria-labelledby="day-title">
         <div className="day-head">
-          <h2 id="day-title">{!items || isToday ? "Сегодня" : shortDate(shown)}</h2>
+          <h2 id="day-title">{!items || isToday ? tr("Сегодня") : shortDate(shown)}</h2>
           <p className="now" id="now">
             {told && (
               <>
@@ -95,7 +96,7 @@ export function SchedulesPage({ asked }: { asked: string | null }) {
       </section>
 
       <section className="week" aria-labelledby="week-title">
-        <h2 id="week-title">Неделя</h2>
+        <h2 id="week-title">{tr("Неделя")}</h2>
         {items ? (
           <div className="board-wrap">
             <div className="weekgrid" id="week">
@@ -116,8 +117,7 @@ export function SchedulesPage({ asked }: { asked: string | null }) {
           ))}
         </ul>
         <p className="source">
-          Данные: <a href="https://classrooms.picsartacademy.am/api/schedules">classrooms.picsartacademy.am</a>. Время
-          ереванское. Другой день: добавьте к адресу <code>?date=2026-12-01</code>.
+          {tr("Данные:")} <a href="https://classrooms.picsartacademy.am/api/schedules">classrooms.picsartacademy.am</a>{tr(". Время ереванское. Другой день: добавьте к адресу")} <code>?date=2026-12-01</code>.
         </p>
       </footer>
     </main>

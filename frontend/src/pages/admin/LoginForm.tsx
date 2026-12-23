@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import { type FormEvent, useRef, useState } from "react";
 import { makeOnce } from "./once";
 import { signIn, signInDemo } from "./session";
@@ -31,19 +32,19 @@ export function LoginForm({ hidden, demo }: { hidden: boolean; demo: boolean }) 
 
   return (
     <form className="card login" id="login" hidden={hidden} onSubmit={submit}>
-      <h2>Вход</h2>
+      <h2>{tr("Вход")}</h2>
       <label>
-        Логин <input ref={login} name="login" autoComplete="username" required />
+        {tr("Логин")} <input ref={login} name="login" autoComplete="username" required />
       </label>
       <label>
-        Пароль <input ref={password} name="password" type="password" autoComplete="current-password" required />
+        {tr("Пароль")} <input ref={password} name="password" type="password" autoComplete="current-password" required />
       </label>
-      <button type="submit">Войти</button>
+      <button type="submit">{tr("Войти")}</button>
       <div className="demo" id="demo" hidden={!demo}>
         <button type="button" className="ghost" id="demo-login" onClick={() => void enter(signInDemo)}>
-          Быстрый вход как администратор
+          {tr("Быстрый вход как администратор")}
         </button>
-        <p className="note">Демо-версия: вход без пароля.</p>
+        <p className="note">{tr("Демо-версия: вход без пароля.")}</p>
       </div>
       <p className="error" role="alert">
         {error}

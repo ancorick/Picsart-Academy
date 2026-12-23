@@ -1,4 +1,5 @@
 // The words of the logs, and the order of their rooms.
+import { LOCALE, tr } from "../../config/lang";
 import { hhmm, type DayLesson } from "../../config/schedule";
 import type { FloorNo } from "../../config/types";
 import { ru } from "../../config/words";
@@ -26,7 +27,7 @@ export const stateOf = (l: Pick<DayLesson, "from" | "to">, minutes: number): Les
 /** How many of the group; how many came: only while the lesson is on. */
 export function countText(count: Count | null, state: LessonState): string {
   if (count === null || count.expected === null) return "";
-  return ` · ${state === "now" && count.present !== null ? `${count.present}/` : ""}${count.expected} студ.`;
+  return ` · ${tr("{0}{1} студ.", state === "now" && count.present !== null ? `${count.present}/` : "", count.expected)}`;
 }
 export interface RoomDay {
   readonly room: string;
@@ -53,14 +54,14 @@ export function byRoom(list: readonly MapLesson[], minutes: number): RoomDay[] {
 }
 
 const WHY: Readonly<Record<string, string>> = {
-  lesson: "на урок",
-  "lesson-end": "урок кончился",
-  clear: "в комнате начался урок",
-  absent: "отсутствует на уроке",
+  lesson: tr("на урок"),
+  "lesson-end": tr("урок кончился"),
+  clear: tr("в комнате начался урок"),
+  absent: tr("отсутствует на уроке"),
 };
 export const whyText = (why: string): string => (WHY[why] ? ` · ${WHY[why]}` : "");
 /** The way out of the building from a floor. */
-export const EXITS: Readonly<Record<FloorNo, string>> = { 1: "главный вход", 2: "лестницу" };
+export const EXITS: Readonly<Record<FloorNo, string>> = { 1: tr("главный вход"), 2: tr("лестницу") };
 /** The visitor's own time: when they saw it (all else is Yerevan's). */
 export const clockText = (at: LogEntry["at"]): string =>
-  new Date(at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  new Date(at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" });

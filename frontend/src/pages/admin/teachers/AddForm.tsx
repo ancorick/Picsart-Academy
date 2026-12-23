@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { useEffect, useRef, useState } from "react";
 import { makeOnce } from "../once";
 import { api } from "../session";
@@ -26,13 +27,13 @@ export function AddForm({ name, names, onAdded }: Props) {
       who = splitName(String(of.get("name") ?? ""));
     setError("");
     setDone("");
-    if (!who.last) return setError("Напишите имя и фамилию");
+    if (!who.last) return setError(tr("Напишите имя и фамилию"));
     try {
       const { characters } = await api.addMember({ ...who, password: String(of.get("password") ?? "") });
       // (the name chosen in the list is what a reset would bring back)
       form.reset();
       if (first.current) first.current.value = "";
-      setDone(`${who.first} ${who.last}: на карте, ${characters[0]?.teacher ? "учитель (имя есть в базе)" : "обычный пользователь (имени нет в базе учителей)"}`);
+      setDone(tr("{0} {1}: на карте, {2}", who.first, who.last, characters[0]?.teacher ? tr("учитель (имя есть в базе)") : tr("обычный пользователь (имени нет в базе учителей)")));
       await onAdded();
     } catch (err) {
       tellIn(setError, err);
@@ -48,10 +49,10 @@ export function AddForm({ name, names, onAdded }: Props) {
         void once("add", () => add(form));
       }}
     >
-      <h3>Добавить на карту</h3>
+      <h3>{tr("Добавить на карту")}</h3>
       <div className="grid">
         <label>
-          Имя и фамилия <input name="name" required maxLength={49} list="t-names" defaultValue={name} ref={first} autoComplete="off" />
+          {tr("Имя и фамилия")} <input name="name" required maxLength={49} list="t-names" defaultValue={name} ref={first} autoComplete="off" />
         </label>
         <datalist id="t-names">
           {names.map(n => (
@@ -59,11 +60,11 @@ export function AddForm({ name, names, onAdded }: Props) {
           ))}
         </datalist>
         <label>
-          Пароль для входа на карту <input name="password" type="text" required minLength={4} maxLength={100} ref={pass} autoComplete="off" />
+          {tr("Пароль для входа на карту")} <input name="password" type="text" required minLength={4} maxLength={100} ref={pass} autoComplete="off" />
         </label>
       </div>
       <div className="row">
-        <button type="submit">Добавить</button>
+        <button type="submit">{tr("Добавить")}</button>
       </div>
       <p className="note" role="status">
         {done}

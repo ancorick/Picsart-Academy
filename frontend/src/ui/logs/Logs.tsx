@@ -1,5 +1,6 @@
 // The logs: how full the rooms are, the day's lessons, what people do. All of it is read from the map itself at the moment
 // it shows. The page chosen and its tick live as long as the site's page does; what is in it, only while it is seen.
+import { tr } from "../../config/lang";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useOffice } from "../../view/store";
 import { useMorph } from "../hooks/useMorph";
@@ -10,9 +11,9 @@ import { FeedTab } from "./FeedTab";
 import { RoomsTab } from "./RoomsTab";
 
 const TABS = [
-  ["rooms", "Комнаты"],
-  ["day", "Расписание"],
-  ["feed", "Лента"],
+  ["rooms", tr("Комнаты")],
+  ["day", tr("Расписание")],
+  ["feed", tr("Лента")],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 const close = (): void => shutPanel("close");
@@ -35,10 +36,10 @@ export function Logs() {
     if (open && body.current) body.current.scrollTop = top.current;
   }, [open]);
   return (
-    <section className="logs sheet" id="logs" aria-label="Логи" hidden={!open} ref={panelRef("logs")}>
+    <section className="logs sheet" id="logs" aria-label={tr("Логи")} hidden={!open} ref={panelRef("logs")}>
       <div className="sh-grip sh-handle" aria-hidden="true" ref={grip} />
       <div className="lg-head sh-handle" ref={head}>
-        <b>Логи</b>
+        <b>{tr("Логи")}</b>
         <div className="lg-tabs" role="tablist">
           {TABS.map(([id, text]) => (
             <button
@@ -54,7 +55,7 @@ export function Logs() {
             </button>
           ))}
         </div>
-        <button type="button" className="lg-close" aria-label="Закрыть логи" onClick={close}>
+        <button type="button" className="lg-close" aria-label={tr("Закрыть логи")} onClick={close}>
           ×
         </button>
       </div>

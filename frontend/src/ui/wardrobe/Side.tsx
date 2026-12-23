@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import { useRef, useState, type RefObject } from "react";
 import { fullName, nameError, tidy } from "../../config/profile";
 import { goBy, removeProfile, saveProfile, showMe } from "../../view/profile";
@@ -12,9 +13,9 @@ import { Worn } from "./Worn";
 
 /** How things stand with the admin. */
 const STATE: Readonly<Partial<Record<NonNullable<OfficeState["mine"]>, string>>> = {
-  pending: "Заявка отправлена. Персонаж появится на карте, когда администратор её одобрит.",
-  declined: "Администратор отклонил заявку. Измените персонажа и отправьте её снова.",
-  removed: "Администратор удалил вашего персонажа. Можно создать нового.",
+  pending: tr("Заявка отправлена. Персонаж появится на карте, когда администратор её одобрит."),
+  declined: tr("Администратор отклонил заявку. Измените персонажа и отправьте её снова."),
+  removed: tr("Администратор удалил вашего персонажа. Можно создать нового."),
 };
 
 /** The left of the panel: the robot, whose it is, its colours or its names, Save. */
@@ -118,11 +119,11 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
   return (
     <div className={naming ? "wd-side naming" : "wd-side"}>
       <header className="wd-head">
-        <h2 id="wd-title">Мой персонаж</h2>
+        <h2 id="wd-title">{tr("Мой персонаж")}</h2>
         <div className="wd-steps">
-          <IconButton name="Снять всё" d={ICONS.strip} className="wd-strip" disabled={bare} onClick={strip} />
-          <IconButton name="Отменить" d={ICONS.undo} ref={undo} disabled={!back} onClick={() => go(-1)} />
-          <IconButton name="Вернуть" d={ICONS.redo} ref={redo} disabled={!ahead} onClick={() => go(1)} />
+          <IconButton name={tr("Снять всё")} d={ICONS.strip} className="wd-strip" disabled={bare} onClick={strip} />
+          <IconButton name={tr("Отменить")} d={ICONS.undo} ref={undo} disabled={!back} onClick={() => go(-1)} />
+          <IconButton name={tr("Вернуть")} d={ICONS.redo} ref={redo} disabled={!ahead} onClick={() => go(1)} />
         </div>
       </header>
       <Stage />
@@ -156,10 +157,10 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
             save.current?.focus();
           }}
         >
-          Назад
+          {tr("Назад")}
         </button>
         <button type="submit" form="wd-form" className="wd-save" ref={save}>
-          {asks ? "Отправить заявку" : "Сохранить"}
+          {asks ? tr("Отправить заявку") : tr("Сохранить")}
         </button>
       </div>
     </div>

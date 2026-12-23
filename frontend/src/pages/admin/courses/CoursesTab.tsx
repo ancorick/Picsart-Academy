@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { useEffect, useRef, useState } from "react";
 import type { Course } from "../../../events/api/types";
 import { useLatest } from "../hooks";
@@ -25,7 +26,7 @@ export function CoursesTab({ visit }: { visit: number }) {
         <input
           id="c-q"
           type="search"
-          placeholder="Поиск группы, учителя, комнаты"
+          placeholder={tr("Поиск группы, учителя, комнаты")}
           value={typed}
           onChange={e => setTyped(e.target.value)}
         />
@@ -38,21 +39,20 @@ export function CoursesTab({ visit }: { visit: number }) {
               told(load());
             }}
           />{" "}
-          и закончившиеся
+          {tr("и закончившиеся")}
         </label>
       </div>
       <p className="note">
-        Группы берутся из расписания. «Студентов» — сколько их в группе: число вручную или список поимённо (тогда число
-        по списку, если его не задать).
+        {tr("Группы берутся из расписания. «Студентов» — сколько их в группе: число вручную или список поимённо (тогда число по списку, если его не задать).")}
       </p>
       <table className="list">
         <thead>
           <tr>
-            <th>Группа</th>
-            <th>Учитель</th>
-            <th>Комнаты</th>
-            <th>Студентов</th>
-            <th>Сегодня</th>
+            <th>{tr("Группа")}</th>
+            <th>{tr("Учитель")}</th>
+            <th>{tr("Комнаты")}</th>
+            <th>{tr("Студентов")}</th>
+            <th>{tr("Сегодня")}</th>
             <th />
           </tr>
         </thead>
@@ -67,7 +67,7 @@ export function CoursesTab({ visit }: { visit: number }) {
               <td>{c.rooms.join(", ")}</td>
               <td>
                 <ExpectedInput course={c} onSaved={load} />
-                <div className="muted">{`по списку: ${c.enrolled}`}</div>
+                <div className="muted">{tr("по списку: {0}", c.enrolled)}</div>
               </td>
               <td>
                 {c.today.expected === null ? (
@@ -84,7 +84,7 @@ export function CoursesTab({ visit }: { visit: number }) {
                   className="ghost small"
                   onClick={() => setRoster(r => ({ open: true, group: c.key, opening: r.opening + 1 }))}
                 >
-                  Студенты
+                  {tr("Студенты")}
                 </button>
               </td>
             </tr>

@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import type { SayNow } from "../../../events/api/types";
 import { left } from "./say";
 
@@ -10,13 +11,13 @@ interface Props {
 
 export function SayNowList({ says, onEdit, onDrop }: Props) {
   return (
-    <ul className="say-now" id="say-now" aria-label="Надписи, которые сейчас на карте">
+    <ul className="say-now" id="say-now" aria-label={tr("Надписи, которые сейчас на карте")}>
       {says.map(s => (
         <li key={s.name}>
           {onEdit ? (
             <b
               tabIndex={0}
-              title="Изменить эту надпись"
+              title={tr("Изменить эту надпись")}
               onClick={() => onEdit(s)}
               onKeyDown={e => {
                 if (e.key !== "Enter" && e.key !== " ") return;
@@ -30,12 +31,12 @@ export function SayNowList({ says, onEdit, onDrop }: Props) {
             <b>{s.name}</b>
           )}
           <span className="say-text">{`«${s.text}»`}</span>
-          <small>{`ещё ${left(s.until)}`}</small>
+          <small>{tr("ещё {0}", left(s.until))}</small>
           <button
             type="button"
             className="say-del"
-            title="Убрать надпись"
-            aria-label={`Убрать надпись: ${s.name}`}
+            title={tr("Убрать надпись")}
+            aria-label={tr("Убрать надпись: {0}", s.name)}
             onClick={() => onDrop(s)}
           >
             ×

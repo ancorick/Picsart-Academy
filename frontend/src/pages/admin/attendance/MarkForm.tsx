@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
 import type { Mark } from "../../../events/api/types";
 import { useCurrent, useLatest } from "../hooks";
@@ -103,7 +104,7 @@ export function MarkForm({ hidden, group, day, asking, unsaved }: Props) {
         ))}
       </div>
       <label className="row" id="a-num">
-        <span id="a-num-text">{roster.length ? "Или просто число пришедших" : "Пришло студентов"}</span>{" "}
+        <span id="a-num-text">{roster.length ? tr("Или просто число пришедших") : tr("Пришло студентов")}</span>{" "}
         <input
           type="number"
           name="present"
@@ -118,9 +119,9 @@ export function MarkForm({ hidden, group, day, asking, unsaved }: Props) {
         />
       </label>
       <div className="row">
-        <button type="submit">Сохранить</button>
+        <button type="submit">{tr("Сохранить")}</button>
         <button type="button" className="ghost" id="a-reset" onClick={() => void reset()}>
-          Сбросить (все на месте)
+          {tr("Сбросить (все на месте)")}
         </button>
       </div>
       <p className="error" role="alert">

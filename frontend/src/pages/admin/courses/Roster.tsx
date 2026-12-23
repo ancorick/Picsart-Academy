@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { Person } from "../../../events/api/types";
 import { useCurrent, useLatest } from "../hooks";
@@ -75,14 +76,14 @@ export function Roster({ hidden, group, opening, onChanged, onClose }: Props) {
   return (
     <section className="card" id="roster" hidden={hidden} ref={card}>
       <h3>
-        Студенты группы <span id="r-group">{group}</span>
+        {tr("Студенты группы")} <span id="r-group">{group}</span>
       </h3>
       <form className="row" id="r-add" onSubmit={submit}>
         <input
           ref={name}
           name="name"
           list="r-known"
-          placeholder="Имя студента (новый или из списка)"
+          placeholder={tr("Имя студента (новый или из списка)")}
           required
           maxLength={120}
         />
@@ -93,9 +94,9 @@ export function Roster({ hidden, group, opening, onChanged, onClose }: Props) {
               <option key={p.id} value={p.name} />
             ))}
         </datalist>
-        <button type="submit">Добавить в группу</button>
+        <button type="submit">{tr("Добавить в группу")}</button>
         <button type="button" className="ghost" id="r-close" onClick={onClose}>
-          Закрыть
+          {tr("Закрыть")}
         </button>
       </form>
       <p className="error" role="alert">
@@ -104,13 +105,13 @@ export function Roster({ hidden, group, opening, onChanged, onClose }: Props) {
       <ul className="people" id="r-list">
         {students?.map(p => (
           <li key={p.id}>
-            <span>{p.name + (p.active ? "" : " (неактивен)")}</span>
+            <span>{p.name + (p.active ? "" : ` ${tr("(неактивен)")}`)}</span>
             <button type="button" className="danger small" onClick={() => told(drop(p))}>
-              Убрать
+              {tr("Убрать")}
             </button>
           </li>
         ))}
-        {students?.length === 0 && <li className="muted">Список пуст: добавьте студентов по имени.</li>}
+        {students?.length === 0 && <li className="muted">{tr("Список пуст: добавьте студентов по имени.")}</li>}
       </ul>
     </section>
   );

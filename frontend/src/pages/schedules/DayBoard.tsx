@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import type { CSSProperties, RefObject } from "react";
 import { kindOf, place, roomTypeText, slotHint, slotText, type Board, type Slot } from "./board";
 
@@ -14,7 +15,7 @@ export function DayBoard({ board, now, wrap }: Props) {
   return (
     <div className="board-wrap" ref={wrap}>
       <div className="board" id="board" style={board ? ({ "--cols": board.h1 - board.h0 } as CSSProperties) : undefined}>
-        {board ? <Rows board={board} now={now} /> : <p className="empty">В этот день занятий нет.</p>}
+        {board ? <Rows board={board} now={now} /> : <p className="empty">{tr("В этот день занятий нет.")}</p>}
       </div>
     </div>
   );

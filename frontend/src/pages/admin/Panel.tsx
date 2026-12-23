@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import { useEffect, useState } from "react";
 import type { Me, Meta } from "../../events/api/types";
 import { AccountsTab } from "./accounts/AccountsTab";
@@ -10,12 +11,12 @@ import { TeachersTab } from "./teachers/TeachersTab";
 
 type Tab = "people" | "teachers" | "characters" | "courses" | "attendance" | "accounts";
 const TABS: readonly { readonly name: Tab; readonly text: string; readonly admin: boolean }[] = [
-  { name: "people", text: "Люди", admin: true },
-  { name: "teachers", text: "Учителя", admin: true },
-  { name: "characters", text: "Персонажи", admin: true },
-  { name: "courses", text: "Курсы", admin: false },
-  { name: "attendance", text: "Посещаемость", admin: false },
-  { name: "accounts", text: "Аккаунты", admin: true },
+  { name: "people", text: tr("Люди"), admin: true },
+  { name: "teachers", text: tr("Учителя"), admin: true },
+  { name: "characters", text: tr("Персонажи"), admin: true },
+  { name: "courses", text: tr("Курсы"), admin: false },
+  { name: "attendance", text: tr("Посещаемость"), admin: false },
+  { name: "accounts", text: tr("Аккаунты"), admin: true },
 ];
 
 /** The tabs are all in the page, hidden but one: filters, an open form, a group's list outlive a change of tab. Each
@@ -67,7 +68,7 @@ export function Panel({ me, meta }: { me: Me; meta: Meta }) {
           >
             {t.text}
             {t.name === "characters" && pending > 0 && (
-              <span className="count" title="Ждут решения">
+              <span className="count" title={tr("Ждут решения")}>
                 {pending}
               </span>
             )}

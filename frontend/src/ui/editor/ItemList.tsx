@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { flushSync } from "react-dom";
+import { trAny } from "../../config/lang";
 import { ITEM_TYPES, type FurnitureItem } from "../../config/plan/items";
 import { editor } from "../../view/editor";
 
@@ -10,7 +11,7 @@ export const ItemList = memo(function ItemList({ items, selected }: { items: rea
   return (
     <ol className="ha-list">
       {items.map((i, n) => (
-        <Row key={i.id} id={i.id} text={`${n + 1}. ${ITEM_TYPES[i.type].name} · ${r2(i.x)}, ${r2(i.y)}`} current={i.id === selected} />
+        <Row key={i.id} id={i.id} text={`${n + 1}. ${trAny(ITEM_TYPES[i.type].name)} · ${r2(i.x)}, ${r2(i.y)}`} current={i.id === selected} />
       ))}
     </ol>
   );

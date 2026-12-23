@@ -41,5 +41,5 @@ export default defineConfig(({ command }) => ({
       input: { index: page("index.html"), admin: page("admin/index.html"), schedules: page("schedules/index.html") },
     },
   },
-  test: { include: ["src/**/*.test.ts"], environment: "node", maxWorkers: 3 },
+  test: { include: ["src/**/*.test.ts"], environment: "node", setupFiles: ["tools/ruTests.ts"], maxWorkers: 3 },
 }));

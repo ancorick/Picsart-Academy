@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { type FormEvent, useEffect, useRef } from "react";
 import type { Kind, Meta } from "../../../events/api/types";
 import { firstRole, type PersonDraft, rolesFor } from "./person";
@@ -33,7 +34,7 @@ export function PersonForm({ hidden, title, draft, meta, error, opening, onChang
       <h3 id="p-form-title">{title}</h3>
       <div className="grid">
         <label>
-          Имя{" "}
+          {tr("Имя##целиком")}{" "}
           <input
             name="name"
             required
@@ -43,7 +44,7 @@ export function PersonForm({ hidden, title, draft, meta, error, opening, onChang
           />
         </label>
         <label>
-          Тип{" "}
+          {tr("Тип")}{" "}
           <select
             name="kind"
             value={draft.kind}
@@ -52,14 +53,14 @@ export function PersonForm({ hidden, title, draft, meta, error, opening, onChang
               set({ kind, role: firstRole(kind, meta) });
             }}
           >
-            <option value="staff">Персонал</option>
+            <option value="staff">{tr("Персонал")}</option>
             {/* (the teachers are in a table of their own; one written here before stays what they are) */}
-            {draft.kind === "teacher" && <option value="teacher">Учитель</option>}
-            <option value="student">Студент</option>
+            {draft.kind === "teacher" && <option value="teacher">{tr("Учитель")}</option>}
+            <option value="student">{tr("Студент")}</option>
           </select>
         </label>
         <label className="role" hidden={draft.kind !== "staff"}>
-          Роль{" "}
+          {tr("Роль")}{" "}
           <select name="role" value={draft.role} onChange={e => set({ role: e.target.value })}>
             {rolesFor(draft.role, meta).map(([key, text]) => (
               <option key={key} value={key}>
@@ -69,7 +70,7 @@ export function PersonForm({ hidden, title, draft, meta, error, opening, onChang
           </select>
         </label>
         <label>
-          Этаж{" "}
+          {tr("Этаж")}{" "}
           <select
             name="floor"
             value={draft.floor}
@@ -81,7 +82,7 @@ export function PersonForm({ hidden, title, draft, meta, error, opening, onChang
           </select>
         </label>
         <label>
-          Почта{" "}
+          {tr("Почта")}{" "}
           <input
             name="email"
             type="email"
@@ -97,16 +98,16 @@ export function PersonForm({ hidden, title, draft, meta, error, opening, onChang
             checked={draft.active}
             onChange={e => set({ active: e.target.checked })}
           />{" "}
-          Активен (на месте)
+          {tr("Активен (на месте)")}
         </label>
         <label className="wide">
-          Заметка <input name="note" maxLength={500} value={draft.note} onChange={e => set({ note: e.target.value })} />
+          {tr("Заметка")} <input name="note" maxLength={500} value={draft.note} onChange={e => set({ note: e.target.value })} />
         </label>
       </div>
       <div className="row">
-        <button type="submit">Сохранить</button>
+        <button type="submit">{tr("Сохранить")}</button>
         <button type="button" className="ghost" id="p-cancel" onClick={onCancel}>
-          Отмена
+          {tr("Отмена")}
         </button>
       </div>
       <p className="error" role="alert">

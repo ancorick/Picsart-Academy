@@ -1,4 +1,5 @@
 // The logs' third page: what people did since the page was opened, the newest first.
+import { tr } from "../../config/lang";
 import { memo, useSyncExternalStore } from "react";
 import { lifeLog, type LogEntry } from "../../view/lifeLog";
 import { useOffice } from "../../view/store";
@@ -11,17 +12,17 @@ function What({ e }: { e: LogEntry }) {
   if (e.type === "in")
     return (
       <>
-        <span className="lg-in"> вошёл в здание</span>
-        {` через ${EXITS[e.floor]}`}
+        <span className="lg-in"> {tr("вошёл в здание")}</span>
+        {` ${tr("через {0}", EXITS[e.floor])}`}
       </>
     );
   if (e.type === "out")
     return (
       <>
-        <span className="lg-off"> вышел из здания</span>
-        {` через ${EXITS[e.floor]}`}
-        {e.from && <small>{` · из ${e.from}`}</small>}
-        <small> · отсутствует на уроке</small>
+        <span className="lg-off"> {tr("вышел из здания")}</span>
+        {` ${tr("через {0}", EXITS[e.floor])}`}
+        {e.from && <small>{` · ${tr("из {0}", e.from)}`}</small>}
+        <small> {tr("· отсутствует на уроке")}</small>
       </>
     );
   const why = whyText(e.why);
@@ -39,7 +40,7 @@ const FeedRow = memo(function FeedRow({ e }: { e: LogEntry }) {
   return (
     <li>
       <time>{clockText(e.at)}</time>
-      <span className="lg-fl">{`${e.floor} эт`}</span> <b className={e.who.kind}>{e.who.name}</b>
+      <span className="lg-fl">{tr("{0} эт", e.floor)}</span> <b className={e.who.kind}>{e.who.name}</b>
       {e.who.role && <small>{` (${e.who.role})`}</small>}
       <What e={e} />
     </li>
@@ -57,10 +58,10 @@ export function FeedTab({ onlyFloor, onOnlyFloor }: FeedTabProps) {
   return (
     <>
       <div className="lg-row">
-        <span className="lg-note">{`Последние ${list.length} (с открытия страницы).`}</span>
+        <span className="lg-note">{tr("Последние {0} (с открытия страницы).", list.length)}</span>
         <label className="lg-check">
           <input type="checkbox" checked={onlyFloor} onChange={(e) => onOnlyFloor(e.target.checked)} />
-          {" только этот этаж"}
+          {` ${tr("только этот этаж")}`}
         </label>
       </div>
       {list.length > 0 ? (
@@ -71,7 +72,7 @@ export function FeedTab({ onlyFloor, onOnlyFloor }: FeedTabProps) {
         </ol>
       ) : (
         <p className="lg-note">
-          Пока никто не переходил между комнатами. Человечки начнут ходить через несколько секунд.
+          {tr("Пока никто не переходил между комнатами. Человечки начнут ходить через несколько секунд.")}
         </p>
       )}
     </>

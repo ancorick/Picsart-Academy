@@ -1,6 +1,7 @@
 // The small map in the corner (on a phone over the buttons): the shown floor's rooms as the camera sees them (turned with
 // it), the rooms with a lesson on marked green, and the frame of what is on the screen; a tap or a drag on it takes the
 // camera there. It shows only while the whole floor is not on the screen, and not with both floors.
+import { tr } from "../../config/lang";
 import { useEffect, useRef } from "react";
 import { FEATURES } from "../../config/features";
 import type { Vec2 } from "../../config/types";
@@ -172,6 +173,6 @@ export function Minimap() {
   }, []);
   if (!FEATURES.minimap) return null;
   return (
-    <canvas className="minimap" role="img" aria-label="Мини-карта этажа: нажмите, чтобы перейти туда" ref={ref} />
+    <canvas className="minimap" role="img" aria-label={tr("Мини-карта этажа: нажмите, чтобы перейти туда")} ref={ref} />
   );
 }

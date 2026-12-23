@@ -1,4 +1,5 @@
 // Who is signed in. A store of its own and no state of a component: the client signs out from outside React.
+import { tr, trAny } from "../../config/lang";
 import { create } from "zustand";
 import { BACKEND, tokenKey } from "../../config/backend";
 import { createClient } from "../../events/api/client";
@@ -12,7 +13,7 @@ export interface Session {
   readonly meta: Meta | null;
   readonly me: Me | null;
 }
-export const useSession = create<Session>()(() => ({ phase: "boot", boot: "Загрузка…", meta: null, me: null }));
+export const useSession = create<Session>()(() => ({ phase: "boot", boot: tr("Загрузка…"), meta: null, me: null }));
 
 let token: string | null = null;
 try {
@@ -46,16 +47,19 @@ export async function start(failed?: (e: unknown) => void): Promise<void> {
   if (!BACKEND) {
     useSession.setState({
       phase: "boot",
-      boot: "Сервис офиса (backend) не подключён: задайте VITE_BACKEND_URL при сборке или откройте страницу с ?backend=https://…",
+      boot: tr("Сервис офиса (backend) не подключён: задайте VITE_BACKEND_URL при сборке или откройте страницу с ?backend=https://…"),
     });
     return;
   }
   let meta: Meta;
   try {
     meta = await api.meta();
+    const said = (names: Readonly<Record<string, string>>): Record<string, string> =>
+      Object.fromEntries(Object.entries(names).map(([key, name]) => [key, trAny(name)]));
+    meta = { ...meta, kinds: said(meta.kinds) as Meta["kinds"], roles: said(meta.roles) };
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
-    useSession.setState({ phase: "boot", boot: `Сервис офиса не отвечает (${BACKEND}): ${why}` });
+    useSession.setState({ phase: "boot", boot: tr("Сервис офиса не отвечает ({0}): {1}", BACKEND, why) });
     return;
   }
   // (any failure: not signed in; only a 401 forgets the token)

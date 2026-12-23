@@ -1,5 +1,6 @@
 // Where the map's news comes from: the rooms' schedule and the office's own numbers, asked of the office's service
 // (../backend), and if that is not running, or is silent for long, the schedule of the Academy's classrooms service itself.
+import { tr } from "../config/lang";
 import { BACKEND, CLASSROOMS } from "../config/backend";
 import { dayOf, type ScheduleItem } from "../config/schedule";
 import type { FloorNo } from "../config/types";
@@ -16,9 +17,9 @@ async function fetchPaged(api: string): Promise<ScheduleItem[]> {
     size = 500;
   for (let page = 1; page <= 20; page++) {
     const res = await fetch(`${api}?page=${page}&limit=${size}`);
-    if (!res.ok) throw new Error(`сервер ответил ${res.status}`);
+    if (!res.ok) throw new Error(tr("сервер ответил {0}", res.status));
     const list: unknown = await res.json();
-    if (!Array.isArray(list)) throw new Error("пришли не те данные");
+    if (!Array.isArray(list)) throw new Error(tr("пришли не те данные"));
     for (const s of list as (ScheduleItem | null)[])
       if (s?._id && !seen.has(s._id)) {
         seen.add(s._id);
@@ -26,15 +27,15 @@ async function fetchPaged(api: string): Promise<ScheduleItem[]> {
       }
     if (list.length < size) break;
   }
-  if (!out.length) throw new Error("пришло пустое расписание");
+  if (!out.length) throw new Error(tr("пришло пустое расписание"));
   return out;
 }
 async function fetchBackend(): Promise<ScheduleItem[]> {
   const res = await fetch(`${BACKEND}/api/schedules`);
-  if (!res.ok) throw new Error(`сервис расписания ответил ${res.status}`);
+  if (!res.ok) throw new Error(tr("сервис расписания ответил {0}", res.status));
   const list: unknown = await res.json();
-  if (!Array.isArray(list)) throw new Error("сервис расписания прислал не те данные");
-  if (!list.length) throw new Error("сервис расписания прислал пустое расписание");
+  if (!Array.isArray(list)) throw new Error(tr("сервис расписания прислал не те данные"));
+  if (!list.length) throw new Error(tr("сервис расписания прислал пустое расписание"));
   return list as ScheduleItem[];
 }
 

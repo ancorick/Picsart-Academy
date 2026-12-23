@@ -1,3 +1,4 @@
+import { tr, trAny } from "../../config/lang";
 import { LoginForm } from "./LoginForm";
 import { Panel } from "./Panel";
 import { signOut, useSession } from "./session";
@@ -8,14 +9,14 @@ export function AdminPage() {
     <>
       <header className="top">
         <a className="back" href="../">
-          ← Карта
+          {tr("← Карта")}
         </a>
-        <b>Управление офисом</b>
+        <b>{tr("Управление офисом")}</b>
         <span className="who" id="who">
-          {me ? `${me.account.name} · ${me.account.role === "admin" ? "администратор" : "учитель"}` : ""}
+          {me ? `${trAny(me.account.name)} · ${me.account.role === "admin" ? tr("администратор") : tr("учитель")}` : ""}
         </span>
         <button type="button" className="ghost" id="logout" hidden={!me} onClick={signOut}>
-          Выйти
+          {tr("Выйти")}
         </button>
       </header>
       <main id="app">

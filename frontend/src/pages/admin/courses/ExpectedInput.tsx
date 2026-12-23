@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { useEffect, useRef } from "react";
 import type { Course } from "../../../events/api/types";
 import { useNativeChange } from "../hooks";
@@ -29,7 +30,7 @@ export function ExpectedInput({ course, onSaved }: { course: Course; onSaved(): 
       max={1000}
       defaultValue={course.expected ?? ""}
       placeholder={course.enrolled ? String(course.enrolled) : "—"}
-      title="Сколько студентов в группе (пусто: по списку)"
+      title={tr("Сколько студентов в группе (пусто: по списку)")}
       // (what is no number emptied after that: "" was and "" is, no "change" of the browser's)
       onBlur={e => {
         if (bad.current && !e.currentTarget.validity.badInput) save(e.currentTarget);

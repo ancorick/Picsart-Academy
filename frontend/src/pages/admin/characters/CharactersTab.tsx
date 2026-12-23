@@ -1,3 +1,4 @@
+import { LOCALE, tr } from "../../../config/lang";
 import { useEffect, useState } from "react";
 import { asWorn } from "../../../config/wear";
 import { SessionEnded } from "../../../events/api/client";
@@ -12,12 +13,12 @@ import { Robot } from "./Robot";
 /** new applications come by themselves */
 const LOOK_MS = 20_000;
 const STATUS: Readonly<Record<CharacterStatus, string>> = {
-  pending: "ждёт решения",
-  approved: "разрешён",
-  declined: "отклонён",
+  pending: tr("ждёт решения"),
+  approved: tr("разрешён"),
+  declined: tr("отклонён"),
 };
 const nameOf = (c: Character): string => `${c.first} ${c.last}`;
-const when = new Intl.DateTimeFormat("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** The students' own characters: who wants one, who has one, whether an admin is asked at all.
  *  `onPending`: how many wait, for the tab's name. */
@@ -55,16 +56,16 @@ export function CharactersTab({ visit, onPending }: { visit: number; onPending(n
   const waiting = got?.characters.filter(c => c.status === "pending").length ?? 0;
   const decide = (c: Character, status: CharacterStatus): void => work(c.id, () => api.changeCharacter(c.id, { status }));
   function drop(c: Character): void {
-    if (!confirm(`Удалить персонажа «${nameOf(c)}»? Он исчезнет и у самого студента.`)) return;
+    if (!confirm(tr("Удалить персонажа «{0}»? Он исчезнет и у самого студента.", nameOf(c)))) return;
     setForm(f => (f?.of.id === c.id ? null : f));
     work(c.id, () => api.dropCharacter(c.id));
   }
   function setApproval(on: boolean): void {
-    if (!on && waiting && !confirm(`Отключить заявки? Те, кто ждёт решения (${waiting}), будут разрешены сразу.`)) return;
+    if (!on && waiting && !confirm(tr("Отключить заявки? Те, кто ждёт решения ({0}), будут разрешены сразу.", waiting))) return;
     work("approval", () => api.setApproval(on));
   }
   function letAllIn(): void {
-    if (confirm(`Разрешить всех, кто ждёт решения (${waiting})? Их имена увидят все посетители карты.`)) work("all", () => api.letAllIn());
+    if (confirm(tr("Разрешить всех, кто ждёт решения ({0})? Их имена увидят все посетители карты.", waiting))) work("all", () => api.letAllIn());
   }
   async function save(): Promise<void> {
     if (!form) return;
@@ -93,11 +94,11 @@ export function CharactersTab({ visit, onPending }: { visit: number; onPending(n
           onChange={e => setApproval(e.target.checked)}
         />
         <span>
-          <b>Создание персонажей по заявкам</b>
+          <b>{tr("Создание персонажей по заявкам")}</b>
           <small>
             {got?.approval === false
-              ? "Выключено: каждый создаёт персонажа сразу, без проверки. Его видят все."
-              : "Включено: новый персонаж появится на карте у всех после вашего разрешения."}
+              ? tr("Выключено: каждый создаёт персонажа сразу, без проверки. Его видят все.")
+              : tr("Включено: новый персонаж появится на карте у всех после вашего разрешения.")}
           </small>
         </span>
       </label>
@@ -115,16 +116,16 @@ export function CharactersTab({ visit, onPending }: { visit: number; onPending(n
       {waiting > 1 && (
         <p className="all-in">
           <button type="button" onClick={letAllIn}>
-            Разрешить всех ({waiting})
+            {tr("Разрешить всех (")}{waiting})
           </button>
         </p>
       )}
       <table className="list characters">
         <thead>
           <tr>
-            <th>Персонаж</th>
-            <th>Статус</th>
-            <th>Создан</th>
+            <th>{tr("Персонаж")}</th>
+            <th>{tr("Статус")}</th>
+            <th>{tr("Создан")}</th>
             <th />
           </tr>
         </thead>
@@ -144,12 +145,12 @@ export function CharactersTab({ visit, onPending }: { visit: number; onPending(n
               <td className="act">
                 {c.status !== "approved" && (
                   <button type="button" className="small" onClick={() => decide(c, "approved")}>
-                    Разрешить
+                    {tr("Разрешить")}
                   </button>
                 )}
                 {c.status === "pending" && (
                   <button type="button" className="ghost small" onClick={() => decide(c, "declined")}>
-                    Отклонить
+                    {tr("Отклонить")}
                   </button>
                 )}
                 <button
@@ -157,10 +158,10 @@ export function CharactersTab({ visit, onPending }: { visit: number; onPending(n
                   className="ghost small"
                   onClick={() => setForm({ of: c, wear: asWorn(c.wear), error: "" })}
                 >
-                  Переодеть
+                  {tr("Переодеть")}
                 </button>
                 <button type="button" className="danger small" onClick={() => drop(c)}>
-                  Удалить
+                  {tr("Удалить")}
                 </button>
               </td>
             </tr>
@@ -168,7 +169,7 @@ export function CharactersTab({ visit, onPending }: { visit: number; onPending(n
           {got?.characters.length === 0 && (
             <tr>
               <td colSpan={4} className="muted">
-                Пока никого. Студент входит в аккаунт на карте и создаёт персонажа: «Настройки» → «Мой персонаж».
+                {tr("Пока никого. Студент входит в аккаунт на карте и создаёт персонажа: «Настройки» → «Мой персонаж».")}
               </td>
             </tr>
           )}

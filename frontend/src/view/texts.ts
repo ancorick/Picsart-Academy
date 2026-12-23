@@ -1,5 +1,6 @@
 // What is written over the map: plates, the card of a room, the label at the pointer, the plate of the one followed.
 // Words only, the same for the scene and the panels; where and how they are drawn is theirs.
+import { tr } from "../config/lang";
 import { hhmm } from "../config/schedule";
 import type { FloorNo } from "../config/types";
 import { ru } from "../config/words";
@@ -17,11 +18,11 @@ const byName = (p: Person): boolean => namedTeacher(p) && p.person !== "";
 const till: string[] = [];
 /** The green tag of a room with a lesson on; "" without one. Asked for every plate in every frame: kept by the minute. */
 export const plateTag = (l: { readonly to: number } | null | undefined): string =>
-  l ? (till[l.to] ??= `до ${hhmm(l.to)}`) : "";
+  l ? (till[l.to] ??= tr("до {0}", hhmm(l.to))) : "";
 
 // ---- both floors at once: a plate by each
-export const floorName = (n: FloorNo): string => `${n} этаж`;
-export const peopleCount = (n: number): string => `${n} чел.`;
+export const floorName = (n: FloorNo): string => tr("{0} этаж", n);
+export const peopleCount = (n: number): string => tr("{0} чел.", n);
 /** How many of a floor's people are in the building: not those marked absent, though they may still be on their way out. */
 export function countIn(people: readonly Person[]): number {
   let n = 0;
@@ -38,10 +39,10 @@ export function doing(p: Person, roomById: RoomById): string {
   const here = roomById(p.room);
   if (p.moving) {
     const to = p.place ? roomById(p.place.room) : undefined;
-    return to && to.name && (!here || to.name !== here.name) ? `идёт в ${to.name}` : "идёт";
+    return to && to.name && (!here || to.name !== here.name) ? tr("идёт в {0}", to.name) : tr("идёт");
   }
-  if (p.lesson) return "на уроке";
-  if (p.sitAt) return "сидит";
+  if (p.lesson) return tr("на уроке");
+  if (p.sitAt) return tr("сидит");
   return here ? here.name : "";
 }
 // The last answer and what it was made of: the plate is asked for in every frame, the words change now and then.
@@ -85,7 +86,7 @@ export function personPlate(p: Person, roomById: RoomById): string {
   last.moving = p.moving;
   last.byName = named;
   const does = doing(p, roomById),
-    who = p.staff ? p.staff.name : p.worker || named ? p.person : "Студент";
+    who = p.staff ? p.staff.name : p.worker || named ? p.person : tr("Студент");
   return (last.text = named ? does : does ? `${who} · ${does}` : who);
 }
 
@@ -96,8 +97,8 @@ export function tipOf(p: Person, roomById: RoomById): Tip {
   if (p.staff) return { dot: DOT.staff, title: p.staff.name, text: `${p.staff.role}${room ? ` · ${room}` : ""}` };
   return {
     dot: isMade(p) || p.lessonTeacher ? p.color || DOT.teacher : DOT.other,
-    title: p.worker || isMade(p) || namedTeacher(p) ? p.person : "Студент",
-    text: `${p.me ? "это вы · " : ""}${room}${p.lesson ? " · на уроке" : ""}${p.moving ? " · идёт" : ""}`,
+    title: p.worker || isMade(p) || namedTeacher(p) ? p.person : tr("Студент"),
+    text: `${p.me ? `${tr("это вы ·")} ` : ""}${room}${p.lesson ? ` ${tr("· на уроке")}` : ""}${p.moving ? ` ${tr("· идёт")}` : ""}`,
   };
 }
 
@@ -123,18 +124,18 @@ export function cardRows(room: Pick<PlateInfo, "name" | "plan">, f: CardFacts): 
   if (room.plan && room.plan !== room.name) rows.push({ kind: "plan", text: room.plan });
   rows.push({ kind: "rule" });
   if (l) {
-    rows.push({ kind: "tag", text: `Идёт урок · ${hhmm(l.from)}–${hhmm(l.to)}` });
+    rows.push({ kind: "tag", text: tr("Идёт урок · {0}–{1}", hhmm(l.from), hhmm(l.to)) });
     if (l.group) rows.push({ kind: "group", text: l.group.trim() });
-    if (l.teacher) rows.push({ kind: "teacher", text: `Учитель: ${l.teacher.trim()}` });
+    if (l.teacher) rows.push({ kind: "teacher", text: tr("Учитель: {0}", l.teacher.trim()) });
     if (l.expected !== undefined && Number.isFinite(l.expected))
-      rows.push({ kind: "came", text: `Пришли ${l.present ?? l.expected} из ${l.expected}` });
+      rows.push({ kind: "came", text: tr("Пришли {0} из {1}", l.present ?? l.expected, l.expected) });
   } else if (next) {
     // (none left today: nothing is said)
-    rows.push({ kind: "free", text: `Свободна · следующий урок в ${hhmm(next.from)}` });
+    rows.push({ kind: "free", text: tr("Свободна · следующий урок в {0}", hhmm(next.from)) });
     if (next.group)
       rows.push({ kind: "next", text: `${next.group.trim()}${next.teacher ? ` · ${next.teacher.trim()}` : ""}` });
   }
-  rows.push({ kind: "inside", text: `Сейчас внутри: ${whoIsIn(f.inside)}` });
+  rows.push({ kind: "inside", text: tr("Сейчас внутри: {0}", whoIsIn(f.inside)) });
   return { rows, done: l ? Math.max(0, Math.min(1, (f.minute - l.from) / Math.max(1, l.to - l.from))) : null };
 }
 function whoIsIn(c: CardFacts["inside"]): string {
@@ -142,5 +143,5 @@ function whoIsIn(c: CardFacts["inside"]): string {
   if (c.student) who.push(ru(c.student, "студент", "студента", "студентов"));
   if (c.teacher) who.push(ru(c.teacher, "учитель", "учителя", "учителей"));
   if (c.staff) who.push(ru(c.staff, "сотрудник", "сотрудника", "сотрудников"));
-  return who.length ? who.join(", ") : "никого";
+  return who.length ? who.join(", ") : tr("никого");
 }

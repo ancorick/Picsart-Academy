@@ -1,5 +1,6 @@
 // The window over the map where a visitor is let in: a word to a newcomer whose person is not on the map, signing in,
 // signing up, one's own account. Opened by the store's `door`; what it does is view/profile.ts's.
+import { tr } from "../../config/lang";
 import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
 import { fullName } from "../../config/profile";
 import { isNewcomer, leaveAccount, showMe } from "../../view/profile";
@@ -10,16 +11,16 @@ import { Three } from "./Three";
 import { useInvite } from "./invite";
 
 const TITLES: Readonly<Record<Page, string>> = {
-  invite: "Впервые у нас?",
-  login: "Вход в аккаунт",
-  register: "Новый аккаунт",
-  me: "Аккаунт",
+  invite: tr("Впервые у нас?"),
+  login: tr("Вход в аккаунт"),
+  register: tr("Новый аккаунт"),
+  me: tr("Аккаунт"),
 };
 const STATE: Readonly<Record<NonNullable<OfficeState["mine"]>, string>> = {
-  approved: "Ваш персонаж на карте.",
-  pending: "Заявка ждёт решения администратора.",
-  declined: "Администратор отклонил заявку. Измените персонажа и отправьте её снова.",
-  removed: "Администратор удалил вашего персонажа. Можно создать нового.",
+  approved: tr("Ваш персонаж на карте."),
+  pending: tr("Заявка ждёт решения администратора."),
+  declined: tr("Администратор отклонил заявку. Измените персонажа и отправьте её снова."),
+  removed: tr("Администратор удалил вашего персонажа. Можно создать нового."),
 };
 const go = (door: Page | null): void => setOffice({ door });
 /** From here to the wardrobe: it grows from the settings' button, and the focus comes back there. */
@@ -63,19 +64,19 @@ export function Door() {
     >
       {door && (
         <div className="dr-body" data-page={door}>
-          <IconButton name="Закрыть" d={ICONS.shut} className="dr-shut" onClick={() => go(null)} />
+          <IconButton name={tr("Закрыть")} d={ICONS.shut} className="dr-shut" onClick={() => go(null)} />
           {door === "invite" && <Three />}
-          <h2 id="door-title">{door === "invite" && member ? "Вас ещё нет на карте" : TITLES[door]}</h2>
+          <h2 id="door-title">{door === "invite" && member ? tr("Вас ещё нет на карте") : TITLES[door]}</h2>
           {door === "invite" && <Invite signedIn={!!member} />}
           {(door === "login" || door === "register") && (
             <EnterForm how={door} onEntered={entered}>
               {door === "login" ? (
-                <Turn text="Нет аккаунта?" to="register">
-                  Создать аккаунт
+                <Turn text={tr("Нет аккаунта?")} to="register">
+                  {tr("Создать аккаунт")}
                 </Turn>
               ) : (
-                <Turn text="Уже есть аккаунт?" to="login">
-                  Войти
+                <Turn text={tr("Уже есть аккаунт?")} to="login">
+                  {tr("Войти")}
                 </Turn>
               )}
             </EnterForm>
@@ -99,13 +100,13 @@ const Turn = ({ text, to, children }: { text: string; to: Page; children: ReactN
 function Invite({ signedIn }: { signedIn: boolean }) {
   return (
     <>
-      <p className="dr-text">Добавьте своего персонажа: оденьте его, и он будет ходить по офису вместе со всеми.</p>
+      <p className="dr-text">{tr("Добавьте своего персонажа: оденьте его, и он будет ходить по офису вместе со всеми.")}</p>
       <button type="button" className="dr-main" onClick={() => (signedIn ? toWardrobe() : go("register"))}>
-        Добавить персонажа
+        {tr("Добавить персонажа")}
       </button>
       {!signedIn && (
         <button type="button" className="dr-quiet" onClick={() => go("login")}>
-          У меня уже есть аккаунт
+          {tr("У меня уже есть аккаунт")}
         </button>
       )}
     </>
@@ -119,9 +120,9 @@ function Mine() {
   return (
     <>
       <p className="dr-name">{fullName(member)}</p>
-      <p className="dr-text">{mine ? STATE[mine] : "Персонажа пока нет."}</p>
+      <p className="dr-text">{mine ? STATE[mine] : tr("Персонажа пока нет.")}</p>
       <button type="button" className="dr-main" onClick={toWardrobe}>
-        {isNewcomer() ? "Добавить персонажа" : "Мой персонаж"}
+        {isNewcomer() ? tr("Добавить персонажа") : tr("Мой персонаж")}
       </button>
       <button
         type="button"
@@ -132,7 +133,7 @@ function Mine() {
           go(null);
         }}
       >
-        Выйти из аккаунта
+        {tr("Выйти из аккаунта")}
       </button>
     </>
   );

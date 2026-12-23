@@ -1,5 +1,6 @@
 // The schedule page's numbers and words: where each lesson stands on the day's board and in the week. Pure: the moment
 // is always given.
+import { LOCALE, tr } from "../../config/lang";
 import {
   addDays,
   hhmm,
@@ -18,17 +19,17 @@ export interface Kind {
   readonly colour: string;
 }
 export const KINDS: Readonly<Record<string, Kind>> = {
-  Lesson: { label: "Урок", colour: "var(--lesson)" },
-  Lecture: { label: "Лекция", colour: "var(--lecture)" },
-  Practice: { label: "Практика", colour: "var(--practice)" },
-  Exam: { label: "Экзамен", colour: "var(--exam)" },
-  Interview: { label: "Собеседование", colour: "var(--interview)" },
-  Other: { label: "Другое", colour: "var(--other)" },
+  Lesson: { label: tr("Урок"), colour: "var(--lesson)" },
+  Lecture: { label: tr("Лекция"), colour: "var(--lecture)" },
+  Practice: { label: tr("Практика"), colour: "var(--practice)" },
+  Exam: { label: tr("Экзамен"), colour: "var(--exam)" },
+  Interview: { label: tr("Собеседование"), colour: "var(--interview)" },
+  Other: { label: tr("Другое"), colour: "var(--other)" },
 };
 /** A kind the page does not know is shown by its own word. */
-export const kindOf = (kind: string): Kind => KINDS[kind] ?? { label: kind || "Другое", colour: "var(--other)" };
+export const kindOf = (kind: string): Kind => KINDS[kind] ?? { label: kind || tr("Другое"), colour: "var(--other)" };
 
-const ROOM_TYPES: Readonly<Record<string, string>> = { Classroom: "аудитория", Meetingroom: "переговорная" };
+const ROOM_TYPES: Readonly<Record<string, string>> = { Classroom: tr("аудитория"), Meetingroom: tr("переговорная") };
 export const roomTypeText = (type: string): string => ROOM_TYPES[type] ?? type;
 
 export interface Slot extends DayLesson {
@@ -97,28 +98,28 @@ export function weekOf(items: readonly ScheduleItem[], key: string): WeekDay[] {
 export const shownDay = (asked: string | null, today: string): string => (asked && isDayKey(asked) ? asked : today);
 
 const dateText = (key: string, weekday: "long" | "short", month: "long" | "short"): string =>
-  new Date(`${key}T12:00:00Z`).toLocaleDateString("ru-RU", { timeZone: "UTC", weekday, day: "numeric", month });
+  new Date(`${key}T12:00:00Z`).toLocaleDateString(LOCALE, { timeZone: "UTC", weekday, day: "numeric", month });
 /** "вт, 22 дек." */
 export const shortDate = (key: string): string => dateText(key, "short", "short");
 
 export const countText = (n: number): string => ru(n, "занятие", "занятия", "занятий");
 export function headline(key: string, rooms: number, lessons: number): string {
   const date = dateText(key, "long", "long");
-  return `${date[0].toUpperCase()}${date.slice(1)}. ${ru(rooms, "помещение", "помещения", "помещений")}, ${countText(lessons)} за день.`;
+  return tr("{0}{1}. {2}, {3} за день.", date[0].toUpperCase(), date.slice(1), ru(rooms, "помещение", "помещения", "помещений"), countText(lessons));
 }
 /** The line by "Сегодня": what is on now, or what is next. */
 export function nowText(now: number, lessons: readonly DayLesson[], rooms: number): { time: string; rest: string } {
   const live = lessons.filter(l => l.from <= now && now < l.to),
     next = lessons.find(l => l.from > now);
-  let rest = ", на сегодня занятия закончились";
+  let rest = tr(", на сегодня занятия закончились");
   if (live.length)
-    rest = `, ${live.length % 10 === 1 && live.length % 100 !== 11 ? "идёт" : "идут"} ${countText(live.length)} в ${new Set(live.map(l => l.room)).size} из ${rooms} помещений`;
-  else if (next) rest = `, сейчас свободно, следующее в ${hhmm(next.from)} (${next.room})`;
+    rest = `, ${tr("{0} {1} в {2} из {3} помещений", live.length % 10 === 1 && live.length % 100 !== 11 ? tr("идёт##занятие") : tr("идут"), countText(live.length), new Set(live.map(l => l.room)).size, rooms)}`;
+  else if (next) rest = `, ${tr("сейчас свободно, следующее в {0} ({1})", hhmm(next.from), next.room)}`;
   return { time: hhmm(now), rest };
 }
 
 const hours = (l: DayLesson): string => `${hhmm(l.from)}–${hhmm(l.to)}`;
 export const slotText = (l: DayLesson): string => `${hours(l)}, ${l.teacher}`;
 export const slotHint = (l: DayLesson): string =>
-  `${l.group}\n${l.teacher}\n${kindOf(l.kind).label}, ${hours(l)}${l.once ? ", разово" : ""}`;
+  `${l.group}\n${l.teacher}\n${kindOf(l.kind).label}, ${hours(l)}${l.once ? tr(", разово") : ""}`;
 export const weekHint = (l: DayLesson): string => `${l.group}, ${hours(l)}\n${l.teacher}\n${kindOf(l.kind).label}`;

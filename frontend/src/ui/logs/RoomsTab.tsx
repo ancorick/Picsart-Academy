@@ -1,4 +1,5 @@
 // The logs' first page: how full each room is now, who is in it, at which lesson. Looked at once a second.
+import { tr } from "../../config/lang";
 import { useLayoutEffect, useState } from "react";
 import { dayOf, hhmm } from "../../config/schedule";
 import type { FloorNo } from "../../config/types";
@@ -41,13 +42,13 @@ function useStats(floor: FloorNo): readonly FloorStat[] {
 function LessonLine({ lesson, there, expected }: { lesson: LessonStat; there: number; expected: number | null }) {
   return (
     <div className="lg-lesson">
-      <b>{lesson.group || "Урок"}</b>
+      <b>{lesson.group || tr("Урок")}</b>
       {` · ${span(lesson)}`}
       {lesson.teacher && ` · ${lesson.teacher}`}
       <div>
-        {`пришли ${lesson.came} из ${expected ?? lesson.came + lesson.absent}`}
-        {lesson.absent > 0 && <span className="lg-off">{` · отсутствуют ${lesson.absent}`}</span>}
-        {` · уже в комнате ${there}`}
+        {tr("пришли {0} из {1}", lesson.came, expected ?? lesson.came + lesson.absent)}
+        {lesson.absent > 0 && <span className="lg-off">{` · ${tr("отсутствуют {0}", lesson.absent)}`}</span>}
+        {` · ${tr("уже в комнате {0}", there)}`}
       </div>
     </div>
   );
@@ -80,15 +81,15 @@ export function RoomsTab() {
   return (
     <>
       <p className="lg-note">
-        {`На ${hhmm(minute)}${day === today ? "" : `, ${day}`}. Считаются люди на карте: кто стоит или сидит в комнате, включая проходящих.`}
+        {tr("На {0}{1}. Считаются люди на карте: кто стоит или сидит в комнате, включая проходящих.", hhmm(minute), day === today ? "" : `, ${day}`)}
       </p>
       {stats.map(({ n, inside, away, rooms }) => {
         const peak = Math.max(1, ...rooms.map((r) => r.n));
         // (no wrapper: the style knows the floors' headings as the body's own children)
         return [
           <h4 className="lg-floor" key={`h${n}`}>
-            {`${n} этаж · ${people(inside)} в здании`}
-            {away > 0 && <small>{` · ${away} ушли (отсутствуют на уроках)`}</small>}
+            {tr("{0} этаж · {1} в здании", n, people(inside))}
+            {away > 0 && <small>{` · ${tr("{0} ушли (отсутствуют на уроках)", away)}`}</small>}
           </h4>,
           <ul className="lg-rooms" key={`r${n}`}>
             {rooms.map((r) => (

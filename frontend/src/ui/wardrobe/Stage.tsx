@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import { useEffect, useLayoutEffect, useRef, type PointerEvent } from "react";
 import { ROBOT_SIDES } from "../../config/robotFrames";
 import { act } from "./dom";
@@ -58,15 +59,15 @@ export function Stage() {
         ref={canvas}
         className="wd-look"
         role="img"
-        aria-label={`Ваш робот: ${nameOf(wear)}`}
+        aria-label={tr("Ваш робот: {0}", nameOf(wear))}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
       />
       <div className="wd-turn">
-        <IconButton name="Повернуть влево" d={ICONS.turnLeft} onClick={() => act(() => turn(-1))} />
-        <IconButton name="Повернуть вправо" d={ICONS.turnRight} onClick={() => act(() => turn(1))} />
+        <IconButton name={tr("Повернуть влево")} d={ICONS.turnLeft} onClick={() => act(() => turn(-1))} />
+        <IconButton name={tr("Повернуть вправо")} d={ICONS.turnRight} onClick={() => act(() => turn(1))} />
       </div>
     </div>
   );

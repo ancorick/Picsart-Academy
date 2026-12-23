@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { COLORS, partsOf, shadeOf } from "../../config/wear";
 import { act, inSight } from "./dom";
@@ -20,14 +21,14 @@ export function Worn() {
   }, [wear, painted, round]);
   return (
     <div className="wd-paint">
-      <div className="wd-chips" role="group" aria-label="Что надето" ref={chips}>
+      <div className="wd-chips" role="group" aria-label={tr("Что надето")} ref={chips}>
         {on.map(({ t }) => (
           <button key={t.id} type="button" className="wd-chip" data-of={t.id} aria-pressed={t.id === painted} onClick={() => act(() => showColors(t.id))}>
             {t.name}
           </button>
         ))}
       </div>
-      <div className="wd-dots on" role="group" aria-label={now ? `Цвет: ${now.t.name}` : "Цвет"}>
+      <div className="wd-dots on" role="group" aria-label={now ? tr("Цвет: {0}", now.t.name) : tr("Цвет")}>
         {now?.t.colors.map((color) => {
           const [name] = COLORS[color],
             style: Dot = { "--dot": shadeOf(now.t, color).split("*")[0] ?? "" };

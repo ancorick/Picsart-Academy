@@ -3,6 +3,7 @@
 // there is no menu, the search is in the row). Nobody signed in is led to the page where one signs in: its address is /admin.
 // It stands before every panel in Shell: a panel chosen in the menu grows out of its item there, so the menu's own way
 // back must have begun (it keeps the item on the screen) when the panel looks where its button is.
+import { lang, tr } from "../config/lang";
 import type { MouseEvent } from "react";
 import { commands } from "../view/commands";
 import { office, useOffice } from "../view/store";
@@ -29,40 +30,40 @@ export function Hud() {
   useMorph(panelEl("more"), menu, MENU);
   return (
     <div className="hud">
-      <div className="group floors" role="tablist" aria-label="Этажи">
-        <button type="button" data-floor="1" aria-selected={!both && floor === 1} aria-label="1 этаж" onClick={() => pressFloor(1)}>
-          1<span className="word"> этаж</span>
+      <div className="group floors" role="tablist" aria-label={tr("Этажи")}>
+        <button type="button" data-floor="1" aria-selected={!both && floor === 1} aria-label={tr("1 этаж")} onClick={() => pressFloor(1)}>
+          {lang === "en" && <span className="word">Floor </span>}1{lang === "ru" && <span className="word"> этаж</span>}
         </button>
-        <button type="button" data-floor="2" aria-selected={!both && floor === 2} aria-label="2 этаж" onClick={() => pressFloor(2)}>
-          2<span className="word"> этаж</span>
+        <button type="button" data-floor="2" aria-selected={!both && floor === 2} aria-label={tr("2 этаж")} onClick={() => pressFloor(2)}>
+          {lang === "en" && <span className="word">Floor </span>}2{lang === "ru" && <span className="word"> этаж</span>}
         </button>
         <button
           type="button"
           data-floor="both"
           aria-selected={both}
-          aria-label="Оба этажа"
-          title="Оба этажа сразу (3)"
+          aria-label={tr("Оба этажа")}
+          title={tr("Оба этажа сразу (3)")}
           onClick={pressBoth}
         >
           1+2
         </button>
       </div>
       <div className="group icons">
-        <button type="button" data-act="left" title="Повернуть влево (Q)" aria-label="Повернуть влево" onClick={() => commands.turn(-1)}>
+        <button type="button" data-act="left" title={tr("Повернуть влево (Q)")} aria-label={tr("Повернуть влево")} onClick={() => commands.turn(-1)}>
           ⟲
         </button>
-        <button type="button" data-act="right" title="Повернуть вправо (E)" aria-label="Повернуть вправо" onClick={() => commands.turn(1)}>
+        <button type="button" data-act="right" title={tr("Повернуть вправо (E)")} aria-label={tr("Повернуть вправо")} onClick={() => commands.turn(1)}>
           ⟳
         </button>
       </div>
       <div className="group icons">
-        <button type="button" className="wide" data-act="out" aria-label="Отдалить" onClick={() => commands.zoom(1 / 1.5)}>
+        <button type="button" className="wide" data-act="out" aria-label={tr("Отдалить")} onClick={() => commands.zoom(1 / 1.5)}>
           −
         </button>
-        <button type="button" data-act="fit" title="Весь этаж" aria-label="Весь этаж" onClick={pressFit}>
+        <button type="button" data-act="fit" title={tr("Весь этаж")} aria-label={tr("Весь этаж")} onClick={pressFit}>
           ▢
         </button>
-        <button type="button" className="wide" data-act="in" aria-label="Приблизить" onClick={() => commands.zoom(1.5)}>
+        <button type="button" className="wide" data-act="in" aria-label={tr("Приблизить")} onClick={() => commands.zoom(1.5)}>
           +
         </button>
       </div>
@@ -70,8 +71,8 @@ export function Hud() {
         <button
           type="button"
           data-act="search"
-          title="Поиск: комната или человек (Ctrl K)"
-          aria-label="Поиск"
+          title={tr("Поиск: комната или человек (Ctrl K)")}
+          aria-label={tr("Поиск")}
           onClick={pressSearch}
         >
           <svg className="ic" viewBox="0 0 20 20" aria-hidden="true">
@@ -86,7 +87,7 @@ export function Hud() {
           id="time-btn"
           aria-expanded={panel === "time"}
           aria-controls="timebox"
-          title="Выбрать день и время: кто на каких занятиях"
+          title={tr("Выбрать день и время: кто на каких занятиях")}
           onClick={() => togglePanel("time")}
         >
           {momentLabel(moment)}
@@ -98,7 +99,7 @@ export function Hud() {
             id="more-btn"
             aria-expanded={menu}
             aria-controls="more-menu"
-            aria-label="Ещё: поиск, логи, админ, управление"
+            aria-label={tr("Ещё: поиск, логи, админ, управление")}
             onClick={() => togglePanel("more")}
           >
             ⋯
@@ -108,7 +109,7 @@ export function Hud() {
           {staff && (
             <>
               <button type="button" className="dot m-only" data-act="search" onClick={pressSearch}>
-                Поиск
+                {tr("Поиск")}
               </button>
               <button
                 type="button"
@@ -117,10 +118,10 @@ export function Hud() {
                 id="logs-btn"
                 aria-expanded={panel === "logs"}
                 aria-controls="logs"
-                title="Логи: занятость комнат, расписание дня, кто куда вышел и вошёл"
+                title={tr("Логи: занятость комнат, расписание дня, кто куда вышел и вошёл")}
                 onClick={() => togglePanel("logs")}
               >
-                Логи
+                {tr("Логи")}
               </button>
               {admin && (
                 <button
@@ -128,14 +129,14 @@ export function Hud() {
                   className="dot"
                   data-act="admin"
                   aria-expanded={panel === "admin"}
-                  title="Админ-панель: редактор карты"
+                  title={tr("Админ-панель: редактор карты")}
                   onClick={() => togglePanel("admin")}
                 >
-                  Админ
+                  {tr("Админ")}
                 </button>
               )}
-              <a className="dot" href="admin/" title={admin ? "Люди, курсы, посещаемость, аккаунты" : "Курсы, посещаемость"}>
-                Управление
+              <a className="dot" href="admin/" title={admin ? tr("Люди, курсы, посещаемость, аккаунты") : tr("Курсы, посещаемость")}>
+                {tr("Управление")}
               </a>
             </>
           )}

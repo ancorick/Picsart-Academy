@@ -1,5 +1,6 @@
 // The day and time chooser: the map shows the office at the moment picked, Yerevan's time. Its fields are the browser's
 // own (uncontrolled): a day half typed is "" for a while, and a field React writes would lose it.
+import { tr } from "../config/lang";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { dayOf, hhmm, minutesOf } from "../config/schedule";
 import { commands } from "../view/commands";
@@ -77,20 +78,20 @@ export function TimeBox() {
     show(new Date());
   };
   return (
-    <section className="timebox sheet" id="timebox" aria-label="День и время" hidden={!open} ref={panelRef("time")}>
+    <section className="timebox sheet" id="timebox" aria-label={tr("День и время")} hidden={!open} ref={panelRef("time")}>
       <div className="sh-grip sh-handle" aria-hidden="true" ref={grip} />
       <div className="tb-head sh-handle" ref={head}>
-        <b>День и время</b>
-        <button type="button" className="tb-close" aria-label="Закрыть" onClick={close}>
+        <b>{tr("День и время")}</b>
+        <button type="button" className="tb-close" aria-label={tr("Закрыть")} onClick={close}>
           ×
         </button>
       </div>
       <label className="tb-row">
-        <span>День</span>
+        <span>{tr("День")}</span>
         <input type="date" id="tb-date" ref={date} />
       </label>
       <label className="tb-row">
-        <span>Время</span>
+        <span>{tr("Время")}</span>
         <output id="tb-time">{time}</output>
       </label>
       <input
@@ -100,7 +101,7 @@ export function TimeBox() {
         max={SLIDER.to}
         step={SLIDER.step}
         defaultValue={720}
-        aria-label="Время суток"
+        aria-label={tr("Время суток")}
         ref={slider}
         onInput={slide}
       />
@@ -115,13 +116,13 @@ export function TimeBox() {
       </p>
       <div className="tb-actions">
         <button type="button" className="tb-step" data-step="-30" onClick={() => step(-30)}>
-          −30 мин
+          {tr("−30 мин")}
         </button>
         <button type="button" className="tb-step" data-step="30" onClick={() => step(30)}>
-          +30 мин
+          {tr("+30 мин")}
         </button>
         <button type="button" className="tb-now" onClick={backToNow}>
-          Сейчас
+          {tr("Сейчас")}
         </button>
       </div>
     </section>

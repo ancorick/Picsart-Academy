@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { useEffect, useRef, useState } from "react";
 import { type DayLesson, dayOf, hhmm } from "../../../config/schedule";
 import { useEvery, useLatest } from "../hooks";
@@ -70,7 +71,7 @@ export function AttendanceTab({ visit }: { visit: number }) {
         </select>
       </div>
       <p className="note" id="a-note">
-        {groups?.size === 0 ? "В этот день у ваших групп нет занятий." : ""}
+        {groups?.size === 0 ? tr("В этот день у ваших групп нет занятий.") : ""}
       </p>
       <MarkForm hidden={!groups?.size} group={picked.group} day={picked.day} asking={picked.asking} unsaved={unsaved} />
     </>

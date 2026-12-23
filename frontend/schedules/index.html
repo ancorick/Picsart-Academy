@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="ru" data-root="../">
+<html lang="en" data-root="../">
 <head>
 <meta charset="utf-8">
 <!-- the page's own addresses are relative: without the slash at the end they would miss in a subfolder -->
 <script>(function (l) { if (!/\/$|\.[^/]+$/.test(l.pathname)) l.replace(l.pathname + "/" + l.search + l.hash); })(location);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Расписание аудиторий · Picsart Academy</title>
+<!-- the language (config/lang.ts): English, or what was chosen in the settings -->
+<script>try { window.officeLang = localStorage.getItem("office-lang"); } catch (e) {} if (window.officeLang === "ru") document.documentElement.lang = "ru";</script>
+<title data-ru="Расписание аудиторий · Picsart Academy">Classroom schedule · Picsart Academy</title>
 <link rel="icon" href="data:,">
 <meta name="robots" content="noindex, nofollow">
 <link rel="stylesheet" href="/src/pages/schedules/style.css">
@@ -15,11 +17,12 @@
 <div id="root">
 <main>
   <header class="top">
-    <h1>Расписание аудиторий</h1>
-    <p class="when">Загружаю расписание…</p>
+    <h1 data-ru="Расписание аудиторий">Classroom schedule</h1>
+    <p class="when" data-ru="Загружаю расписание…">Loading the schedule…</p>
   </header>
 </main>
 </div>
+<script>if (window.officeLang === "ru") document.querySelectorAll("[data-ru]").forEach(function (e) { e.textContent = e.dataset.ru; });</script>
 <script type="module" src="/src/pages/schedules/main.tsx"></script>
 <!-- Vercel Web Analytics: page views (the script is served by Vercel once Analytics is on for the project) -->
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>

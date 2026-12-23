@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { NAME_MAX, nameError, tidy } from "../../config/profile";
 import { enter } from "../../view/profile";
@@ -59,27 +60,27 @@ export function EnterForm({ how, onEntered, children }: { how: "login" | "regist
   return (
     <form className="dr-form" ref={form} noValidate onSubmit={(e) => void submit(e)}>
       <div className="dr-two">
-        {field("first", "Имя", "given-name")}
-        {field("last", "Фамилия", "family-name")}
+        {field("first", tr("Имя"), "given-name")}
+        {field("last", tr("Фамилия"), "family-name")}
       </div>
       {field(
         "password",
-        "Пароль",
+        tr("Пароль"),
         fresh ? "new-password" : "current-password",
         <button type="button" className="dr-show" aria-pressed={shown} onClick={() => setShown(!shown)}>
-          {shown ? "Скрыть" : "Показать"}
+          {shown ? tr("Скрыть") : tr("Показать")}
         </button>,
       )}
       <p className="dr-note">
         {fresh
-          ? "На карте все увидят имя и первую букву фамилии. Пароль запомните: он нужен для входа с другого устройства."
-          : "Забыли пароль? Новый даст администратор."}
+          ? tr("На карте все увидят имя и первую букву фамилии. Пароль запомните: он нужен для входа с другого устройства.")
+          : tr("Забыли пароль? Новый даст администратор.")}
       </p>
       <p className="dr-bad" role="alert">
         {failed.how === how && failed.text}
       </p>
       <button type="submit" className="dr-main" aria-disabled={busy}>
-        {busy ? "Секунду…" : fresh ? "Создать аккаунт" : "Войти"}
+        {busy ? tr("Секунду…") : fresh ? tr("Создать аккаунт") : tr("Войти")}
       </button>
       {children}
     </form>

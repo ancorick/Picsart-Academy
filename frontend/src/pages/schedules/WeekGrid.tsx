@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import { Fragment, memo, type CSSProperties } from "react";
 import type { Room, ScheduleItem } from "../../config/schedule";
 import { countText, kindOf, shortDate, weekHint, weekOf, weekPlace } from "./board";
@@ -33,7 +34,7 @@ export const WeekGrid = memo(function WeekGrid({ items, rooms, shown, today }: P
                     return <i key={k} style={style as CSSProperties} title={weekHint(l)} />;
                   })}
                 </div>
-                <span className="n">{mine.length ? countText(mine.length) : "свободна"}</span>
+                <span className="n">{mine.length ? countText(mine.length) : tr("свободна")}</span>
               </div>
             );
           })}

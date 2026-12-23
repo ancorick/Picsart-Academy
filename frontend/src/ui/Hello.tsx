@@ -1,5 +1,6 @@
 // The first visit on a computer: a card says how the map is handled, once. Shut, or away by itself, it is kept as seen in
 // this browser. ?hello shows it again whether seen or not.
+import { tr } from "../config/lang";
 import { useState } from "react";
 import { FEATURES } from "../config/features";
 import { office, useOffice, type OfficeState } from "../view/store";
@@ -12,13 +13,13 @@ const STAY_MS = 25_000,
   ASKED_MS = 300;
 
 const ROWS: readonly (readonly [keys: readonly string[], what: string])[] = [
-  [["Мышь"], "тяни, чтобы двигать карту"],
-  [["Колесо"], "приблизить и отдалить"],
-  [["Q", "E"], "повернуть здание"],
-  [["1", "2"], "этаж"],
-  [["3"], "оба этажа сразу"],
-  [["F"], "весь этаж"],
-  [["Ctrl", "K"], "поиск"],
+  [[tr("Мышь")], tr("тяни, чтобы двигать карту")],
+  [[tr("Колесо")], tr("приблизить и отдалить")],
+  [["Q", "E"], tr("повернуть здание")],
+  [["1", "2"], tr("этаж")],
+  [["3"], tr("оба этажа сразу")],
+  [["F"], tr("весь этаж")],
+  [["Ctrl", "K"], tr("поиск")],
 ];
 /** one card at a time over the map */
 const taken = (s: OfficeState): boolean => s.panel === "time" || s.panel === "logs" || s.panel === "admin";
@@ -45,8 +46,8 @@ function Card() {
   if (!here) return null;
   return (
     <CornerCard
-      title="Как управлять картой"
-      ok="Понятно"
+      title={tr("Как управлять картой")}
+      ok={tr("Понятно")}
       after={asked.has("hello") ? ASKED_MS : AFTER_MS}
       stay={STAY_MS}
       leave={leave}
@@ -65,7 +66,7 @@ function Card() {
           </li>
         ))}
       </ul>
-      <p className="hl-foot">Наведи на человечка — узнаешь, кто это. Кнопка «Сейчас» покажет уроки в любой день и час.</p>
+      <p className="hl-foot">{tr("Наведи на человечка — узнаешь, кто это. Кнопка «Сейчас» покажет уроки в любой день и час.")}</p>
     </CornerCard>
   );
 }

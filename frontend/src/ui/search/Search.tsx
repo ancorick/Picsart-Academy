@@ -1,6 +1,7 @@
 // The search: Ctrl+K (or its button) opens a field at the top of the screen; what is typed finds the rooms of both floors
 // and the people with names (view/find.ts). The arrows go through them, Enter or a press takes the camera there; Escape or
 // a press beside the card shuts it.
+import { tr } from "../../config/lang";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { commands, provide } from "../../view/commands";
@@ -95,7 +96,7 @@ export function Search() {
   };
   return (
     <div className="search" ref={holder} hidden={!open} onPointerDown={(e) => e.target === e.currentTarget && shut()}>
-      <div className="sr-card" role="dialog" aria-label="Поиск по офису" ref={card}>
+      <div className="sr-card" role="dialog" aria-label={tr("Поиск по офису")} ref={card}>
         <label className="sr-field">
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <circle cx="8.5" cy="8.5" r="5.5" />
@@ -104,7 +105,7 @@ export function Search() {
           <input
             ref={field}
             type="text"
-            placeholder="Комната или человек…"
+            placeholder={tr("Комната или человек…")}
             autoComplete="off"
             spellCheck={false}
             role="combobox"
@@ -135,7 +136,7 @@ export function Search() {
               </li>
             );
           })}
-          {found.length === 0 && <li className="sr-none">Ничего не нашлось</li>}
+          {found.length === 0 && <li className="sr-none">{tr("Ничего не нашлось")}</li>}
         </ul>
       </div>
     </div>

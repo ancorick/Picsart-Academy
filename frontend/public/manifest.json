@@ -1,8 +1,8 @@
 {
   "name": "Picsart Academy · AI Office",
   "short_name": "AI Office",
-  "description": "Карта офиса Picsart Academy: этажи, комнаты и кто на каких занятиях",
-  "lang": "ru",
+  "description": "The map of the Picsart Academy office: floors, rooms and who is in which lesson",
+  "lang": "en",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -17,21 +17,21 @@
   ],
   "shortcuts": [
     {
-      "name": "Занятия сейчас",
-      "short_name": "Занятия",
-      "description": "Какие занятия идут и какие скоро начнутся",
+      "name": "Lessons now",
+      "short_name": "Lessons",
+      "description": "Lessons that are on and those starting soon",
       "url": "./?open=lessons",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "Поиск комнаты или человека",
-      "short_name": "Поиск",
+      "name": "Search for a room or a person",
+      "short_name": "Search",
       "url": "./?open=search",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "2 этаж",
-      "short_name": "2 этаж",
+      "name": "Floor 2",
+      "short_name": "Floor 2",
       "url": "./?open=floor2",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }

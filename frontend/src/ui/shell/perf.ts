@@ -1,4 +1,5 @@
 // The words of the frames' counter (?perf): the last second's frames as the browser gives them.
+import { tr } from "../../config/lang";
 export interface PerfFacts {
   /** ms between the frames of the last second, in their order */
   gaps: readonly number[];
@@ -14,16 +15,16 @@ export interface PerfFacts {
   cpu: number;
   gpu: number | null;
 }
-const LEVEL = { high: "высокое", medium: "среднее", low: "низкое" } as const;
+const LEVEL = { high: tr("высокое"), medium: tr("среднее"), low: tr("низкое") } as const;
 
 export function perfText(f: PerfFacts): string {
   const ms = [...f.gaps].sort((a, b) => a - b),
     one = (v: number | undefined): string => (v ?? 0).toFixed(1);
   return [
-    `${Math.round((ms.length * 1000) / f.span)} кадров/с`,
-    `кадр ${one(ms[ms.length >> 1])} мс, худший ${one(ms.at(-1))} мс`,
-    `${LEVEL[f.level]} качество (${f.auto ? "авто" : "выбрано"})`,
-    `холст ${f.width}×${f.height}, экран ×${f.dpr.toFixed(2).replace(/\.?0+$/, "")}`,
-    ...(f.cpu > 0 ? [`работа ${one(f.cpu)} мс${f.gpu === null ? "" : `, видеокарта ${one(f.gpu)} мс`}`] : []),
+    tr("{0} кадров/с", Math.round((ms.length * 1000) / f.span)),
+    tr("кадр {0} мс, худший {1} мс", one(ms[ms.length >> 1]), one(ms.at(-1))),
+    tr("{0} качество ({1})", LEVEL[f.level], f.auto ? tr("авто") : tr("выбрано")),
+    tr("холст {0}×{1}, экран ×{2}", f.width, f.height, f.dpr.toFixed(2).replace(/\.?0+$/, "")),
+    ...(f.cpu > 0 ? [tr("работа {0} мс{1}", one(f.cpu), f.gpu === null ? "" : `, ${tr("видеокарта {0} мс", one(f.gpu))}`)] : []),
   ].join("\n");
 }

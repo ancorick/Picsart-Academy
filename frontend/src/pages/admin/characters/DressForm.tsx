@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from "react";
 import { ROBOT_SIDES } from "../../../config/robotFrames";
 import { COLORS, LOOKS, partsOf, putOn, shadeOf, SHELVES, WEAR } from "../../../config/wear";
@@ -25,7 +26,7 @@ export function DressForm({ name, wear, error, onChange, onSave, onCancel }: Pro
     [side, setSide] = useState(0),
     on = wear.flatMap(w => partsOf(w) ?? []),
     has = (id: string): boolean => on.some(p => p.id === id),
-    said = on.map(p => p.t.name).join(", ") || "без вещей";
+    said = on.map(p => p.t.name).join(", ") || tr("без вещей");
   useEffect(() => {
     form.current?.scrollIntoView({ block: "start" });
     form.current?.querySelector<HTMLElement>(".chip")?.focus({ preventScroll: true });
@@ -43,17 +44,17 @@ export function DressForm({ name, wear, error, onChange, onSave, onCancel }: Pro
       <div className="dress-robot">
         <Robot side={ROBOT_SIDES[side]} wear={wear} w={190} h={270} label={`${name}: ${said}`} />
         <div className="row">
-          <button type="button" className="ghost small" aria-label="Повернуть влево" onClick={() => turn(-1)}>
+          <button type="button" className="ghost small" aria-label={tr("Повернуть влево")} onClick={() => turn(-1)}>
             ⟲
           </button>
-          <button type="button" className="ghost small" aria-label="Повернуть вправо" onClick={() => turn(1)}>
+          <button type="button" className="ghost small" aria-label={tr("Повернуть вправо")} onClick={() => turn(1)}>
             ⟳
           </button>
         </div>
       </div>
       <div className="dress-things">
-        <h3>Переодеть: {name}</h3>
-        <div className="dress-worn" role="group" aria-label="Что надето">
+        <h3>{tr("Переодеть:")} {name}</h3>
+        <div className="dress-worn" role="group" aria-label={tr("Что надето")}>
           {on.map(({ t, id, color }) => (
             <div key={id} className="dress-on">
               <span>{t.name}</span>
@@ -74,10 +75,10 @@ export function DressForm({ name, wear, error, onChange, onSave, onCancel }: Pro
               })}
             </div>
           ))}
-          {!on.length && <p className="note">Ничего не надето. Выберите образ или вещи ниже.</p>}
+          {!on.length && <p className="note">{tr("Ничего не надето. Выберите образ или вещи ниже.")}</p>}
         </div>
         <fieldset>
-          <legend>Образы</legend>
+          <legend>{tr("Образы")}</legend>
           {LOOKS.map(([look, list]) => (
             <button
               key={look}
@@ -108,12 +109,12 @@ export function DressForm({ name, wear, error, onChange, onSave, onCancel }: Pro
           </fieldset>
         ))}
         <div className="row">
-          <button type="submit">Сохранить</button>
+          <button type="submit">{tr("Сохранить")}</button>
           <button type="button" className="ghost" disabled={!wear.length} onClick={() => onChange([])}>
-            Снять всё
+            {tr("Снять всё")}
           </button>
           <button type="button" className="ghost" onClick={onCancel}>
-            Отмена
+            {tr("Отмена")}
           </button>
         </div>
         <p className="error" role="alert">

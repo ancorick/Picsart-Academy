@@ -1,4 +1,5 @@
 // What the search finds: the rooms of both floors and the people with names.
+import { tr } from "../config/lang";
 import type { FloorNo } from "../config/types";
 import type { OfficeSim, Person } from "../sim/types";
 import { isGuests, nameOfPerson } from "./people";
@@ -26,7 +27,7 @@ export function findables(sim: Pick<OfficeSim, "floors" | "flyers">): Found[] {
     for (const { name, color } of L.rooms) {
       if (!name || rooms.has(name)) continue;
       rooms.add(name);
-      out.push({ kind: "room", name, sub: `комната · ${n} этаж`, color: color ? color.slice(0, 7) : ROOM, go: { room: name, floor: n } });
+      out.push({ kind: "room", name, sub: tr("комната · {0} этаж", n), color: color ? color.slice(0, 7) : ROOM, go: { room: name, floor: n } });
     }
   for (const list of [sim.floors[1].robots, sim.flyers, sim.floors[2].robots])
     for (const p of list) {
@@ -38,7 +39,7 @@ export function findables(sim: Pick<OfficeSim, "floors" | "flyers">): Found[] {
   return out;
 }
 const workOf = (p: Person): string =>
-  p.me ? "это вы" : isGuests(p) && !p.teacher && !p.lessonTeacher ? "персонаж студента" : p.staff ? p.staff.role : p.lesson ? `учитель · ведёт ${p.lesson}` : "учитель";
+  p.me ? tr("это вы") : isGuests(p) && !p.teacher && !p.lessonTeacher ? tr("персонаж студента") : p.staff ? p.staff.role : p.lesson ? tr("учитель · ведёт {0}", p.lesson) : tr("учитель");
 
 const key = (s: string): string => s.toLowerCase().replace(/ё/g, "е").trim();
 /** First those whose name or a word of it begins so, then those that have it inside. Nothing typed: the first rooms. */

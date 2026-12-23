@@ -1,4 +1,5 @@
 // The chain by a lesson: a link to its room, copied, or given to the system's Share on a phone.
+import { tr } from "../../config/lang";
 import { useEffect, useState, type MouseEvent } from "react";
 import { linkTo } from "../../view/address";
 import { canShare, shareOrCopy } from "../share";
@@ -6,8 +7,8 @@ import { canShare, shareOrCopy } from "../share";
 type Said = "" | "done" | "fail";
 const SAID_MS = 1600;
 const TITLES: Readonly<Record<Exclude<Said, "">, string>> = {
-  done: "Ссылка скопирована",
-  fail: "Не вышло скопировать: ссылка в адресной строке",
+  done: tr("Ссылка скопирована"),
+  fail: tr("Не вышло скопировать: ссылка в адресной строке"),
 };
 
 export function LinkButton({ name }: { name: string }) {
@@ -24,7 +25,7 @@ export function LinkButton({ name }: { name: string }) {
     if (how === "copied") setSaid("done");
     else if (how === "failed") setSaid("fail");
   };
-  const what = canShare() ? "Поделиться ссылкой" : "Скопировать ссылку";
+  const what = canShare() ? tr("Поделиться ссылкой") : tr("Скопировать ссылку");
   return (
     <button
       type="button"

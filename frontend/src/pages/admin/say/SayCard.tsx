@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { Meta, Say, SayNow } from "../../../events/api/types";
 import { useEvery, useLatest } from "../hooks";
@@ -93,7 +94,7 @@ export function SayCard({ admin, meta }: { admin: boolean; meta: Meta }) {
       if (mine === turn.current) {
         turn.current++;
         setText(t => (t === text ? got.text : t));
-        setNote(sayNote(got, got.text ? `Показано на карте на ${got.hours} часа` : "Надпись убрана"));
+        setNote(sayNote(got, got.text ? tr("Показано на карте на {0} часа", got.hours) : tr("Надпись убрана")));
       }
       await loadSays();
     } catch (err) {
@@ -107,7 +108,7 @@ export function SayCard({ admin, meta }: { admin: boolean; meta: Meta }) {
       if (!admin || lower(nameNow.current) === s.name.toLowerCase()) {
         turn.current++;
         setText("");
-        setNote(sayNote({ name: s.name, text: "", until: null, max, hours: HOURS }, "Надпись убрана"));
+        setNote(sayNote({ name: s.name, text: "", until: null, max, hours: HOURS }, tr("Надпись убрана")));
       }
       await loadSays();
     } catch (err) {
@@ -117,7 +118,7 @@ export function SayCard({ admin, meta }: { admin: boolean; meta: Meta }) {
 
   return (
     <form className="card form say" id="say" autoComplete="off" onSubmit={e => void save(e)}>
-      <h3>Надпись над персонажем на карте</h3>
+      <h3>{tr("Надпись над персонажем на карте")}</h3>
       <div className="row">
         {admin && (
           <NameCombo
@@ -134,15 +135,15 @@ export function SayCard({ admin, meta }: { admin: boolean; meta: Meta }) {
           ref={field}
           name="text"
           maxLength={max}
-          placeholder="Например: «Сегодня без домашки» или «Консультации после 16:00»"
-          aria-label="Текст надписи"
+          placeholder={tr("Например: «Сегодня без домашки» или «Консультации после 16:00»")}
+          aria-label={tr("Текст надписи")}
           value={text}
           onChange={e => {
             edited.current = true;
             setText(e.target.value);
           }}
         />
-        <button type="submit">Показать</button>
+        <button type="submit">{tr("Показать")}</button>
       </div>
       <p className="note" id="say-note">
         {note}

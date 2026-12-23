@@ -97,6 +97,7 @@ Often wanted:
 - **the snow** falls from the 1st of December to the 15th of January by the visitor's own calendar. `NEW_YEAR = false` in
   `src/config/season.ts` turns it off for good;
 - **a room moved or furnished anew**: `src/config/plan/` (metres) and the room's model in `src/office/models/`;
+- **a text**: in the code in Russian, `tr("…")`, and its English in `src/config/en.ts` (`lang.ts`); the site is in English until Russian is chosen in the settings;
 - **new clothes**: a line in `src/config/wear.ts` and its pictures in `public/piecesV2/wear/`;
 - **the service's address**: `VITE_BACKEND_URL` (`.env.example`) or `src/config/backend.ts`.
 

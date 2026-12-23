@@ -1,5 +1,6 @@
 // What is being made in the wardrobe: a draft, till it is saved. What was on, step by step; which way the robot is turned;
 // which tab is open; whose colours are shown. No DOM and no React here: the panel's parts read it and press it.
+import { tr } from "../../config/lang";
 import { create } from "zustand";
 import type { Profile } from "../../config/profile";
 import type { Other } from "../../view/profile";
@@ -66,10 +67,10 @@ export const canRedo = (s: Draft): boolean => s.at < s.steps.length - 1;
 /** What is on, for one who does not see it: «Худи, красный; Джинсы, синий». */
 export function nameOf(list: Wear): string {
   const said = list.map(partsOf).flatMap((p) => (p ? [`${p.t.name}, ${COLORS[p.color][0]}`] : []));
-  return said.length ? said.join("; ") : "без вещей";
+  return said.length ? said.join("; ") : tr("без вещей");
 }
 /** Each tab: its id and its name. */
-export const TABS: readonly (readonly [id: string, name: string])[] = [["looks", "Образы"], ...SHELVES.map(([id, name]) => [id, name] as const)];
+export const TABS: readonly (readonly [id: string, name: string])[] = [["looks", tr("Образы")], ...SHELVES.map(([id, name]) => [id, name] as const)];
 /** What stands on a tab of things: by places, with their headings ("": none). Whole looks are LOOKS. */
 export const shelfOf = (tab: string): readonly { heading: string; things: readonly Thing[] }[] =>
   (SHELVES.find(([id]) => id === tab)?.[2] ?? [])

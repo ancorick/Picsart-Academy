@@ -1,5 +1,6 @@
 // The first floor's rooms, from the plan's vector drawing (Code_Republic_1-in_hark.pdf): outlines from the colour fills,
 // doors from the gaps in the wall strokes. PDF points; labels in metres.
+import { tr } from "../lang";
 import type { Gap, RoomGroup, RoomPiece } from "./types";
 import { EAST, NORTH, SOUTH, WEST } from "./units";
 
@@ -18,7 +19,7 @@ const GROUPS: readonly Omit<RoomGroup, "name" | "n">[] = [
 ];
 /** a room with no title of its own is "Аудитория n" */
 export const named = (groups: readonly Omit<RoomGroup, "name" | "n">[], before: number): RoomGroup[] =>
-  groups.map((g, k) => ({ ...g, name: g.title || `Аудитория ${before + k + 1}`, n: before + k + 1 }));
+  groups.map((g, k) => ({ ...g, name: g.title || tr("Аудитория {0}", before + k + 1), n: before + k + 1 }));
 export const GROUPS1: readonly RoomGroup[] = named(GROUPS, 0);
 
 // The Hall is an L / T of several rectangles. The Lecture hall is x 5.1..16.4, y 10.1..19.6, from the user's walls.

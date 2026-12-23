@@ -1,16 +1,17 @@
+import { tr } from "../../../config/lang";
 import type { Say } from "../../../events/api/types";
 
 /** How long a line still stays: "1 ч 59 мин". */
 export function left(until: string, now = Date.now()): string {
   const m = Math.max(1, Math.round((Date.parse(until) - now) / 60_000));
-  return m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60 ? `${m % 60} мин` : ""}`.trim() : `${m} мин`;
+  return m >= 60 ? tr("{0} ч {1}", Math.floor(m / 60), m % 60 ? tr("{0} мин", m % 60) : "").trim() : tr("{0} мин", m);
 }
 
 /** The words under the form; `done`: what has just been done, instead of what is on the map. */
 export function sayNote(s: Say, done?: string): string {
-  if (!s.name) return "Выберите, чья это надпись.";
-  const state = done ?? (s.text && s.until ? `Сейчас на карте, ещё ${left(s.until)}` : "Сейчас надписи нет");
-  return `${state} · ${s.name}. До ${s.max} знаков, держится ${s.hours} часа; на карте появится в течение минуты.`;
+  if (!s.name) return tr("Выберите, чья это надпись.");
+  const state = done ?? (s.text && s.until ? tr("Сейчас на карте, ещё {0}", left(s.until)) : tr("Сейчас надписи нет"));
+  return tr("{0} · {1}. До {2} знаков, держится {3} часа; на карте появится в течение минуты.", state, s.name, s.max, s.hours);
 }
 
 export const lower = (s: string): string => s.trim().toLowerCase();

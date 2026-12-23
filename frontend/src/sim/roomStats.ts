@@ -1,4 +1,5 @@
 // Who is in which room now, counted: for the logs, and for a room's card (view/texts.ts). Only reads the sim.
+import { tr } from "../config/lang";
 import { POSE, type Person, type SimFloor } from "./types";
 
 export type WhoKind = "staff" | "teacher" | "student";
@@ -18,8 +19,8 @@ export function whoOf(p: Named): Who {
   if (p.staff) return { kind, name: p.staff.name, role: p.staff.role };
   if (p.worker) return { kind, name: p.person, role: p.person };
   if (kind === "teacher")
-    return { kind, name: p.person || `Учитель ${p.no}` };
-  return { kind, name: p.me || p.guest ? p.person : `Студент ${p.no}` };
+    return { kind, name: p.person || tr("Учитель {0}", p.no) };
+  return { kind, name: p.me || p.guest ? p.person : tr("Студент {0}", p.no) };
 }
 
 /** The lesson on in a room, with those at it: the group's own size is the office's to say (sim/lessonsNow.ts). */

@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 import type { Meta } from "../../../events/api/types";
 import { lower, matches, type Named, stepMark } from "./say";
@@ -80,13 +81,13 @@ export function NameCombo({ value, people, roles, showing, onType, onPick, onLea
         ref={input}
         name="name"
         maxLength={120}
-        placeholder="Чья: начните писать имя"
+        placeholder={tr("Чья: начните писать имя")}
         role="combobox"
         aria-expanded={open}
         aria-controls="say-list"
         aria-autocomplete="list"
         aria-activedescendant={open && at >= 0 ? `say-opt-${at}` : ""}
-        aria-label="Чья надпись"
+        aria-label={tr("Чья надпись")}
         value={value}
         onChange={e => {
           onType(e.target.value);
@@ -101,7 +102,7 @@ export function NameCombo({ value, people, roles, showing, onType, onPick, onLea
           onLeave();
         }}
       />
-      <button type="button" className="combo-arrow" tabIndex={-1} aria-label="Показать список" onPointerDown={arrow} />
+      <button type="button" className="combo-arrow" tabIndex={-1} aria-label={tr("Показать список")} onPointerDown={arrow} />
       <ul className="combo-list" id="say-list" role="listbox" hidden={!open} ref={rows}>
         {open &&
           list.map((p, k) => (
@@ -117,11 +118,11 @@ export function NameCombo({ value, people, roles, showing, onType, onPick, onLea
               }}
             >
               <span className="combo-name">{p.name}</span>
-              {showing.has(p.name.toLowerCase()) && <i className="combo-dot" title="Надпись сейчас на карте" />}
-              <small>{p.role === null ? "Учитель" : roles[p.role] || "Персонал"}</small>
+              {showing.has(p.name.toLowerCase()) && <i className="combo-dot" title={tr("Надпись сейчас на карте")} />}
+              <small>{p.role === null ? tr("Учитель") : roles[p.role] || tr("Персонал")}</small>
             </li>
           ))}
-        {open && !list.length && <li className="combo-none">Никого с таким именем</li>}
+        {open && !list.length && <li className="combo-none">{tr("Никого с таким именем")}</li>}
       </ul>
     </div>
   );

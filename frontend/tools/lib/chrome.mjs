@@ -345,6 +345,10 @@ export async function chrome({ free = false } = {}) {
       const service = URL.canParse(url) ? new URL(url).searchParams.get("backend") : null;
       if (service?.endsWith("/backend") && !new URL(url).searchParams.has("guest") && !new URL(url).pathname.endsWith("/admin/"))
         await send("Page.addScriptToEvaluateOnNewDocument", { source: signedIn(service) });
+      // (the checks know the site's words in Russian; ?english: as a newcomer has it)
+      await send("Page.addScriptToEvaluateOnNewDocument", {
+        source: `try { if (!/[?&]english\\b/.test(location.search)) localStorage.getItem("office-lang") ?? localStorage.setItem("office-lang", "ru"); } catch {}`,
+      });
       if (before) await send("Page.addScriptToEvaluateOnNewDocument", { source: before });
       await send("Page.navigate", { url });
       return page;

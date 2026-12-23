@@ -60,7 +60,7 @@ interface Plan {
 
 export class Crowd {
   readonly group = new Group();
-  /** of the last frame: how many are drawn, how many wait for what they wear */
+  /** of the last frame: how many are drawn, how many wait for what they wear or for their own picture */
   drawn = 0;
   waiting = 0;
   readonly textures: RobotTextures;
@@ -156,6 +156,7 @@ export class Crowd {
       return false;
     }
     if (!this.textures.bases[frame]) {
+      this.waiting++;
       frame = sideOf(frame) * 10;
       if (!this.textures.bases[frame]) return false;
     }

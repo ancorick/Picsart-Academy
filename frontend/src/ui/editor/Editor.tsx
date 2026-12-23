@@ -1,4 +1,5 @@
 // The furniture panel ("Админ"): one for both floors, what is in it is the shown floor's. All it does is view/editor.ts.
+import { tr } from "../../config/lang";
 import { ITEM_TYPES } from "../../config/plan/items";
 import { editor, useEditor } from "../../view/editor";
 import { adminOpen, useOffice } from "../../view/store";
@@ -13,7 +14,7 @@ import { useEditorKeys } from "./useEditorKeys";
 
 const from = (): HTMLElement | null => buttonOf("admin");
 const ask = (): void => {
-  if (confirm("Вернуть стандартную расстановку? Ваши предметы пропадут.")) editor.reset();
+  if (confirm(tr("Вернуть стандартную расстановку? Ваши предметы пропадут."))) editor.reset();
 };
 
 export function Editor() {
@@ -24,10 +25,10 @@ export function Editor() {
   useMorph(panelEl("admin"), open, { from });
   useEditorKeys(open);
   return (
-    <section ref={panelRef("admin")} className="house-admin" aria-label="Админ-панель" hidden={!open}>
+    <section ref={panelRef("admin")} className="house-admin" aria-label={tr("Админ-панель")} hidden={!open}>
       <div className="ha-head">
-        <b>{`Админ · ${floor} этаж`}</b>
-        <button type="button" className="ha-close" aria-label="Закрыть админ-панель" onClick={() => shutPanel("close")}>
+        <b>{tr("Админ · {0} этаж", floor)}</b>
+        <button type="button" className="ha-close" aria-label={tr("Закрыть админ-панель")} onClick={() => shutPanel("close")}>
           ×
         </button>
       </div>
@@ -38,13 +39,13 @@ export function Editor() {
         {chosen ? (
           <SelectedItem key={`${floor}/${chosen.id}`} item={chosen} type={ITEM_TYPES[chosen.type]} />
         ) : (
-          <p className="ha-hint">Ничего не выбрано.</p>
+          <p className="ha-hint">{tr("Ничего не выбрано.")}</p>
         )}
-        <p className="ha-hint">Изменения временные: после перезагрузки страницы вернётся стандартная расстановка.</p>
+        <p className="ha-hint">{tr("Изменения временные: после перезагрузки страницы вернётся стандартная расстановка.")}</p>
         <div className="ha-list-head">
-          <b>{`Предметы · ${f.items.length}`}</b>
-          <Button act={editor.undo}>Отменить</Button>
-          <Button act={ask}>Сбросить</Button>
+          <b>{tr("Предметы · {0}", f.items.length)}</b>
+          <Button act={editor.undo}>{tr("Отменить")}</Button>
+          <Button act={ask}>{tr("Сбросить")}</Button>
         </div>
         <ItemList key={floor} items={f.items} selected={f.selected} />
         <Exchange stamp={f} open={open} />

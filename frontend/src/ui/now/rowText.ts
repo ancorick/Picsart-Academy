@@ -1,4 +1,5 @@
 // What a lesson's row in the panel says.
+import { tr } from "../../config/lang";
 import { hhmm } from "../../config/schedule";
 import { groupKey } from "../../config/words";
 import type { MapLesson } from "../../sim/lessonsNow";
@@ -21,9 +22,9 @@ export function rowKeys(list: readonly Pick<MapLesson, "room" | "from" | "group"
 
 /** live: on now, else to come (then `from` is ahead) */
 export function whenText({ from, to }: Times, live: boolean, minutes: number): string {
-  if (live) return `до ${hhmm(to)}`;
+  if (live) return tr("до {0}", hhmm(to));
   const left = from - minutes;
-  return left < 60 ? `через ${left} мин` : `в ${hhmm(from)}`;
+  return left < 60 ? tr("через {0} мин", left) : tr("в {0}", hhmm(from));
 }
 /** The teacher to be looked for; "" for none, and for the schedule's own word for "no teacher". */
 export function teacherOf(l: Pick<MapLesson, "teacher">): string {

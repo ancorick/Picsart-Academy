@@ -1,5 +1,6 @@
 // The card at the bottom left (style.css, .hello): the first visit's (Hello) and "no WebGL" (NoWebGl). Slid in from the
 // left a while after it is made, slid away by its button, its cross, Escape, or by itself.
+import { tr } from "../../config/lang";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type TransitionEvent } from "react";
 
 /** longer than its way out in style.css: gone by then whatever the transition's end says */
@@ -73,7 +74,7 @@ export function CornerCard({ title, ok, onOk, after, stay, leave = false, onShut
     >
       <div className="hl-head">
         <b>{title}</b>
-        <button type="button" className="hl-x" aria-label="Закрыть" onClick={shut}>
+        <button type="button" className="hl-x" aria-label={tr("Закрыть")} onClick={shut}>
           ×
         </button>
       </div>

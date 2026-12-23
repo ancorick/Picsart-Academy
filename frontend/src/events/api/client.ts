@@ -1,4 +1,5 @@
 // One request to the office's service: JSON both ways, the session's token, errors in words that can be shown.
+import { tr, trAny } from "../../config/lang";
 
 /** status 0: no answer at all */
 export class ApiError extends Error {
@@ -21,13 +22,13 @@ export interface ClientOptions {
   readonly fetch?: typeof fetch;
 }
 
-const NO_ANSWER = "Сервис офиса не отвечает: проверьте связь и попробуйте ещё раз";
-const EXPIRED = "Сессия закончилась, войдите снова";
+const NO_ANSWER = tr("Сервис офиса не отвечает: проверьте связь и попробуйте ещё раз");
+const EXPIRED = tr("Сессия закончилась, войдите снова");
 /** Here a 401 is a wrong password. */
 const LOGINS = ["/api/auth/login", "/api/member/login"];
 
 const errorIn = (data: unknown): string =>
-  typeof data === "object" && data !== null && "error" in data && data.error ? String(data.error) : "";
+  typeof data === "object" && data !== null && "error" in data && data.error ? trAny(String(data.error)) : "";
 
 export function createClient(o: ClientOptions): Call {
   return async <T>(method: Method, path: string, body?: unknown): Promise<T> => {
@@ -50,7 +51,7 @@ export function createClient(o: ClientOptions): Call {
       o.onExpired();
       throw new SessionEnded(EXPIRED, 401);
     }
-    if (!res.ok) throw new ApiError(errorIn(data) || `Ошибка ${res.status}`, res.status);
+    if (!res.ok) throw new ApiError(errorIn(data) || tr("Ошибка {0}", res.status), res.status);
     return data as T;
   };
 }

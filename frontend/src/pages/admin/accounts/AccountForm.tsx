@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { useState } from "react";
 import type { AccountRole, Meta, Person, TeacherRow } from "../../../events/api/types";
 import { roleName } from "../people/person";
@@ -45,24 +46,24 @@ export function AccountForm({ people, teachers, meta, onCreated }: Props) {
         void once("create", () => create(form));
       }}
     >
-      <h3>Новый аккаунт</h3>
+      <h3>{tr("Новый аккаунт")}</h3>
       <div className="grid">
         <label>
-          Логин <input name="login" required pattern="[\w.@\-]{3,60}" autoComplete="off" />
+          {tr("Логин")} <input name="login" required pattern="[\w.@\-]{3,60}" autoComplete="off" />
         </label>
         <label>
-          Пароль <input name="password" type="text" required minLength={8} autoComplete="off" />
+          {tr("Пароль")} <input name="password" type="text" required minLength={8} autoComplete="off" />
         </label>
         <label>
-          Роль{" "}
+          {tr("Роль")}{" "}
           <select name="role" value={role} onChange={e => setRole(e.target.value as AccountRole)}>
-            <option value="teacher">Учитель</option>
-            <option value="admin">Администратор</option>
+            <option value="teacher">{tr("Учитель")}</option>
+            <option value="admin">{tr("Администратор")}</option>
           </select>
         </label>
         {role === "teacher" ? (
           <label>
-            Учитель из базы{" "}
+            {tr("Учитель из базы")}{" "}
             <select name="teacher" required>
               <option value="">—</option>
               {teachers.map(t => (
@@ -74,7 +75,7 @@ export function AccountForm({ people, teachers, meta, onCreated }: Props) {
           </label>
         ) : (
           <label>
-            Человек{" "}
+            {tr("Человек")}{" "}
             <select name="personId">
               <option value="">—</option>
               {people.map(p => (
@@ -85,7 +86,7 @@ export function AccountForm({ people, teachers, meta, onCreated }: Props) {
         )}
       </div>
       <div className="row">
-        <button type="submit">Создать</button>
+        <button type="submit">{tr("Создать")}</button>
       </div>
       <p className="error" role="alert">
         {error}

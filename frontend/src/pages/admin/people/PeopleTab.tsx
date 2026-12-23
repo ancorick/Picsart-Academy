@@ -1,3 +1,4 @@
+import { tr } from "../../../config/lang";
 import { useEffect, useRef, useState } from "react";
 import type { Kind, Meta, Person } from "../../../events/api/types";
 import { useCurrent, useLatest } from "../hooks";
@@ -7,7 +8,7 @@ import { tellIn, told } from "../tell";
 import { PersonForm } from "./PersonForm";
 import { draftOf, inputOf, roleName } from "./person";
 
-const SOURCE: Readonly<Record<string, string>> = { manual: "вручную", api: "по API" };
+const SOURCE: Readonly<Record<string, string>> = { manual: tr("вручную"), api: tr("по API") };
 const SEARCH_MS = 250;
 
 export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
@@ -63,7 +64,7 @@ export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
     await load();
   }
   function drop(p: Person): void {
-    if (confirm(`Удалить «${p.name}» совсем? (Из групп и посещаемости тоже)`))
+    if (confirm(tr("Удалить «{0}» совсем? (Из групп и посещаемости тоже)", p.name)))
       told(api.dropPerson(p.id).then(() => load()));
   }
 
@@ -78,14 +79,14 @@ export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
             reload();
           }}
         >
-          <option value="">Все</option>
-          <option value="staff">Персонал</option>
-          <option value="student">Студенты</option>
+          <option value="">{tr("Все")}</option>
+          <option value="staff">{tr("Персонал")}</option>
+          <option value="student">{tr("Студенты")}</option>
         </select>
         <input
           id="p-q"
           type="search"
-          placeholder="Поиск по имени, роли, почте"
+          placeholder={tr("Поиск по имени, роли, почте")}
           onChange={e => {
             filter.current.q = e.target.value;
             clearTimeout(typing.current);
@@ -101,15 +102,15 @@ export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
               reload();
             }}
           />{" "}
-          и неактивные
+          {tr("и неактивные")}
         </label>
         <button type="button" id="p-new" onClick={() => openForm(null)}>
-          + Добавить
+          {tr("+ Добавить")}
         </button>
       </div>
       <PersonForm
         hidden={!form.open}
-        title={form.person ? `Изменить: ${form.person.name}` : "Новый человек"}
+        title={form.person ? tr("Изменить: {0}", form.person.name) : tr("Новый человек")}
         draft={form.draft}
         meta={meta}
         error={form.error}
@@ -121,10 +122,10 @@ export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
       <table className="list">
         <thead>
           <tr>
-            <th>Имя</th>
-            <th>Тип / роль</th>
-            <th>Этаж</th>
-            <th>Откуда</th>
+            <th>{tr("Имя##целиком")}</th>
+            <th>{tr("Тип / роль")}</th>
+            <th>{tr("Этаж")}</th>
+            <th>{tr("Откуда")}</th>
             <th />
           </tr>
         </thead>
@@ -142,13 +143,13 @@ export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
               </td>
               <td className="act">
                 <button type="button" className="ghost small" onClick={() => told(turn(p))}>
-                  {p.active ? "Убрать с места" : "Вернуть"}
+                  {p.active ? tr("Убрать с места") : tr("Вернуть##на место")}
                 </button>{" "}
                 <button type="button" className="ghost small" onClick={() => openForm(p)}>
-                  Изменить
+                  {tr("Изменить")}
                 </button>{" "}
                 <button type="button" className="danger small" onClick={() => drop(p)}>
-                  Удалить
+                  {tr("Удалить")}
                 </button>
               </td>
             </tr>
@@ -156,7 +157,7 @@ export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
           {people?.length === 0 && (
             <tr>
               <td colSpan={5} className="muted">
-                Никого. «+ Добавить» — новый человек.
+                {tr("Никого. «+ Добавить» — новый человек.")}
               </td>
             </tr>
           )}

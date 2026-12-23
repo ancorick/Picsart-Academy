@@ -1,3 +1,4 @@
+import { tr } from "../../config/lang";
 import { Fragment, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { fullName } from "../../config/profile";
 import { isOffered } from "../../config/wear";
@@ -37,7 +38,7 @@ export function Shelf() {
   };
   return (
     <div className="wd-main">
-      <div className="wd-tabs" role="tablist" aria-label="Гардероб" ref={tabs} onKeyDown={onKey}>
+      <div className="wd-tabs" role="tablist" aria-label={tr("Гардероб")} ref={tabs} onKeyDown={onKey}>
         {TABS.map(([id, name]) => (
           <button
             key={id}
