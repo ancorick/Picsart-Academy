@@ -7,6 +7,7 @@ import { SEAM_STEP, SEAM_W } from "../../office/ground/coverings";
 import { SHADE_STOPS } from "../../office/ground/shade";
 import { SUN, SUN_LIGHT, SUN_STOPS, windowSpans } from "../../office/ground/windows";
 import { FLOOR } from "../effects/thingChunk";
+import { SKY_HERE } from "../glow/chunk";
 import { buildingUniforms, GONE, vertexBody, vertexHead } from "../place";
 import { blank } from "./textures";
 
@@ -90,6 +91,7 @@ uniform vec3 uTint, uWin[${SPANS}];
 uniform float uSun, uGone;
 ${VARYINGS}
 ${GONE}
+${SKY_HERE}
 // how much of a stripe a..b lies in a pixel w wide round x: an edge as a canvas smooths it
 float cover(float x, float a, float b, float w) { return clamp((min(x + .5 * w, b) - max(x - .5 * w, a)) / w, 0., 1.); }
 void main() {
@@ -128,7 +130,9 @@ void main() {
     }
   }
   c = mix(c, vOver.rgb, vOver.a);
-  c = mix(c * ${SHADOWED.factor}, SKY, goneAt(vPlan));
+  c = c * ${SHADOWED.factor};
+  float gone = goneAt(vPlan);
+  if (gone > 0.) c = mix(c, skyHere(), gone);
   gl_FragColor = vec4(c * uTint, 1.);
 }
 `;

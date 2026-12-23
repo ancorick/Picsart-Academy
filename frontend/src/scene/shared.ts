@@ -3,6 +3,7 @@
 import { Color, DataTexture, FloatType, NearestFilter, RGBAFormat, Vector2, Vector3, type IUniform } from "three";
 import type { FloorNo, Rgb } from "../config/types";
 import { STOREY } from "../office/storeys";
+import { GLOW_UNIFORMS } from "./glow/chunk";
 
 const uniform = <T>(value: T): IUniform<T> => ({ value });
 
@@ -36,6 +37,8 @@ export const SHARED = {
   /** the sun's patches on the floor: how strong, from where */
   uSun: uniform(0),
   uSunDir: uniform(SUN_DIR),
+  /** the light behind the house: skyHere() of glow/chunk.ts reads it */
+  ...GLOW_UNIFORMS,
 };
 
 /** One set for each storey: its own materials, the same programs. */

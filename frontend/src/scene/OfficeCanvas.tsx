@@ -2,6 +2,7 @@
 // FrameDriver's and the priorities' of the parts (docs/port/90-gaps-contradictions.md 6.4).
 import { Canvas, type CanvasProps } from "@react-three/fiber";
 import { useCallback, useLayoutEffect, useState } from "react";
+import { FEATURES } from "../config/features";
 import { HEIGHT_SCALE } from "../office/storeys";
 import { counted } from "../view/loading";
 import { office, useOffice } from "../view/store";
@@ -13,6 +14,7 @@ import { Snow } from "./effects/Snow";
 import { Waves } from "./effects/Waves";
 import { Focus } from "./focus/Focus";
 import { FrameDriver } from "./FrameDriver";
+import { BackGlow } from "./glow/BackGlow";
 import { Ground } from "./ground/Ground";
 import { MapInput } from "./input/MapInput";
 import { LabelLayer } from "./labels/LabelLayer";
@@ -72,6 +74,7 @@ export function OfficeCanvas(): React.JSX.Element {
         <primitive object={storeyGroups[1]} />
         <primitive object={storeyGroups[2]} />
       </group>
+      {FEATURES.backGlow && <BackGlow restores={restores} />}
       <Solids />
       <Ground />
       <People />

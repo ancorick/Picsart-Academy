@@ -18,6 +18,8 @@ const TABLE = {
   both: true,
   /** a closed (Staff Only) room under a seamed roof, not a plain grey block */
   roofs: true,
+  /** a soft light from behind the house, all round it, on every floor and on both */
+  backGlow: true,
   /** a lesson beginning: a wave of hops along its room, its plate jumps */
   lessonWave: true,
   /** a person tapped or clicked hops */

@@ -4,7 +4,8 @@ import { BufferAttribute, DoubleSide, InstancedBufferAttribute, InstancedBufferG
 import type { FloorNo } from "../../config/types";
 import { LEAF, type LeafBuffers } from "../../office/geom/types";
 import { SWAY, THINGS } from "../effects/thingChunk";
-import { buildingUniforms, vertexHead } from "../place";
+import { SKY_HERE } from "../glow/chunk";
+import { buildingUniforms, GONE, vertexHead } from "../place";
 import { NOWHERE } from "./rule";
 
 /** where along a leaf the pairs of points are: one of them a third of the way, where a sword is widest */
@@ -57,8 +58,8 @@ const VERTEX = /* glsl */ `
 attribute vec3 aBase, aMid, aTip;
 attribute vec4 aSize, aFill, aLine;
 attribute vec2 aShape;
-uniform vec3 uTint;
 varying vec3 vLeaf;
+flat varying float vGone;
 ${vertexHead([THINGS, SWAY])}
 vec3 seen(vec3 p) {
   p = thingAt(swayed(p, aSize.y, aSize.z));
@@ -117,7 +118,7 @@ void main() {
     else there = false;
     if (nearer == 0.) nearer = .004;
   }
-  vLeaf = mix(vLeaf, SKY, goneAt(pot)) * uTint;
+  vGone = goneAt(pot);
   if (!there) {
     gl_Position = projectionMatrix * modelViewMatrix * vec4(${NOWHERE}, 1.);
     return;
@@ -125,8 +126,13 @@ void main() {
   gl_Position = projectionMatrix * vec4(p + n * side * half_, mix(a.z, t.z, s) + nearer, 1.);
 }`;
 const FRAGMENT = /* glsl */ `
+uniform vec3 uTint;
+uniform float uGone;
 varying vec3 vLeaf;
-void main() { gl_FragColor = vec4(vLeaf, 1.); }`;
+flat varying float vGone;
+${GONE}
+${SKY_HERE}
+void main() { gl_FragColor = vec4((vGone > 0. ? mix(vLeaf, skyHere(), vGone) : vLeaf) * uTint, 1.); }`;
 
 export function leafMaterial(n: FloorNo): ShaderMaterial {
   return new ShaderMaterial({ name: "leaves", uniforms: buildingUniforms(n), vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide });

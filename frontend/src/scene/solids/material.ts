@@ -4,6 +4,7 @@
 import { FrontSide, MeshDepthMaterial, MeshLambertMaterial, RGBADepthPacking, type IUniform } from "three";
 import type { FloorNo } from "../../config/types";
 import { THINGS } from "../effects/thingChunk";
+import { SKY_HERE } from "../glow/chunk";
 import { GONE, patchBuilding, patchDepth, type VertexPart } from "../place";
 import { NO_RULE, RULE } from "./rule";
 import { BAG_STEPS, SHADING } from "./shade";
@@ -22,7 +23,7 @@ if (vShade.x > 0.) diffuseColor.rgb *= min(floor(vShade.x * ${BAG_STEPS}. + .5) 
 diffuseColor.rgb = surfaced(diffuseColor.rgb, vShade.y, fwidth(vAt)) * vShade.w;
 float gone = goneAt(vAt.xz);
 #ifdef OPAQUE
-diffuseColor.rgb = mix(diffuseColor.rgb, SKY, gone);
+if (gone > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, skyHere(), gone);
 #else
 diffuseColor.a *= 1. - gone;
 #endif
@@ -39,7 +40,7 @@ type Shader = Parameters<MeshLambertMaterial["onBeforeCompile"]>[0];
 export function litAsOld(s: Shader): void {
   s.uniforms.uDetail = uDetail;
   s.fragmentShader = s.fragmentShader
-    .replace("#include <common>", `#include <common>\nuniform vec3 uTint;\nuniform float uGone;\n${GONE}${SURFACES}`)
+    .replace("#include <common>", `#include <common>\nuniform vec3 uTint;\nuniform float uGone;\n${GONE}${SKY_HERE}${SURFACES}`)
     .replace("#include <color_fragment>", COLOUR)
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${UNLIGHT}`);
 }

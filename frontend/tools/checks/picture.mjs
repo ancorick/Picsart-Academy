@@ -45,6 +45,64 @@ export default [
     },
   },
   {
+    // (each quarter drawn over the last one's light would be brighter and wider with every turn)
+    name: "light behind the house",
+    url: "&snow=0",
+    sites: ["new"],
+    async run(p, report) {
+      await p.ready();
+      await calm(p);
+      // how much lighter than the sky it is by the outermost corners of the floors' rooms, and where it is over
+      const light = floors =>
+        p.eval(`(() => {
+          const c = __office.shot(), g = c.getContext("2d", { willReadFrequently: true }), k = c.width / __office.state().W, z = __office.cam.z,
+            at = (x, y) => { const d = g.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data; return d[0] + d[1] + d[2] - (22 + 35 + 59); },
+            near = [], far = [], ends = [];
+          for (const n of ${JSON.stringify(floors)}) {
+            const pts = __office.worlds.get(n).L.rooms.flatMap(r => [[r.i0, r.j0], [r.i0 + r.w, r.j0], [r.i0, r.j0 + r.d], [r.i0 + r.w, r.j0 + r.d]]).map(([i, j]) => __office.project(i, j, 0, n));
+            for (const s of [-1, 1]) {
+              const [x, y] = pts.reduce((a, b) => (s * b[0] > s * a[0] ? b : a));
+              near.push(at(x + s * 30 * z, y));
+              ends.push([s, x, y]);
+            }
+          }
+          for (const s of [-1, 1]) {
+            const [, x, y] = ends.filter(e => e[0] === s).reduce((a, b) => (s * b[1] > s * a[1] ? b : a)), to = x + s * 280 * z;
+            if (to > 0 && to < __office.state().W) far.push(at(to, y));
+          }
+          return { near, far };
+        })()`);
+      const look = async (name, floors, spread) => {
+        const near = [], far = [];
+        for (let q = 0; q < 4; q++) {
+          const l = await light(floors);
+          near.push(...l.near);
+          far.push(...l.far);
+          await p.push("[data-act=left]");
+          await sleep(100);
+          await p.still();
+          await settled(p);
+        }
+        const lo = Math.min(...near), hi = Math.max(...near);
+        report(`${name}: light by both outer corners at all four turns, as much at each`, lo > 25 && hi / lo < spread, { near });
+        // (one floor fills the screen: there is no further off)
+        if (floors.length > 1) report(`${name}: further off there is the sky alone`, far.length === 8 && far.every(v => Math.abs(v) <= 3), { far });
+      };
+      await look("floor 1", [1], 1.35);
+      await p.home(2);
+      await settled(p);
+      await look("floor 2", [2], 1.6);
+      await p.press("3", "Digit3", 51);
+      await p.waitFor(p.state, s => s.both.on);
+      await sleep(900);
+      await settled(p);
+      await p.picture(p.out("glow-both.png"));
+      // (the floors' own plates stand by their corners)
+      await p.eval(`__office.show({ labels: false }); 1`);
+      await look("both floors", [1, 2], 1.6);
+    },
+  },
+  {
     name: "context lost",
     url: "&snow=0",
     sites: ["new"],
