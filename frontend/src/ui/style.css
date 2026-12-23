@@ -93,7 +93,12 @@ body {
   --hue: 244 114 182;
   --deep: 131 24 67;
 }
-.hud button {
+.hud a {
+  --hue: 56 189 248;
+  --deep: 12 74 110;
+}
+.hud button,
+.hud a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -146,14 +151,17 @@ body {
   background: rgb(var(--hue));
   box-shadow: 0 0 0 1px rgb(var(--deep) / 0.22);
 }
-.hud button:hover {
+.hud button:hover,
+.hud a:hover {
   background: rgb(var(--hue) / 0.2);
   color: rgb(var(--deep));
 }
-.hud button:active {
+.hud button:active,
+.hud a:active {
   transform: scale(0.95);
 }
-.hud button:focus-visible {
+.hud button:focus-visible,
+.hud a:focus-visible {
   outline: 2px solid rgb(var(--deep) / 0.7);
   outline-offset: 1px;
 }
@@ -214,6 +222,34 @@ body {
   font-size: 11.5px;
 }
 
+/* (a tablet upright, a narrow window: an admin's row with every button is 860 px long. The floors by their numbers and the
+   buttons nearer; narrower still, the zoom by the wheel and the fingers, only "the whole floor" left of it; in the end no dots) */
+@media (min-width: 601px) and (max-width: 920px) {
+  .hud:has(.more-btn) {
+    gap: 6px;
+  }
+  .hud:has(.more-btn) .word {
+    display: none;
+  }
+  .hud:has(.more-btn) :is(.floors button, .dot) {
+    padding: 0 10px;
+  }
+}
+@media (min-width: 601px) and (max-width: 790px) {
+  .hud:has(.more-btn) .wide {
+    display: none;
+  }
+  .hud:has(.more-btn) :is(.floors button, .dot) {
+    padding: 0 8px;
+    gap: 6px;
+  }
+}
+@media (min-width: 601px) and (max-width: 670px) {
+  .hud:has(.more-btn) :is(.floors button, .dot)::before {
+    display: none;
+  }
+}
+
 /* a narrow screen (a phone upright): the floors a column at the left edge, the first at its foot and the floors over it
    as in the building, "1+2" on top; the other buttons one row beside it, to the right edge. The floors by their numbers,
    zoom by the fingers (its buttons leave but "the whole floor"), the lesser buttons in a menu that opens over the "more"
@@ -261,7 +297,8 @@ body {
     gap: 4px;
     padding: 2px;
   }
-  .hud button {
+  .hud button,
+  .hud a {
     position: relative;
     height: 40px;
     min-width: 40px;
@@ -283,7 +320,8 @@ body {
       right: 4px;
       gap: 3px;
     }
-    .hud button {
+    .hud button,
+    .hud a {
       min-width: 38px;
       padding: 0 8px;
     }
@@ -314,7 +352,7 @@ body {
     background: rgb(var(--hue) / 0.3);
     box-shadow: inset 0 0 0 1px rgb(var(--hue) / 0.8);
   }
-  /* (from the button up: the search nearest to it, the editor at the top) */
+  /* (from the button up: the search nearest to it, the management page at the top) */
   .more {
     display: none;
     position: absolute;
@@ -338,7 +376,8 @@ body {
     display: flex;
     animation: more-in 0.16s ease-out;
   }
-  .more button {
+  .more button,
+  .more a {
     justify-content: flex-start;
     height: 44px;
     padding: 0 14px;
@@ -355,7 +394,8 @@ body {
   .more.open {
     animation: none;
   }
-  .hud button {
+  .hud button,
+  .hud a {
     transition: none;
   }
 }
@@ -2849,10 +2889,12 @@ body:has(.minimap.on) .hello {
 .night :is(.st-list button small, .st-note) {
   color: #9aa5bb;
 }
-.night .hud button {
+.night .hud button,
+.night .hud a {
   color: #c4ccdc;
 }
-.night .hud button:hover {
+.night .hud button:hover,
+.night .hud a:hover {
   color: #f1f4f9;
 }
 .night .tip span,
@@ -2888,7 +2930,7 @@ body:has(.minimap.on) .hello {
 }
 /* the keyboard's ring on the dark glass: pale indigo, the panels' --accent's lighter kin (the rings above are dark, for
    the pale glass, and were not seen on this one) */
-.night :is(.hud button, .settings-btn, .settings button, .now button, .hl-x, .hl-ok):focus-visible {
+.night :is(.hud button, .hud a, .settings-btn, .settings button, .now button, .hl-x, .hl-ok):focus-visible {
   outline-color: #a5b4fc;
 }
 

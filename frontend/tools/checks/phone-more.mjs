@@ -491,14 +491,14 @@ export default [
       await press(p, "#more-btn");
       let m = await is(m => m.open && m.items.every(i => i.seen));
       await p.picture(p.out("phone-menu.png"));
-      // (the search the nearest to the button, the editor the furthest)
+      // (the search the nearest to the button, the management page the furthest)
       const byHeight = [...m.items].sort((a, b) => b.y - a.y).map(i => i.text);
       r.opens =
         m.open &&
         m.said === "true" &&
         m.items.every(i => i.seen && i.over && i.h >= 36) &&
         byHeight[0] === "Поиск" &&
-        byHeight.join() === "Поиск,Логи,Админ";
+        byHeight.join() === "Поиск,Логи,Админ,Управление";
       await p.press("Escape", "Escape", 27);
       r.escape = !(await is(m => !m.open)).open;
       await press(p, "#more-btn");

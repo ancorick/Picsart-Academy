@@ -1,6 +1,6 @@
-// The buttons at the bottom: the floors, the turn, the zoom, the panels. The logs and the editor are a signed-in admin's;
-// on a phone they sit in a menu over "⋯", the search with them (with no admin there is no menu, the search is in the row).
-// Nothing here leads to the page where one signs in: its address is /admin.
+// The buttons at the bottom: the floors, the turn, the zoom, the panels. The logs, the editor and the
+// management page are a signed-in admin's; on a phone they sit in a menu over "⋯", the search with them (with no admin
+// there is no menu, the search is in the row). Nobody signed in is led to the page where one signs in: its address is /admin.
 // It stands before every panel in Shell: a panel chosen in the menu grows out of its item there, so the menu's own way
 // back must have begun (it keeps the item on the screen) when the panel looks where its button is.
 import type { MouseEvent } from "react";
@@ -15,7 +15,7 @@ const MENU = { from: () => buttonOf("more"), when: isPhone };
 
 /** After the item's own press: a panel it opened has taken the menu's place already. */
 function chosen(e: MouseEvent): void {
-  if (office().panel === "more" && e.target instanceof Element && e.target.closest("button")) shutPanel("swap");
+  if (office().panel === "more" && e.target instanceof Element && e.target.closest("button, a")) shutPanel("swap");
 }
 
 export function Hud() {
@@ -97,7 +97,7 @@ export function Hud() {
             id="more-btn"
             aria-expanded={menu}
             aria-controls="more-menu"
-            aria-label="Ещё: поиск, логи, админ"
+            aria-label="Ещё: поиск, логи, админ, управление"
             onClick={() => togglePanel("more")}
           >
             ⋯
@@ -131,6 +131,9 @@ export function Hud() {
               >
                 Админ
               </button>
+              <a className="dot" href="admin/" title="Люди, курсы, посещаемость, аккаунты">
+                Управление
+              </a>
             </>
           )}
         </div>

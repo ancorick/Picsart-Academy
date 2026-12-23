@@ -15,7 +15,7 @@ export default [
     async run(p, report) {
       await p.ready();
       await sleep(1000);
-      const seen = () => p.eval(`["logs", "admin"].filter(a => document.querySelector(".hud [data-act=" + a + "]")).join() + "|" + !document.getElementById("logs").hidden + "|" + !!document.querySelector(".hud a")`),
+      const seen = () => p.eval(`["logs", "admin"].filter(a => document.querySelector(".hud [data-act=" + a + "]")).join() + "|" + !document.getElementById("logs").hidden + "|" + !!document.querySelector('.hud a[href="admin/"]')`),
         tell = how =>
           p.eval(`(() => { const k = "office-admin-token@" + new URLSearchParams(location.search).get("backend"); localStorage.${how}; dispatchEvent(new StorageEvent("storage", { key: k })); return 1; })()`),
         r = { guest: await seen() };
@@ -26,8 +26,8 @@ export default [
       await tell("removeItem(k)");
       r.out = await p.waitFor(seen, v => v === "|false|false", 5000);
       report(
-        "the logs and the editor have buttons for a signed-in admin only; signed out, open logs are shut",
-        r.guest === "|false|false" && r.admin === "logs,admin|false|false" && r.open === "logs,admin|true|false" && r.out === "|false|false",
+        "the logs, the editor and the management page have buttons for a signed-in admin only; signed out, open logs are shut",
+        r.guest === "|false|false" && r.admin === "logs,admin|false|true" && r.open === "logs,admin|true|true" && r.out === "|false|false",
         r,
       );
     },
