@@ -1,4 +1,4 @@
-import type { Person, Say } from "../../../events/api/types";
+import type { Say } from "../../../events/api/types";
 
 /** How long a line still stays: "1 ч 59 мин". */
 export function left(until: string, now = Date.now()): string {
@@ -15,8 +15,14 @@ export function sayNote(s: Say, done?: string): string {
 
 export const lower = (s: string): string => s.trim().toLowerCase();
 
+/** Whose line it may be: one of the staff, or a teacher out of their table (no role: null). */
+export interface Named {
+  readonly id: string;
+  readonly name: string;
+  readonly role: string | null;
+}
 /** What is typed narrows the list; somebody's whole name leaves it whole, to pick another. */
-export function matches(people: readonly Person[], typed: string): readonly Person[] {
+export function matches(people: readonly Named[], typed: string): readonly Named[] {
   const t = lower(typed);
   if (!t || people.some(p => p.name.toLowerCase() === t)) return people;
   return people.filter(p => p.name.toLowerCase().includes(t));

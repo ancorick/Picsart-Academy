@@ -180,5 +180,3 @@ export function lesson(room: string, group: string, teacher: string, more: Parti
   return { room, group, teacher, roomType: "", kind: "", from: 600, to: 660, once: false, ...more };
 }
 export const lessonsOf = (...all: Lesson[]): Map<string, Lesson> => new Map(all.map((l) => [l.room, l]));
-/** the resident's place, tiles */
-export const SOFA = [33.308, 25.241] as const;

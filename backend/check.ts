@@ -4,6 +4,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AccountRole, DayLesson } from "./lib/types.ts";
+import { loginOf } from "./lib/office/join.ts";
+import { fitting } from "./lib/office/teachers.ts";
 import { createViewers, type Seen } from "./lib/viewers.ts";
 import { startService, startSource } from "./tools/made-up.ts";
 
@@ -107,8 +109,8 @@ try {
   );
   const staff = await call("POST", "/api/people", { name: "Anna HR", kind: "staff", role: "hr", floor: 2 }, A);
   ok("add staff", staff.status === 201);
-  const teachers = (await call<Named[]>("GET", "/api/people?kind=teacher", undefined, A)).body ?? [];
-  ok("teachers from the schedule", teachers.length > 10, `${teachers.length}`);
+  const teachers = (await call<Named[]>("GET", "/api/people?kind=teacher", undefined, A)).body;
+  ok("nobody is taken from the schedule", teachers?.length === 0, `${teachers?.length}`);
   const office = (await call<Office>("GET", "/api/office?date=2026-11-26")).body;
   ok("office staff", !!office?.staff.some(p => p.name === "Anna HR" && p.roleLabel === "HR"));
   const courses = (await call<Course[]>("GET", "/api/courses?all=1", undefined, A)).body ?? [];
@@ -123,8 +125,8 @@ try {
   const st = await call("POST", `/api/courses/${g}/students`, { name: "Student One" }, A);
   ok("enroll a new student", st.status === 201);
   const name = today.teacher.trim().split(/\s+/).join(" "),
-    tp = teachers.find(p => p.name === name);
-  if (!tp) throw new Error(`${name} is not among the people`);
+    tp = (await call<Named>("POST", "/api/people", { name, kind: "teacher" }, A)).body;
+  if (!tp) throw new Error(`${name} was not added`);
   ok(
     "teacher account",
     (
@@ -136,6 +138,11 @@ try {
       )
     ).status === 201,
   );
+  // (of the table of teachers: on the map at once; taken off it, for what comes below counts who is there)
+  const onMap = (await call<{ characters: { id: string; teacher: boolean }[] }>("GET", "/api/characters", undefined, A)).body
+    ?.characters;
+  ok("a teacher with an account is on the map", onMap?.length === 1 && onMap[0]?.teacher === true, JSON.stringify(onMap));
+  await call("DELETE", `/api/characters/${onMap?.[0]?.id}`, undefined, A);
   const T =
     (await call<Login>("POST", "/api/auth/login", { login: "teach1", password: "teacher-pw-1" })).body?.token ?? "";
   const mine = (await call<Course[]>("GET", "/api/courses?all=1", undefined, T)).body ?? [];
@@ -356,18 +363,6 @@ try {
       (await turn({ role: "hr" })) === "hr" &&
       (await turn({ active: true })) === "hr",
   );
-  // the schedule's teachers: named there, so neither renamed nor deleted here; the rest of them may be changed
-  const [named] = (await call<Named[]>("GET", "/api/people?kind=teacher", undefined, A)).body ?? [];
-  const theirs = `/api/people/${named?.id}`;
-  const status = async (method: string, body?: unknown) => (await call(method, theirs, body, A)).status;
-  ok(
-    "a teacher of the schedule keeps the name and the kind, and stays",
-    (await status("PATCH", { name: "Other Name" })) === 400 &&
-      (await status("PATCH", { kind: "staff" })) === 400 &&
-      (await status("DELETE")) === 400 &&
-      (await status("PATCH", { name: named?.name, kind: "teacher", floor: 2, note: "x", active: false })) === 200 &&
-      (await status("PATCH", { active: true })) === 200,
-  );
   await turn({ role: "cleaner" });
   const cleaners = await call<Named[]>("GET", `/api/people?q=${encodeURIComponent("уборщик")}`, undefined, A);
   ok("found by the role's name", cleaners.body?.length === 1);
@@ -434,6 +429,47 @@ try {
     (await call("POST", "/api/member/logout", undefined, in2.body?.token)).status === 200 &&
       (await seenBy(in2.body?.token)).status === 401 &&
       (await seenBy(M)).status === 200,
+  );
+  const person = (await call<Named>("POST", "/api/people", { name: "Вера Учительница", kind: "teacher" }, A)).body,
+    [tFirst = "", ...tRest] = person?.name.split(" ") ?? [],
+    tLast = tRest.join(" "),
+    made = (
+      await call<{ id: string }>(
+        "POST",
+        "/api/accounts",
+        { login: "by.name", password: "secret-88", role: "teacher", personId: person?.id },
+        A,
+      )
+    ).body,
+    tea = (await memberIn(tFirst, tLast, "secret-88")).body?.token,
+    panel = (await call<{ token: string }>("POST", "/api/member/panel", undefined, tea)).body?.token;
+  ok(
+    "member: a teacher's account opens the map by their name, and the panel from there, as a teacher only",
+    !!panel &&
+      (await call("GET", "/api/courses", undefined, panel)).status === 200 &&
+      (await call("GET", "/api/accounts", undefined, panel)).status === 403 &&
+      (await call("GET", "/api/characters", undefined, panel)).status === 403 &&
+      (await call("POST", "/api/member/panel", undefined, M)).status === 403,
+  );
+  await call("PATCH", `/api/accounts/${made?.id}`, { password: "secret-99" }, A);
+  ok(
+    "member: a teacher's new password is one for both, the old sessions are over",
+    (await seenBy(tea)).status === 401 &&
+      (await call("GET", "/api/auth/me", undefined, panel)).status === 401 &&
+      (await memberIn(tFirst, tLast, "secret-99")).status === 200,
+  );
+  await call("PATCH", `/api/accounts/${made?.id}`, { active: false }, A);
+  ok(
+    "member: a teacher's account switched off opens the panel no more",
+    (await call("POST", "/api/member/panel", undefined, (await memberIn(tFirst, tLast, "secret-99")).body?.token)).status === 403,
+  );
+  const listed = async () =>
+    (await call<{ first: string }[]>("GET", "/api/members", undefined, A)).body?.some(m => m.first === tFirst);
+  const doubled = await listed();
+  await call("DELETE", `/api/accounts/${made?.id}`, undefined, A);
+  ok(
+    "member: a teacher is listed once, with the panel's accounts; deleted there, gone from the map too",
+    doubled === false && (await listed()) === false && (await memberIn(tFirst, tLast, "secret-99")).status === 401,
   );
   for (let k = 0; k < 8; k++) await memberIn("Лев", "Громов", "wrong");
   ok(
@@ -514,20 +550,37 @@ try {
     (await get<{ characters: { id: string; name: string; wear: string[] }[] }>("/api/character/all")).body.characters;
   ok(
     "character: on everybody's map only when let in, the surname by its letter",
-    JSON.stringify(await map()) === JSON.stringify([{ id: c1?.id, name: "Арам П.", wear: aram.wear }]),
+    JSON.stringify(await map()) === JSON.stringify([{ id: c1?.id, name: "Арам П.", wear: aram.wear, teacher: false }]),
   );
-  const known = (await call<{ id: string }>("POST", "/api/people", { name: "Гоар Учитель", kind: "teacher" }, A)).body,
-    teacher = await apply({ first: "ГОАР", last: "Учитель", wear: [] });
+  // (in the table of teachers, but it is another account's person: no teacher, told of as any other)
+  const teacher = await apply({ first: "ГОАР", last: "Учитель", wear: [] });
   await call("PATCH", `/api/characters/${teacher?.id}`, { status: "approved" }, A);
   ok(
-    "character: a teacher's is told of by the whole name, the map has them already",
-    (await map()).some(c => c.id === teacher?.id && c.name === "ГОАР Учитель"),
+    "character: only the name of a teacher, on another's account: told of by a letter",
+    (await map()).some(c => c.id === teacher?.id && c.name === "ГОАР У."),
   );
-  await call("DELETE", `/api/people/${known?.id}`, undefined, A);
   await call("DELETE", `/api/character/${teacher?.id}`, undefined, M);
   await call("PATCH", `/api/characters/${c1?.id}`, { wear: ["cap:red"] }, A);
   const dressed = await own(c1);
   ok("character: dressed by an admin", dressed?.wear.join() === "cap:red" && dressed.status === "approved");
+  const angel = { ...aram, wear: ["hoodie:red", "wings:white", "halo:gold"] },
+    raf = (await signUp("Rafayel", "Zakharyan", "1234")).body?.token,
+    rafs = await apply(angel, raf),
+    namesake = await apply({ ...angel, first: "Rafayel", last: "Zakharyan" });
+  ok(
+    "character: the wings and the halo are for one account, not for one who only takes the name",
+    rafs?.wear.join() === angel.wear.join() && namesake?.wear.join() === "hoodie:red",
+  );
+  await call("PATCH", `/api/characters/${namesake?.id}`, { wear: ["wings:gold"] }, A);
+  const worn = async (wear: string[]) => (await change(namesake, { ...aram, wear })).body?.wear.join();
+  ok(
+    "character: given by an admin they stay, taken off they are not put on again",
+    (await worn(["cap:red", "wings:gold", "halo:gold"])) === "cap:red,wings:gold" &&
+      (await worn(["cap:red"])) === "cap:red" &&
+      (await worn(["cap:red", "wings:gold"])) === "cap:red",
+  );
+  await call("DELETE", `/api/character/${rafs?.id}`, undefined, raf);
+  await call("DELETE", `/api/character/${namesake?.id}`, undefined, M);
   const resend = async (c: object, of: Character | null) => (await change(of, c)).body?.status;
   ok("character: dressed anew stays in", (await resend({ ...aram, wear: [] }, c1)) === "approved");
   ok("character: another name waits again", (await resend({ ...aram, first: "Нарек" }, c1)) === "pending");
@@ -607,6 +660,96 @@ try {
     (await call("DELETE", `/api/members/${him?.id}`, undefined, A)).status === 200 &&
       (await memberIn("Чужой", "Человек", "new-one")).status === 401 &&
       !(await all2())?.characters.some(c => c.id === his?.id),
+  );
+
+  // the teachers' names out of the schedule; who is a teacher on the map is told by them only
+  interface Teacher {
+    key: string;
+    name: string;
+    fits: boolean;
+    account: boolean;
+    onMap: boolean;
+  }
+  const table = async () => (await call<Teacher[]>("GET", "/api/teachers", undefined, A)).body ?? [];
+  const goar = async () => (await table()).find(t => t.name === "Гоар Учитель");
+  ok(
+    "teachers: in the table out of the schedule, an admin's only",
+    (await goar())?.fits === true &&
+      (await goar())?.account === false &&
+      (await table()).every(t => t.name !== "Students") &&
+      (await call("GET", "/api/teachers")).status === 401 &&
+      (await call("GET", "/api/teachers", undefined, T2)).status === 403,
+  );
+  const putOn = (first: string, last: string, token = A) =>
+    call<{ characters: { id: string; teacher: boolean; status: string }[] }>("POST", "/api/members", { first, last, password: "1234" }, token);
+  const gold = (await putOn("гоар", "УЧИТЕЛЬ")).body?.characters[0],
+    plainOne = (await putOn("Простой", "Человек")).body?.characters[0];
+  type Shown = { characters: { id: string; name: string; teacher: boolean }[] };
+  const shown = async (id?: string) => (await get<Shown>("/api/character/all")).body.characters.find(c => c.id === id);
+  ok(
+    "teachers: put on the map by hand, let in at once; the name in the table makes a teacher, another does not",
+    gold?.teacher === true &&
+      gold.status === "approved" &&
+      plainOne?.teacher === false &&
+      (await shown(gold.id))?.teacher === true &&
+      (await shown(gold.id))?.name === "гоар УЧИТЕЛЬ" &&
+      (await shown(plainOne.id))?.teacher === false &&
+      (await goar())?.onMap === true,
+  );
+  ok(
+    "teachers: the same name twice is refused, a stranger puts nobody",
+    (await putOn("Гоар", "Учитель")).status === 409 && (await putOn("Кто", "Угодно", T2)).status === 403,
+  );
+  const plainIn = (await memberIn("Простой", "Человек", "1234")).body?.token,
+    posing = (await call<{ teacher: boolean }>("POST", "/api/character", { first: "Гоар", last: "Учитель", wear: [] }, plainIn)).body;
+  ok("teachers: another's account under a teacher's name is no teacher", posing?.teacher === false);
+  const fits = (await goar())?.key ?? "";
+  const toMap = (key: string, token = A) => call("POST", `/api/teachers/${encodeURIComponent(key)}/map`, undefined, token);
+  await call("DELETE", `/api/characters/${gold?.id}`, undefined, A);
+  const offMap = (await goar())?.onMap;
+  ok(
+    "teachers: one with an account and nobody on the map is put there, once",
+    offMap === false &&
+      (await toMap(fits, T2)).status === 403 &&
+      (await toMap("никого такого")).status === 404 &&
+      (await toMap(fits)).status === 200 &&
+      (await toMap(fits)).status === 200 &&
+      (await get<Shown>("/api/character/all")).body.characters.filter(c => c.teacher && c.name === "гоар УЧИТЕЛЬ").length === 1,
+  );
+  const free = (await table()).find(t => !t.account);
+  ok("teachers: without an account: a password is needed first", !!free && (await toMap(free.key)).status === 409);
+  const login = { login: "of.table", password: "secret-88", role: "teacher", name: free?.name };
+  ok(
+    "teachers: a panel's account out of the table is on the map at once",
+    (await call("POST", "/api/accounts", login, A)).status === 201 &&
+      (await get<Shown>("/api/character/all")).body.characters.some(c => c.teacher && c.name === free?.name),
+  );
+  ok("teachers: one who fits is not deleted", (await call("DELETE", `/api/teachers/${encodeURIComponent(fits)}`, undefined, A)).status === 400);
+  // (by a made-up schedule and day: lib/office/teachers.ts)
+  const lessons = (teacher: string, from: string, to: string, more = {}) => ({
+    ...{ _id: teacher, roomName: "R", roomType: "Classroom", studentEmployment: "Lesson", group: "G", teacher },
+    ...{ startDate: `${from}T10:00:00Z`, endDate: `${to}T12:00:00Z`, repeatDays: ["Mon"], isOneTime: false, ...more },
+  });
+  const fit = fitting(
+    [
+      lessons("Whole", "2026-09-01", "2027-06-01"),
+      lessons(" Two  Weeks", "2026-12-01", "2027-01-05"),
+      lessons("Two Weeks ", "2026-12-21", "2027-01-05", { group: "H" }),
+      lessons("New Here", "2027-02-01", "2027-06-01"),
+      lessons("Long Gone", "2021-01-01", "2022-02-01"),
+      lessons("Last Was Monday", "2026-01-01", "2026-12-25"),
+      lessons("No Course", "2026-01-01", "2027-06-01", { group: " " }),
+      lessons("Once Ahead", "2026-12-23", "2026-12-23", { isOneTime: true, repeatDays: [] }),
+      lessons("Once Before", "2026-12-22", "2026-12-22", { isOneTime: true, repeatDays: [] }),
+      lessons("Students", "2026-01-01", "2027-06-01"),
+    ],
+    "2026-12-23",
+  );
+  ok(
+    "teachers: everyone with a group's lesson today or ahead, for however long",
+    JSON.stringify(fit.map(t => [t.name, t.courses.join()])) ===
+      JSON.stringify([["Whole", "G"], ["Two Weeks", "G,H"], ["New Here", "G"], ["Once Ahead", "G"]]),
+    JSON.stringify(fit),
   );
 
   // the map's viewers (lib/viewers.ts): two pages of an allowed site get each other's point and how many they are; one
@@ -694,6 +837,63 @@ try {
         )
       ).some(Boolean),
   );
+
+  // new teachers come by themselves (lib/office/join.ts): a service with a password for them, from the schedule to the map
+  const dir2 = mkdtempSync(join(tmpdir(), "sched-")),
+    source2 = await startSource();
+  const auto = await startService(import.meta.dirname, {
+    SOURCE_URL: source2.url,
+    DATA_DIR: dir2,
+    ADMIN_PASSWORD: "check-admin-pw",
+    REFRESH_TOKEN: "check-token",
+    CRON_SECRET: "check-timer",
+    TEACHER_PASSWORD: "check-teacher",
+  });
+  try {
+    const ask = async <T>(method: string, path: string, body?: unknown, token?: string) => {
+      const r = await fetch(`http://127.0.0.1:${auto.port}${path}`, {
+        method,
+        headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: r.status, body: (await r.json()) as T };
+    };
+    const admin = (await ask<Login>("POST", "/api/auth/login", { login: "admin", password: "check-admin-pw" })).body.token,
+      rows = async () => (await ask<Teacher[]>("GET", "/api/teachers", undefined, admin)).body,
+      accounts = async () => (await ask<{ id: string; login: string; name: string }[]>("GET", "/api/accounts", undefined, admin)).body,
+      golden = async () => (await ask<Shown>("GET", "/api/character/all")).body.characters.filter(c => c.teacher).map(c => c.name),
+      again = () => ask("POST", "/api/refresh", undefined, "check-timer");
+    const was = await rows();
+    ok(
+      "new teachers: all of the first schedule are in, but for one whose name no account may have",
+      was.length > 20 && was.every(t => t.fits && t.onMap !== /\d/.test(t.name)) && (await golden()).join() === "Гоар Учитель",
+      JSON.stringify(was.filter(t => t.onMap)),
+    );
+    ok("new teachers: a login of their name in latin letters", (await accounts()).some(a => a.login === "goar.uchitel"));
+    source2.mode = "grown";
+    ok("new teachers: the host's timer is let in, a stranger is not", (await again()).status === 200 && (await ask("POST", "/api/refresh")).status === 401);
+    const comer = await ask<{ characters: { teacher: boolean }[] }>("POST", "/api/member/login", {
+      ...{ first: "Newcomer", last: "Teacher", password: "check-teacher" },
+    });
+    ok(
+      "new teachers: one new in the schedule has an account and is on the map, a teacher",
+      (await golden()).sort().join() === "Newcomer Teacher,Гоар Учитель" && comer.status === 200 && comer.body.characters[0]?.teacher === true,
+    );
+    const made = await accounts();
+    await again();
+    ok("new teachers: once each", (await accounts()).length === made.length && (await golden()).length === 2);
+    await ask("DELETE", `/api/accounts/${made.find(a => a.login === "newcomer.teacher")?.id}`, undefined, admin);
+    source2.mode = "good";
+    await again();
+    source2.mode = "grown";
+    await again();
+    ok("new teachers: one an admin deleted is not made again", (await golden()).join() === "Гоар Учитель", auto.log().slice(-300));
+  } finally {
+    await auto.stop();
+    source2.close();
+    rmSync(dir2, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+  ok("new teachers: logins", loginOf("Гоар Щукина-Ли", new Set(["goar.schukina.li"])) === "goar.schukina.li2" && loginOf("Գոհար", new Set()) === "teacher");
 } finally {
   await service.stop();
   source.close();

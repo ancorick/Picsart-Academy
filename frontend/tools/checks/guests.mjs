@@ -139,7 +139,7 @@ const crowd = (name, size) => ({
     await p.picture(p.out(`${name}-near.png`));
   },
 });
-/** A teacher of the schedule makes themselves: they are one on the map, their own and everybody's. */
+/** A teacher of the schedule is not on the map till they make themselves; then they are there once, on everybody's. */
 const teacher = {
   name: "a teacher's own person",
   sites: ["new"],
@@ -157,9 +157,10 @@ const teacher = {
             open: !!q("#wardrobe")?.open,
           };
         })()`),
-      one = (o, wear, me) => o.named.length === 1 && o.named[0].teacher && o.named[0].me === me && o.named[0].wear === wear;
-    const was = await p.waitFor(here, o => o.named.length, WAIT);
-    // on another device: on this map the schedule's one is dressed so
+      one = (o, wear, me) => o.named.length === 1 && o.named[0].me === me && o.named[0].wear === wear;
+    const was = await here();
+    report("a teacher of the schedule is nobody on the map by themselves", !was.named.length && was.all > 20, was);
+    // on another device
     const { token, member } = await them.sign("Давид", "Акопян"),
       made = await (
         await fetch(`${them.base}/api/character`, {
@@ -170,21 +171,55 @@ const teacher = {
       ).json();
     await them.admin("PATCH", `/characters/${made.id}`, { status: "approved" });
     let v = await p.waitFor(here, o => one(o, "cap:red", false), 65_000);
-    report("a teacher's own person: on others' maps they are one, dressed as they chose", !!v && one(v, "cap:red", false) && v.all === was.all, { was, v: v ?? (await here()) });
+    report("a teacher's own person: on others' maps they are one, dressed as they chose", !!v && one(v, "cap:red", false), { was, v: v ?? (await here()) });
     // signed in to here, and saved once more
     await p.eval(`localStorage.setItem(${JSON.stringify(`office-member@${them.base}`)}, ${JSON.stringify(JSON.stringify({ token, ...member }))}); 1`);
     await p.open();
     await p.ready();
     v = await p.waitFor(here, o => one(o, "cap:red", true), WAIT);
-    report("a teacher's own person: signed in they are it, and there is one", !!v && one(v, "cap:red", true) && v.all === was.all, v ?? (await here()));
+    report("a teacher's own person: signed in they are it, and there is one", !!v && one(v, "cap:red", true), v ?? (await here()));
     await p.eval(`document.querySelector("#settings-btn").click(); document.querySelector("[data-open=me]").click(); 1`);
     await p.waitFor(here, o => o.open, WAIT);
     await p.eval(`document.querySelector(".wd-save").click(); 1`);
     v = await p.waitFor(here, o => !o.open, WAIT);
     await sleep(2500);
     v = await here();
-    report("a teacher's own person: saved again there is still one", one(v, "cap:red", true) && v.all === was.all, v);
+    report("a teacher's own person: saved again there is still one", one(v, "cap:red", true), v);
     await p.picture(p.out("a teacher's own person.png"));
   },
 };
-export default [teacher, crowd("a crowd of persons"), crowd("a crowd of persons on a phone", { w: 390, h: 844, mobile: true }), guests("other people's persons"), guests("other people's persons on a phone", { w: 390, h: 844, mobile: true })];
+/** Put on the map by an admin: whose name the table of teachers has is golden there, anybody else is as any other. */
+const golden = (name, size) => ({
+  name,
+  size,
+  sites: ["new"],
+  service: true,
+  url: "&guest",
+  before: SOON,
+  async run(p, report) {
+    await p.ready();
+    const them = await devices(p),
+      here = () => p.json(`[...__office.worlds.values()].flatMap(w => w.robots).concat(__office.flyers).filter(r => r.me || r.key.includes("visitor-")).map(r => [r.name, r.teacher, r.me].join()).sort()`),
+      put = (first, last) => them.admin("POST", "/members", { first, last, password: "1234" });
+    await put("Ани", "Саргсян");
+    await put("Простой", "Человек");
+    const want = ["Ани Саргсян,true,false", "Простой Ч.,false,false"].join("; ");
+    let v = await p.waitFor(here, o => o.join("; ") === want, WAIT);
+    report(`${name}: the one of the table is a teacher, the other is not`, v?.join("; ") === want, v ?? (await here()));
+    await sleep(1500);
+    await p.picture(p.out(`${name}.png`));
+    // signed in as the teacher: their own person is golden too
+    const { token, member } = await (
+      await fetch(`${them.base}/api/member/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ first: "Ани", last: "Саргсян", password: "1234" }) })
+    ).json();
+    await p.eval(`localStorage.setItem(${JSON.stringify(`office-member@${them.base}`)}, ${JSON.stringify(JSON.stringify({ token, ...member }))}); 1`);
+    await p.open();
+    await p.ready();
+    v = await p.waitFor(here, o => o.includes("Ани Саргсян,true,true"), WAIT);
+    report(`${name}: signed in they are the same one, a teacher still`, v?.length === 2, v ?? (await here()));
+    await p.eval(`(() => { const r = [...__office.worlds.values()].flatMap(w => w.robots).find(r => r.me); return 1; })()`);
+    await sleep(1500);
+    await p.picture(p.out(`${name}-own.png`));
+  },
+});
+export default [golden("a golden name"), golden("a golden name on a phone", { w: 390, h: 844, dpr: 2, mobile: true }), teacher, crowd("a crowd of persons"), crowd("a crowd of persons on a phone", { w: 390, h: 844, mobile: true }), guests("other people's persons"), guests("other people's persons on a phone", { w: 390, h: 844, mobile: true })];

@@ -116,10 +116,10 @@ export function settleAt(w: World, p: Soul, at: Spot): void {
   if (p.sitAt) p.now.way = facing(at);
   p.now.pose = poseOf(p);
 }
-/** Standing before a class, or a resident at their place, they turn round to it side by side; others stay as they came. */
+/** Standing before a class, they turn round to it side by side; others stay as they came. */
 export function turnRound(p: Soul): void {
   const at = p.place;
-  if (p.moving || !at || !(at.front || at.stay)) return;
+  if (p.moving || !at || !at.front) return;
   const by = near(facing(at) - p.now.way);
   if (by) p.now.way = near(p.now.way + Math.max(-STAND_TURN, Math.min(STAND_TURN, by)));
 }
@@ -137,7 +137,7 @@ export function put(w: World, f: FloorState, p: Soul, at: Spot): void {
   b.s = 0;
   p.room = at.room;
   settleAt(w, p, at);
-  if (at.front || at.stay) b.way = facing(at);
+  if (at.front) b.way = facing(at);
   if (p.lesson) p.wait = p.lessonTeacher ? between(w.rng, PAUSE) : 2;
   snap(p);
 }

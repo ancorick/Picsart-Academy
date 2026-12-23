@@ -39,7 +39,7 @@ export function MembersList({ visit }: { visit: number }) {
           {members?.map(m => (
             <tr key={m.id}>
               <td>
-                <b>{nameOf(m)}</b>
+                <b>{nameOf(m)}</b> {m.teacher && <span className="tag gold">учитель</span>}
               </td>
               <td>{m.characters}</td>
               <td>{when.format(new Date(m.createdAt))}</td>

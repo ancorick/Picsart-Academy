@@ -3,7 +3,7 @@
 import { describe, expect, test } from "vitest";
 import type { FloorNo } from "../config/types";
 import { fixtureFloor } from "./fixtures";
-import { DOOR, SOFA, Watch, floorOf, lesson, lessonsOf } from "./fixtures/watch";
+import { DOOR, Watch, floorOf, lesson, lessonsOf } from "./fixtures/watch";
 import { createOfficeSim } from "./office";
 import { stairsEnd } from "./stairs";
 import { type Lesson, type LifeEvent, type OfficeSim, type Person, POSE, type SimOptions } from "./types";
@@ -18,8 +18,8 @@ function alive(o: Partial<SimOptions> = {}, before?: (sim: OfficeSim) => void): 
 }
 const roomOf = (sim: OfficeSim, p: Person): string => (p.now.floor && sim.floors[p.now.floor].L.byId.get(p.room)?.name) || "";
 const rests = (p: Person): boolean => !p.moving && !p.gone && p.now.floor !== 0;
-const who = (sim: OfficeSim, id: string, born: FloorNo = 1): Person => sim.people.find((p) => p.id === id && p.born === born)!;
-const names = (n1: string[], n2: string[]) => ({ 1: { names: n1 }, 2: { names: n2 } });
+/** teachers by the service's table, on the map */
+const made = (...list: string[]) => list.map((person) => ({ id: person, person, wear: [], teacher: true }));
 function heard(sim: OfficeSim, p: () => Person | null | undefined): string[] {
   const said: string[] = [];
   sim.onEvent((n: FloorNo, e: LifeEvent) => void (e.who === p() && said.push(`${n} ${e.type} ${e.from} > ${e.to} ${e.why}`)));
@@ -29,53 +29,24 @@ function heard(sim: OfficeSim, p: () => Person | null | undefined): string[] {
 describe("the people", () => {
   const sim = make();
   test("as many as there were, each on their floor", () => {
-    expect(sim.people.length).toBe(103);
+    expect(sim.people.length).toBe(90);
     expect(sim.people.map((p) => p.uid)).toEqual(sim.people.map((_, k) => k));
-    for (const [n, all, teachers, workers] of [[1, 55, 8, 4], [2, 48, 5, 3]] as const) {
+    for (const [n, all, workers] of [[1, 47, 4], [2, 43, 3]] as const) {
       const { robots } = sim.floors[n];
-      expect([robots.length, robots.filter((p) => p.teacher).length, robots.filter((p) => p.worker).length]).toEqual([all, teachers, workers]);
+      expect([robots.length, robots.filter((p) => p.worker).length]).toEqual([all, workers]);
     }
   });
-  test("the teachers are dressed, as at every visit; nobody else is", () => {
-    for (const p of sim.people) expect(p.wear.length > 0, p.id).toBe(p.teacher);
-    expect(who(sim, "teacher-2", 2).wear).toEqual(["denim-jacket:sky", "curls:white"]);
+  test("nobody is dressed but by a visitor, or by the page's address", () => {
+    for (const p of sim.people) expect(p.wear, p.id).toEqual([]);
     expect(make({ wearAll: ["cap:red"] }).people.every((p) => p.wear.join() === "cap:red")).toBe(true);
   });
-  test("a teacher's clothes fit the name they are shown by, whoever gives the lesson", () => {
-    const s = make(),
-      hers = (p: Person) => p.wear.some((w) => /^(skirt|heart|wings|bangs):|:(pink|rose)$/.test(w)),
-      t = who(s, "teacher-8");
-    expect(hers(t)).toBe(false);
-    const all = (name: string) => Array.from({ length: 8 }, (_, k) => `${name} ${k}`);
-    s.setTeachers(names(all("Hayk"), []));
-    expect(t.person).toMatch(/^Hayk/);
-    expect(hers(t)).toBe(false);
-    s.setTeachers(names(all("Tamara"), []));
-    expect(t.person).toMatch(/^Tamara/);
-    expect(hers(t)).toBe(true);
-    // a lesson of somebody not on the map: one of them, or a student, bears that name for it
-    const rooms = [...new Set(s.floors[1].L.rooms.map((r) => r.name))].slice(0, 11);
-    s.setLessons(lessonsOf(...rooms.map((r, k) => lesson(r, `G${k}`, `Armen ${k}`, { expected: 1 }))));
-    s.step();
-    const leads = s.people.filter((p) => p.lessonTeacher);
-    expect(leads.length).toBeGreaterThanOrEqual(rooms.length);
-    expect(leads.some((p) => !p.teacher)).toBe(true);
-    for (const p of leads) expect([p.person.slice(0, 5), p.wear.length > 0, hers(p)], p.id).toEqual(["Armen", true, false]);
-    s.setLessons(lessonsOf());
-    s.step();
-    for (const p of s.people) expect(p.wear.length > 0, p.id).toBe(p.teacher);
-    expect(hers(t)).toBe(true);
-  });
-  test("the office's staff and the resident by the sofa are there from the start", () => {
+  test("the office's staff are there from the start", () => {
     const staff = sim.people.filter((p) => p.staff);
-    expect(staff.map((p) => p.person).sort()).toEqual(["Rafayel Zakharyan", "Администратор", "Координатор", "Менеджер по обучению", "Методист"].sort());
-    const { now } = staff.find((p) => p.post)!;
-    expect(Math.hypot(now.i - SOFA[0], now.j - SOFA[1])).toBeLessThan(0.05);
-    expect(Math.abs(now.way)).toBeLessThan(1e-9);
+    expect(staff.map((p) => p.person).sort()).toEqual(["Администратор", "Координатор", "Менеджер по обучению", "Методист"].sort());
   });
   test("the group of a lesson is the same as on the old site", () => {
     const s = make();
-    // (Rafayel's one is no student any more: as the old site, which had its staff by then)
+    // (the staff are no students: as the old site, which had its staff by then)
     s.setLessons(lessonsOf(lesson("Ada Lovelace", "PA-1", "", { expected: 5 })));
     s.step();
     const group = s.floors[1].live.get("Ada Lovelace")!.students.map((p) => p.id),
@@ -104,7 +75,7 @@ describe("an hour without lessons", () => {
       if (p.sitAt) sit++;
       if (p.moving) walk++;
     }
-    for (const n of [1, 2] as const) drift = Math.max(drift, Math.abs(sim.floors[n].robots.length - (n === 1 ? 55 : 48)));
+    for (const n of [1, 2] as const) drift = Math.max(drift, Math.abs(sim.floors[n].robots.length - (n === 1 ? 47 : 43)));
   });
   test("nobody teleports, walks through a wall or a thing, or takes another's place", () => expect(watch.faults).toEqual([]));
   test("they sit, stand and walk as much as they did", () => {
@@ -117,11 +88,7 @@ describe("an hour without lessons", () => {
   });
   test("some take the stairs, and the floors stay about as full", () => {
     expect(trips).toBeGreaterThan(10);
-    expect(drift).toBeLessThanOrEqual(6);
-  });
-  test("the resident never left", () => {
-    const p = sim.people.find((q) => q.post)!;
-    expect(Math.hypot(p.now.i - SOFA[0], p.now.j - SOFA[1])).toBeLessThan(0.05);
+    expect(drift).toBeLessThanOrEqual(8);
   });
 });
 
@@ -137,8 +104,8 @@ describe("lessons", () => {
     for (const room of on.keys()) {
       const l = at(room);
       expect(l.students.length, room).toBe(on.get(room)!.expected);
-      expect(l.teacher?.person, room).toBe(on.get(room)!.teacher);
-      expect([...l.students, l.teacher!].filter((p) => roomOf(sim, p) !== room), room).toEqual([]);
+      expect(l.teacher, room).toBe(null);
+      expect([...l.students].filter((p) => roomOf(sim, p) !== room), room).toEqual([]);
       expect(l.students.filter((p) => p.moving), room).toEqual([]);
     }
     // nobody else stops in a room with a lesson, whatever the schedule is asked again
@@ -152,7 +119,7 @@ describe("lessons", () => {
       }
     });
     expect([...on.keys()].map((room) => at(room).students.map((p) => p.uid).join())).toEqual(before);
-    const were = [...on.keys()].map((room) => [room, [...at(room).students, at(room).teacher!]] as const);
+    const were = [...on.keys()].map((room) => [room, [...at(room).students]] as const);
     sim.setLessons(new Map());
     watch.run(30);
     for (const [room, people] of were) expect(people.filter((p) => rests(p) && roomOf(sim, p) === room && !p.staff && p.why === "lesson"), room).toEqual([]);
@@ -178,7 +145,7 @@ describe("lessons", () => {
     sim.seen();
     const l = sim.floors[1].live.get("Ada Lovelace")!;
     expect([l.students.length, l.absent.length]).toEqual([6, 2]);
-    for (const p of [...l.students, l.teacher!]) expect([rests(p), roomOf(sim, p)]).toEqual([true, "Ada Lovelace"]);
+    for (const p of l.students) expect([rests(p), roomOf(sim, p)]).toEqual([true, "Ada Lovelace"]);
     for (const p of l.absent) expect([p.gone, p.now.pose]).toEqual([true, POSE.out]);
     for (const p of sim.people) if (p.lesson === null && !p.gone) expect(roomOf(sim, p)).not.toBe("Ada Lovelace");
   });
@@ -238,67 +205,40 @@ describe("lessons", () => {
   });
 });
 
-describe("teachers", () => {
-  const { sim, watch } = alive({}, (s) => s.setTeachers(names(["Vardan Grigoryan", "Ann A", "Bob B"], ["Cat C", "Dan D"])));
-  const named = (name: string): Person[] => sim.people.filter((p) => p.person === name);
-  test("go where they like between lessons: over many rooms, the classrooms and the other floor too, whoever a room is named after", () => {
-    const vardan = named("Vardan Grigoryan")[0]!,
-      his = new Set<string>(),
-      all = new Set<string>();
-    let over = 0;
-    watch.run(3600, () => {
-      for (const p of sim.people) {
-        if (!p.teacher || !rests(p)) continue;
-        const room = roomOf(sim, p);
-        if (p === vardan) his.add(room);
-        all.add(room);
-        if (p.of !== p.born) over++;
-      }
-    });
-    expect(his.size).toBeGreaterThan(5);
-    expect(all.has("Ada Lovelace")).toBe(true);
-    expect(over).toBeGreaterThan(0);
-    expect(watch.faults).toEqual([]);
-  });
+describe("teachers, made by visitors", () => {
   test("go to the other floor for a lesson of theirs and are free after it, the name on one person all the way", () => {
-    const [p] = named("Cat C") as [Person];
-    const once = (): void => {
-      if (named("Cat C").length !== 1) watch.faults.push("the name is on " + named("Cat C").length);
-    };
-    sim.setLessons(lessonsOf(lesson("Ada Lovelace", "PA-1", "Cat C ", { expected: 6 })));
+    const { sim, watch } = alive({}, (s) => s.setGuests(made("Ann A", "Cat C", "Dan D")));
+    const p = sim.people.find((q) => q.guest && q.of === 2)!,
+      once = (): void => {
+        const n = sim.people.filter((q) => q.person === p.person).length;
+        if (n !== 1) watch.faults.push("the name is on " + n);
+      };
+    sim.setLessons(lessonsOf(lesson("Ada Lovelace", "PA-1", `${p.person} `, { expected: 6 })));
     watch.run(80, once);
-    expect([p.of, p.base, p.lesson, p.lessonTeacher, roomOf(sim, p)]).toEqual([1, 2, "Ada Lovelace", true, "Ada Lovelace"]);
+    expect([p.of, p.lesson, p.lessonTeacher, roomOf(sim, p)]).toEqual([1, "Ada Lovelace", true, "Ada Lovelace"]);
     // (walks about in front of the class)
     const seen = new Set<string>();
     watch.run(200, () => (once(), rests(p) && seen.add(`${p.now.i},${p.now.j}`)));
     expect(seen.size).toBeGreaterThan(2);
     sim.setLessons(new Map());
-    watch.run(300, once);
-    expect([p.lesson, p.lessonTeacher, p.base]).toEqual([null, false, 2]);
-    // a new list: who is still wanted keeps the name
-    sim.setTeachers(names(["Ann A", "Eve E"], ["Cat C"]));
-    expect(named("Cat C")).toEqual([p]);
-    expect(named("Eve E").length).toBe(1);
-    expect(named("Dan D").length + named("Bob B").length).toBe(0);
-    expect(watch.run(60).faults).toEqual([]);
+    watch.run(60, once);
+    expect([p.lesson, p.lessonTeacher]).toEqual([null, false]);
+    expect(watch.faults).toEqual([]);
   });
 });
 
 describe("staff", () => {
-  test("those of the list are people of their floor, those struck off it are plain again; the resident walks to a new post", () => {
+  test("those of the list are people of their floor, those struck off it are plain again", () => {
     const { sim, watch } = alive();
     const was = new Set(sim.people.filter((p) => p.staff).map((p) => p.uid));
-    sim.setStaff([{ id: "7", name: "Анна", role: "Куратор", floor: 2 }, { id: "8", name: "Rafayel Zakharyan", role: "CEO", floor: 1 }]);
+    sim.setStaff([{ id: "7", name: "Анна", role: "Куратор", floor: 2 }]);
     const staff = sim.people.filter((p) => p.staff);
-    expect(staff.length).toBe(5);
+    expect(staff.length).toBe(4);
     expect(staff.find((p) => p.staff!.id === "7")).toMatchObject({ person: "Анна", of: 2, staff: { role: "Куратор" } });
-    expect(sim.people.filter((p) => p.person === "Rafayel Zakharyan").length).toBe(1);
     for (const p of sim.people) if (was.has(p.uid) && !p.staff) expect(p.person).toMatch(/^(Student|Студент)/);
     sim.setStaff([]);
     watch.run(60);
-    const p = sim.people.find((q) => q.post)!;
-    expect([p.person, rests(p)]).toEqual(["Rafayel Zakharyan", true]);
-    expect(Math.hypot(p.now.i - SOFA[0], p.now.j - SOFA[1])).toBeLessThan(0.05);
+    expect(sim.people.filter((p) => p.staff).length).toBe(4);
     expect(watch.faults).toEqual([]);
   });
 });
@@ -384,7 +324,7 @@ describe("the visitor", () => {
     const { sim, watch } = alive();
     const said = heard(sim, () => sim.me());
     const p = sim.putMe({ person: "Ann Lee", wear: ["cap:red"] }, true);
-    expect([p.uid, p.id, p.me, p.now.i, p.now.j, p.color]).toEqual([103, "me", true, ...DOOR, "#6366f1"]);
+    expect([p.uid, p.id, p.me, p.now.i, p.now.j, p.color]).toEqual([90, "me", true, ...DOOR, "#6366f1"]);
     expect(sim.people.at(-1)).toBe(p);
     expect(said).toEqual(["1 in  > Hall "]);
     const { wear } = p;
@@ -401,7 +341,7 @@ describe("the visitor", () => {
     expect(places.size).toBeGreaterThan(4);
     expect(watch.faults).toEqual([]);
     sim.removeMe();
-    expect([sim.me(), sim.people.length]).toEqual([null, 103]);
+    expect([sim.me(), sim.people.length]).toEqual([null, 90]);
     expect(sim.floors[1].robots.concat(sim.floors[2].robots, sim.flyers).some((q) => q.me)).toBe(false);
     expect(watch.run(60).faults).toEqual([]);
   });
@@ -437,7 +377,7 @@ describe("the visitor", () => {
     expect(guests(sim)).toEqual(["Ann L.", "new"]);
     expect(new Set(sim.people.map((p) => p.uid)).size).toBe(sim.people.length);
     sim.setGuests([]);
-    expect(sim.people.length).toBe(103);
+    expect(sim.people.length).toBe(90);
     expect(watch.run(60).faults).toEqual([]);
   });
   test("one's own and another's change places where they stand", () => {
@@ -481,16 +421,30 @@ test("the same seed and the same commands are the same life; another seed is ano
   expect(life(3)).not.toBe(life(4));
 });
 
+test("no teachers of the office's own: nobody stands in for one, who made themselves under the name gives the lesson once", () => {
+  const { sim, watch } = alive({}, (s) => s.setLessons(new Map([["Ada Lovelace", lesson("Ada Lovelace", "G", "Ann Lee")]])));
+  watch.run(5);
+  expect(sim.people.some((p) => p.lessonTeacher || p.id.startsWith("teacher") || p.person === "Ann Lee")).toBe(false);
+  expect(sim.floors[1].live.get("Ada Lovelace")!.teacher).toBe(null);
+  // (under the name only, and not in the table: no teacher)
+  sim.setGuests([{ id: "a", person: "Ann Lee", wear: [] }]);
+  watch.run(60);
+  expect(sim.floors[1].live.get("Ada Lovelace")!.teacher).toBe(null);
+  sim.setGuests([{ id: "a", person: "Ann Lee", wear: [], teacher: true }]);
+  watch.run(60);
+  const named = sim.people.filter((p) => p.person === "Ann Lee");
+  expect([named.length, named[0]?.guest, named[0]?.lessonTeacher]).toEqual([1, "a", true]);
+});
 test("the crowd three times over", () => {
   const { sim, watch } = alive({ times: 3 });
-  expect(sim.people.length).toBe(309);
+  expect(sim.people.length).toBe(270);
   // (the copies begin on the spots of those they copy, and there are more people than places to stand apart)
   watch.run(120);
   expect(watch.faults.filter((s) => !s.includes("in one place"))).toEqual([]);
 });
 
 describe("a working day of four hours, everything at once", () => {
-  const { sim } = alive({ seed: 7 }, (s) => s.setTeachers(names(["Vardan Grigoryan", "Ann A", "Bob B"], ["Cat C", "Dan D"])));
+  const { sim } = alive({ seed: 7 }, (s) => s.setGuests(made("Vardan Grigoryan", "Ann A", "Bob B", "Cat C", "Dan D")));
   const took: number[] = [];
   const inner = sim.step.bind(sim);
   const timed: OfficeSim = Object.create(sim, { step: { value: () => { const t = performance.now(); inner(); took.push(performance.now() - t); } } }) as OfficeSim;
@@ -517,10 +471,10 @@ describe("a working day of four hours, everything at once", () => {
   w.run(400);
   test("not one fault in 144 000 steps", () => {
     expect(w.faults).toEqual([]);
-    expect(sim.people.length).toBe(103);
+    expect(sim.people.length).toBe(95);
   });
   test("when all is over everybody is free and in the building", () => {
-    expect(sim.people.filter((p) => p.gone || p.absent || p.lesson !== null || p.lessonTeacher)).toEqual([]);
+    expect(sim.people.filter((p) => (p.gone || p.absent) !== p.yields || p.lesson !== null || p.lessonTeacher)).toEqual([]);
   });
   test("a step takes less than 0.3 ms (95 of 100)", () => {
     took.sort((a, b) => a - b);
@@ -530,7 +484,7 @@ describe("a working day of four hours, everything at once", () => {
 
 describe("the nameless go as the real ones come", () => {
   const many = (n: number) => Array.from({ length: n }, (_, k) => ({ id: `g${k}`, person: `G ${k}`, wear: [] }));
-  const nameless = (sim: OfficeSim): Person[] => sim.people.filter((p) => !p.teacher && !p.staff && !p.worker && !p.me && !p.guest);
+  const nameless = (sim: OfficeSim): Person[] => sim.people.filter((p) => !p.staff && !p.worker && !p.me && !p.guest);
   const inside = (sim: OfficeSim): number => nameless(sim).filter((p) => !p.gone).length;
   test("nobody real: all of them; before anybody looks one is not there for each real one", () => {
     const all = inside(make());
@@ -570,51 +524,34 @@ describe("the nameless go as the real ones come", () => {
     // (one of the staff more is still found)
     sim.setStaff(["a", "b", "c", "d", "e", "f"].map((id) => ({ id, name: id, role: "", floor: 1 })));
     expect(watch.run(60).faults).toEqual([]);
-    expect(sim.people.filter((p) => p.staff && !p.gone).length).toBe(7);
+    expect(sim.people.filter((p) => p.staff && !p.gone).length).toBe(6);
   });
 });
 
+test("a teacher by the table is known for one, and no more once the table says otherwise", () => {
+  const { sim } = alive(),
+    one = (teacher?: boolean) => [{ id: "a", person: "Ann Lee", wear: [], teacher }];
+  sim.setGuests(one(true));
+  sim.step();
+  const p = sim.people.find((q) => q.guest === "a")!;
+  expect(p.teacher).toBe(true);
+  sim.setGuests(one());
+  expect(p.teacher).toBe(false);
+  expect(sim.putMe(one(true)[0]!, true)).toBe(p);
+  expect(p.teacher).toBe(true);
+  expect(sim.people.filter((q) => q.teacher).length).toBe(1);
+});
 describe("a teacher who made themselves on the map is there once", () => {
-  const ann = (id: string, wear: string[]) => ({ id, person: "Ann  lee", wear });
+  const ann = (id: string, wear: string[]) => ({ id, person: "Ann  lee", wear, teacher: true });
   const called = (sim: OfficeSim): Person[] => sim.people.filter((p) => p.person.toLowerCase().replace(/\s+/g, " ") === "ann lee");
-  const count = make().people.length;
-  test("the schedule's one puts on what they chose, gives the lessons, and is as before when it is deleted", () => {
-    const { sim, watch } = alive({}, (s) => s.setTeachers(names(["Ann Lee", "Bob B"], [])));
-    const teacher = called(sim)[0]!,
-      [was, color, at] = [teacher.wear.join(), teacher.color, { ...teacher.now }];
-    const me = sim.putMe(ann("a", ["cap:red"]), true);
-    expect([me === teacher, me.me, me.wear, me.now, sim.people.length]).toEqual([true, true, ["cap:red"], at, count]);
-    sim.setLessons(lessonsOf(lesson("Ada Lovelace", "A", "Ann Lee", { expected: 5 })));
-    expect(watch.run(60).faults).toEqual([]);
-    expect(sim.floors[1].live.get("Ada Lovelace")!.teacher).toBe(me);
-    expect([called(sim).length, me.wear]).toEqual([1, ["cap:red"]]);
-    // (another of the account's gone by now: they are as any other's)
-    sim.freeMe();
-    sim.setGuests([ann("a", ["cap:blue"])]);
-    expect([sim.me(), teacher.guest, teacher.wear, teacher.color]).toEqual([null, "a", ["cap:blue"], color]);
-    sim.setGuests([]);
-    expect([teacher.guest, teacher.wear.join(), teacher.color, sim.people.length]).toEqual(["", was, color, count]);
-  });
-  test("the names come later, and change", () => {
-    const { sim, watch } = alive({}, (s) => {
-      s.putMe(ann("a", ["cap:red"]), false);
-      s.setGuests([{ id: "b", person: "Bob B", wear: [] }]);
-    });
-    expect(sim.people.length).toBe(count + 2);
-    sim.setTeachers(names(["Ann Lee"], ["Bob B"]));
-    expect([sim.people.length, called(sim).length, sim.me()!.teacher, sim.me()!.wear]).toEqual([count, 1, true, ["cap:red"]]);
-    sim.setTeachers(names(["Cat C"], ["Bob B"]));
-    expect([sim.people.length, called(sim).length, sim.me()!.teacher]).toEqual([count + 1, 1, false]);
-    expect(watch.run(60).faults).toEqual([]);
-  });
-  test("one the plan has no teacher for gives their lesson themselves", () => {
+  test("gives their lesson themselves", () => {
     const { sim, watch } = alive({}, (s) => s.putMe(ann("a", []), false));
     sim.setLessons(lessonsOf(lesson("Ada Lovelace", "A", "Ann Lee", { expected: 5 })));
     watch.run(60);
     expect([sim.floors[1].live.get("Ada Lovelace")!.teacher, called(sim).length]).toEqual([sim.me(), 1]);
     sim.removeMe();
     expect(watch.run(60).faults).toEqual([]);
-    expect(sim.floors[1].live.get("Ada Lovelace")!.teacher).not.toBe(null);
+    expect(sim.floors[1].live.get("Ada Lovelace")!.teacher).toBe(null);
   });
   test("one of the staff too", () => {
     const { sim } = alive({}, (s) => s.setStaff([{ id: "7", name: "Ann Lee", role: "Куратор", floor: 2 }]));

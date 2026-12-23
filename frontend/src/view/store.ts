@@ -46,7 +46,9 @@ export interface OfficeState {
   others: readonly Other[];
   /** a new person waits for an admin; null: not known */
   approval: boolean | null;
-  /** an admin of the office is signed in here: the logs and the editor are theirs (app/signedIn.ts) */
+  /** an admin or a teacher is signed in here: the logs and the page "Управление" are theirs (app/signedIn.ts) */
+  staff: boolean;
+  /** an admin: the editor is theirs */
   admin: boolean;
   panel: Panel | null;
   lessons: boolean;
@@ -92,6 +94,7 @@ export const useOffice = create<OfficeState>()(() => ({
   mine: null,
   approval: null,
   others: [],
+  staff: false,
   admin: false,
   panel: null,
   lessons: false,

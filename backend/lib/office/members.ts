@@ -1,6 +1,7 @@
 // The visitors' accounts on the map: a name, a surname and a password, made by anybody. What an account has is the
 // characters made in it (characters.ts), the same on whatever device it is signed in to. It is no account of the panel's
-// (accounts.ts): those are an admin's to give, and nothing here opens the panel.
+// (accounts.ts): those are an admin's to give. A teacher's is made with their account of the panel and tied to it: signed
+// in on the map, they are given a session of the panel too. The two have one password.
 // There is no address to write to: a password forgotten, an admin gives a new one.
 import { randomBytes, randomUUID } from "node:crypto";
 import express from "express";
@@ -13,6 +14,7 @@ import type { Office } from "./context.ts";
 import { Bad, bodyOf, clean, listOf, param, run, stamp, textOf } from "./input.ts";
 import type { Body } from "./input.ts";
 import { limit } from "./limit.ts";
+import { nameKey } from "./teachers.ts";
 
 /** signed in, one stays so: a year */
 const DAYS = 365,
@@ -30,22 +32,22 @@ const DAYS = 365,
   KEYS_MAX = 20;
 const json = express.json({ limit: "8kb" });
 
-/** Two names are the same one whatever the case, the spaces and the dots over ё. */
-const keyOf = (first: string, last: string): string =>
-  `${first} ${last}`.normalize("NFC").toLowerCase().replaceAll("ё", "е");
+/** As it is compared (teachers.ts). */
+export const keyOf = (first: string, last: string): string =>
+  nameKey(`${first} ${last}`);
 function passOf(v: unknown): string {
   const pw = textOf(v);
   if (pw.length < PASS_MIN || pw.length > PASS_MAX) throw new Bad(`Пароль: не короче ${PASS_MIN} символов`);
   return pw;
 }
 
-export function membersRoutes(r: Router, { db, q, rights: { who, admin, member } }: Office): void {
+export function membersRoutes(r: Router, { db, q, auth, rights: { who, admin, member } }: Office): void {
   const came = limit(MANY, MANY_MS),
     wrong = limit(WRONG, WRONG_MS);
   const seen = async (m: MemberRow) => {
     const all = await q.charactersOf.all(m.id);
     return {
-      member: { id: m.id, first: m.first, last: m.last },
+      member: { id: m.id, first: m.first, last: m.last, teacher: !!m.account_id },
       characters: all.filter(c => c.status !== "removed").map(out),
       /** those an admin deleted, by their ids */
       removed: all.filter(c => c.status === "removed").map(c => c.id),
@@ -87,10 +89,11 @@ export function membersRoutes(r: Router, { db, q, rights: { who, admin, member }
         name_key: keyOf(first, last),
         pass: hashPassword(pass),
         created_at: stamp(),
+        account_id: null,
       };
       try {
         const token = await db.tx(async () => {
-          await q.addMember.run(m.id, m.first, m.last, m.name_key, m.pass, m.created_at);
+          await q.addMember.run(m.id, m.first, m.last, m.name_key, m.pass, m.created_at, m.account_id);
           return open(m, b);
         });
         res.status(201).json({ token, ...(await seen(m)) });
@@ -137,6 +140,17 @@ export function membersRoutes(r: Router, { db, q, rights: { who, admin, member }
     }),
   );
 
+  r.post(
+    "/member/panel",
+    member,
+    run(async (req, res) => {
+      const { account_id } = req.member,
+        a = account_id ? await q.account.get(account_id) : undefined;
+      if (!a?.active || a.role !== "teacher") throw new Bad("Это не аккаунт учителя", 403);
+      res.json(await auth.open(a));
+    }),
+  );
+
   // ---------- the admin's page ----------
   r.get(
     "/members",
@@ -147,6 +161,32 @@ export function membersRoutes(r: Router, { db, q, rights: { who, admin, member }
       res.json(all.map(({ created_at, ...m }) => ({ ...m, createdAt: created_at })));
     }),
   );
+  // somebody put on the map by hand: an account and its person, let in at once. A teacher or not is not asked here: that
+  // is told by the name (teachers.ts), and the answer says what it came to.
+  r.post(
+    "/members",
+    who,
+    admin,
+    json,
+    run(async (req, res) => {
+      const b = bodyOf(req),
+        first = nameOf(b.first, "Имя"),
+        last = nameOf(b.last, "Фамилия"),
+        pass = hashPassword(passOf(b.password)),
+        id = randomUUID(),
+        t = stamp();
+      try {
+        await db.tx(async () => {
+          await q.addMember.run(id, first, last, keyOf(first, last), pass, t, null);
+          await q.addCharacter.run(randomUUID(), id, first, last, "[]", "approved", t, t);
+        });
+      } catch (e) {
+        if (isTwice(e)) throw new Bad("Аккаунт с таким именем уже есть", 409);
+        throw e;
+      }
+      res.status(201).json(await seen((await q.member.get(id))!));
+    }),
+  );
   r.patch(
     "/members/:id",
     who,
@@ -154,10 +194,15 @@ export function membersRoutes(r: Router, { db, q, rights: { who, admin, member }
     json,
     run(async (req, res) => {
       const m = await known(param(req, "id")),
-        pass = hashPassword(passOf(bodyOf(req).password));
+        pw = passOf(bodyOf(req).password),
+        pass = hashPassword(pw);
+      if (m.account_id && pw.length < 8) throw new Bad("Пароль учителя: не короче 8 символов");
       await db.tx(async () => {
         await q.setMemberPass.run(pass, m.id);
         await q.dropMemberSessions.run(m.id); // (whoever knew the old one is out)
+        if (!m.account_id) return;
+        await q.setPass.run(pass, m.account_id);
+        await q.dropOtherSessions.run(m.account_id, "");
       });
       res.json({ ok: true });
     }),

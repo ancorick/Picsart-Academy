@@ -1,8 +1,9 @@
 // The people the site's visitors made: one's own, at most one here, and those of the others, let in by the office's
-// service. They live as anybody, only no lesson, post or trip to one takes them. Added while people look they come in at
+// service. They live as anybody, only no lesson takes them but
+// one they give: the schedule's teacher is whoever made themselves under that name (lessons.ts). Added while people look they come in at
 // the main door, the others' one after another; before that they are somewhere inside.
-// A teacher of the schedule or one of the staff who made themselves is not there twice: the office's one of that name puts
-// on what they chose, and lives on as before, lessons and all.
+// One of the staff who made themselves is not there twice: the office's one of that name puts on what they chose, and
+// lives on as before.
 import { GUEST_COLOR, ME_COLOR } from "../config/people";
 import { FLOORS } from "../config/types";
 import { nameKey } from "../config/words";
@@ -28,16 +29,17 @@ function freeUid({ people }: World): number {
 }
 function dress(w: World, p: Soul, own: Own): void {
   const { person, wear } = own;
-  if (p.own?.person === person && p.wear.join() === wear.join()) return;
+  if (p.own?.person === person && p.teacher === !!own.teacher && p.wear.join() === wear.join()) return;
   p.own = { ...own, wear: [...wear] };
+  p.teacher = !!own.teacher;
   if (isVisitors(p)) p.person = p.plain = person;
   p.wear = p.own.wear;
   w.version++;
 }
 const paint = (p: Soul): void => void (p.color = p.me ? ME_COLOR : isVisitors(p) ? GUEST_COLOR : p.hue);
 
-/** The name the office itself has for them; a resident at their post is nobody's to dress. */
-const officeName = (p: Soul): string => nameKey(p.post ? "" : p.staff ? p.staff.name : p.teacher ? p.realName : "");
+/** The name the office itself has for them. */
+const officeName = (p: Soul): string => nameKey(p.staff?.name ?? "");
 /** The office's own one of this name, nobody's yet. */
 function sameName(w: World, person: string): Soul | undefined {
   const key = nameKey(person);
@@ -55,6 +57,7 @@ function release(w: World, p: Soul): void {
   p.me = false;
   p.guest = "";
   p.own = null;
+  p.teacher = false;
   paint(p);
   rename(p);
   w.version++;

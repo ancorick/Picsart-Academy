@@ -1,10 +1,10 @@
 import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
-import type { Meta, Person } from "../../../events/api/types";
-import { lower, matches, stepMark } from "./say";
+import type { Meta } from "../../../events/api/types";
+import { lower, matches, type Named, stepMark } from "./say";
 
 interface Props {
   readonly value: string;
-  readonly people: readonly Person[];
+  readonly people: readonly Named[];
   readonly roles: Meta["roles"];
   /** the names whose line is on the map now, in small letters */
   readonly showing: ReadonlySet<string>;
@@ -118,7 +118,7 @@ export function NameCombo({ value, people, roles, showing, onType, onPick, onLea
             >
               <span className="combo-name">{p.name}</span>
               {showing.has(p.name.toLowerCase()) && <i className="combo-dot" title="Надпись сейчас на карте" />}
-              <small>{p.kind === "staff" ? roles[p.role] || "Персонал" : "Учитель"}</small>
+              <small>{p.role === null ? "Учитель" : roles[p.role] || "Персонал"}</small>
             </li>
           ))}
         {open && !list.length && <li className="combo-none">Никого с таким именем</li>}

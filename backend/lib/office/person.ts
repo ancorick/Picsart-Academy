@@ -20,9 +20,6 @@ export const personOut = (p: PersonRow) => ({
   updatedAt: p.updated_at,
 });
 
-/** A teacher the schedule names: their groups are found by that name, and a deleted one would come back with the next copy. */
-export const ofSchedule = (p: PersonRow): boolean => p.source === "classrooms";
-
 export type PersonData = Pick<PersonRow, "name" | "kind" | "role" | "floor" | "email" | "note" | "active">;
 const isKind = (v: unknown): v is PersonKind => typeof v === "string" && Object.hasOwn(KINDS, v);
 /** A person out of a request; what it does not say stays as it was. */

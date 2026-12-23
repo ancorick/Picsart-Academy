@@ -4,7 +4,7 @@ import type { Router } from "express";
 import type { Office } from "./context.ts";
 import { Bad, bodyOf, clean, param, run, str } from "./input.ts";
 import { roleLabel } from "./names.ts";
-import { ofSchedule, personOut, readPerson } from "./person.ts";
+import { personOut, readPerson } from "./person.ts";
 
 export function peopleRoutes(r: Router, { q, people, rights: { who, admin } }: Office): void {
   r.get(
@@ -42,8 +42,6 @@ export function peopleRoutes(r: Router, { q, people, rights: { who, admin } }: O
       const was = await q.person.get(param(req, "id"));
       if (!was) throw new Bad("Нет такого человека", 404);
       const p = readPerson(bodyOf(req), was);
-      if (ofSchedule(was) && ((p.name !== was.name && p.name !== was.external_id) || p.kind !== was.kind))
-        throw new Bad("Учитель из расписания Академии: имя и тип меняются только там");
       res.json(personOut(await people.update(was.id, p)));
     }),
   );
@@ -54,7 +52,6 @@ export function peopleRoutes(r: Router, { q, people, rights: { who, admin } }: O
     run(async (req, res) => {
       const was = await q.person.get(param(req, "id"));
       if (!was) throw new Bad("Нет такого человека", 404);
-      if (ofSchedule(was)) throw new Bad("Учителя из расписания Академии нельзя удалить, можно только убрать с места");
       await q.dropPerson.run(was.id);
       res.json({ ok: true });
     }),

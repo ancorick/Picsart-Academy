@@ -104,6 +104,13 @@ export const WEAR: readonly Thing[] = [
   { id: "star", name: "Звезда на антенне", on: "above", over: 110, colors: ["gold", "red", "sky", "black", "white"], rare: 0.6 },
 ];
 
+/** Things of one account's only; on anybody else an admin puts them. The service holds to it: backend/lib/office/characters.ts. */
+const RESERVED: readonly string[] = ["wings", "halo"],
+  RESERVED_FOR = "rafayel zakharyan";
+/** Is it there for them in the wardrobe: by the account's name, and by what their person has on already. */
+export const isOffered = (id: string, account: string, has: readonly string[]): boolean =>
+  !RESERVED.includes(id) || account.toLowerCase() === RESERVED_FOR || has.some((w) => w.split(":")[0] === id);
+
 /** The colours by name: what it is called (of a thing: «Худи, красный»), and its shade. */
 export const COLORS: Readonly<Record<ColorId, readonly [name: string, shade: string]>> = {
   black: ["чёрный", "#2a2a30"],
@@ -338,6 +345,8 @@ export function teacherLook(floor: number, id: string, name: string): readonly s
   let look = lookOf(`${floor}/${id}`, from);
   // (nobody teaches in trousers alone: dealt again until there is a top)
   for (let k = 1; k < 50 && !hasTop(look); k++) look = lookOf(`${floor}/${id}+${k}`, from);
+  // (dealt as ever, then taken off: the others' looks stay as they were)
+  look = look.filter((w) => isOffered(w.split(":")[0]!, name, []));
   dealt.set(key, look);
   return look;
 }

@@ -5,9 +5,9 @@ import { makeOnce } from "../once";
 import { api } from "../session";
 import { tellIn, told } from "../tell";
 import { PersonForm } from "./PersonForm";
-import { draftOf, inputOf, ofSchedule, roleName } from "./person";
+import { draftOf, inputOf, roleName } from "./person";
 
-const SOURCE: Readonly<Record<string, string>> = { manual: "вручную", classrooms: "из расписания", api: "по API" };
+const SOURCE: Readonly<Record<string, string>> = { manual: "вручную", api: "по API" };
 const SEARCH_MS = 250;
 
 export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
@@ -80,7 +80,6 @@ export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
         >
           <option value="">Все</option>
           <option value="staff">Персонал</option>
-          <option value="teacher">Учителя</option>
           <option value="student">Студенты</option>
         </select>
         <input
@@ -111,7 +110,6 @@ export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
       <PersonForm
         hidden={!form.open}
         title={form.person ? `Изменить: ${form.person.name}` : "Новый человек"}
-        fixed={ofSchedule(form.person)}
         draft={form.draft}
         meta={meta}
         error={form.error}
@@ -148,15 +146,10 @@ export function PeopleTab({ visit, meta }: { visit: number; meta: Meta }) {
                 </button>{" "}
                 <button type="button" className="ghost small" onClick={() => openForm(p)}>
                   Изменить
+                </button>{" "}
+                <button type="button" className="danger small" onClick={() => drop(p)}>
+                  Удалить
                 </button>
-                {!ofSchedule(p) && (
-                  <>
-                    {" "}
-                    <button type="button" className="danger small" onClick={() => drop(p)}>
-                      Удалить
-                    </button>
-                  </>
-                )}
               </td>
             </tr>
           ))}

@@ -1,13 +1,12 @@
 // What the office says of itself, brought to the map: the schedule (at the start and every five minutes), the office's
 // numbers of the day shown, the staff on site and the lines the teachers wrote (today's again every minute). All of it
-// goes into the store for the panels; the lessons on at the moment shown, the teachers' names and the staff go to the
+// goes into the store for the panels; the lessons on at the moment shown and the staff go to the
 // sim, which sends its people there.
 // Nobody answers: the office lives on without lessons, as it was. The office's service asleep: it answers when it has
 // woken, up to a minute and a half later, and the people walk to the lessons then.
 import { dayOf, liveLessons, type ScheduleItem } from "../config/schedule";
 import { askDay, knownDay, loadSchedule, type OfficeNews, type OfficeStaff } from "../events/schedule";
 import { countOf, type DayNumbers } from "../sim/lessonsNow";
-import { teachersOf } from "../sim/roster";
 import type { Lesson, StaffMember } from "../sim/types";
 import { theOffice } from "../view/session";
 import { office, setOffice, useOffice, type GroupNumbers } from "../view/store";
@@ -50,7 +49,7 @@ const sameLines = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string
 
 /** After startSession(). The function given back ends it. */
 export function startLessons(): () => void {
-  const { sim, floors } = theOffice(),
+  const { sim } = theOffice(),
     shownAt = (): Date => office().moment ?? new Date();
   let over = false,
     staff: ReturnType<typeof staffOf> = [],
@@ -88,12 +87,10 @@ export function startLessons(): () => void {
       const { items } = await loadSchedule();
       if (over) return;
       setOffice({ schedule: items });
-      sim.setTeachers(teachersOf(items, dayOf(new Date()), floors));
     } catch {
       /* no schedule: the office goes on as it was, asked again in five minutes */
     }
     if (over) return;
-    // (after the teachers: one of the office's own people may be among them, then they are not there twice)
     sim.setStaff(staff);
     show();
     ask();

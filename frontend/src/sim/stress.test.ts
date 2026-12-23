@@ -26,7 +26,7 @@ class Rules {
     readonly sim: OfficeSim,
     readonly watch: Watch,
   ) {
-    this.count = sim.people.length;
+    this.count = sim.people.filter((p) => !p.guest).length;
   }
   private long(p: Soul, what: string, is: boolean, most: number): void {
     const key = `${p.uid} ${what}`;
@@ -64,11 +64,12 @@ class Rules {
         free = !!f && p.lesson !== null && !p.lessonTeacher && !f.places.shut.has(p.lesson) && f.places.list.some((q) => q.name === p.lesson && q.kind === "desk" && !q.teacher && q.by < 0);
       this.long(p, "stands at a chair", rests && !p.sitAt && p.place?.kind === "desk", 1);
       this.long(p, "has no place", rests && !p.place, 8);
-      this.long(p, "rests at another's lesson", open && rests && !p.post && !!p.place && f.live.has(p.place.name) && p.lesson !== p.place.name, 8);
+      this.long(p, "rests at another's lesson", open && rests && !!p.place && f.live.has(p.place.name) && p.lesson !== p.place.name, 8);
       this.long(p, "stands by a free chair", rests && free && p.lesson === p.place?.name && !p.sitAt, 8);
       this.long(p, "does not come to the lesson", free && p.lesson !== p.place?.name && p.lesson !== room?.name, 60);
       this.long(p, "absent, not out", p.absent && !p.gone, 90);
-      if ((p.me || p.guest) && (p.lesson !== null || p.absent || p.staff || p.called)) this.watch.bad("the visitor was taken", p);
+      // (a lesson of theirs they give: they are the schedule's teacher by their name)
+      if ((p.me || p.guest) && ((p.lesson !== null && !p.lessonTeacher) || p.absent || p.staff || (p.called && !TEACHERS.includes(p.person)))) this.watch.bad("the visitor was taken", p);
       if (p.worker && (p.lesson !== null || p.absent || p.of !== p.born)) this.watch.bad("a worker was taken", p);
       if (p.staff && (p.lesson !== null || p.gone)) this.watch.bad("the staff was taken", p);
     }
@@ -88,7 +89,7 @@ function life(seed: number, turns: number): string[] {
     const expected = one([undefined, 3, 8, 12, 25]);
     on.set(room, lesson(room, `G${roll(9)}`, one(TEACHERS), { from: 600 + k, expected, present: expected && rng() < 0.5 ? roll(expected + 1) : undefined }));
   };
-  const names = (): void => sim.setTeachers({ 1: { names: TEACHERS.slice(0, 1 + roll(3)) }, 2: { names: ["Cat C", "Dan D"] } });
+  const names = (): void => sim.setGuests(TEACHERS.filter((t) => t && rng() < 0.5).map((person) => ({ id: person, person, wear: [], teacher: true })));
   if (seed % 2) names();
   // (a lesson already on as the page opens)
   for (let q = 0; q < seed % 4; q++) begin(one(rooms));

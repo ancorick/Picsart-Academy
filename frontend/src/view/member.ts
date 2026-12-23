@@ -32,7 +32,7 @@ export function readMember(): void {
   const v = kept();
   const whole = [v?.token, v?.id, v?.first, v?.last].every((s) => typeof s === "string" && s);
   token = whole ? String(v?.token) : null;
-  setOffice({ member: whole ? { id: String(v?.id), first: String(v?.first), last: String(v?.last) } : null });
+  setOffice({ member: whole ? { id: String(v?.id), first: String(v?.first), last: String(v?.last), ...(v?.teacher === true ? { teacher: true } : {}) } : null });
 }
 /** One's own person is an account's: till one is signed in the wardrobe is shut. (No service at all: nothing to sign in to.) */
 export const isLocked = (s = office()): boolean => BACKEND !== "" && !s.member;

@@ -1,4 +1,4 @@
-// Who is at which lesson. The same people at every visit: they are dealt by the group's and the teacher's name. Dealt
+// Who is at which lesson. The same people at every visit: they are dealt by the group's name. Dealt
 // anew only when something changed; who is at a lesson stays at it while it is on, whoever comes to the floor meanwhile.
 import { FLOORS, type FloorNo } from "../config/types";
 import { nameKey } from "../config/words";
@@ -7,7 +7,7 @@ import { vanish } from "./flight";
 import { hashString } from "./rng";
 import { stairsEnd } from "./stairs";
 import { type FloorState, RUSH, STUDENTS, type Soul, type Taught, type World } from "./state";
-import { isVisitors, mayTravel, otherFloor, rename, shift, stop } from "./state";
+import { isVisitors, mayTravel, otherFloor, shift, stop } from "./state";
 import { toStairs } from "./turn";
 import type { Lesson } from "./types";
 import { put } from "./walk";
@@ -51,20 +51,13 @@ function attendNone(w: World, p: Soul): void {
   p.leaving = true;
   p.lesson = null;
   p.wait = w.rng() * 2;
-  lead(p, null);
-}
-/** Gives the lesson (by its teacher's name), or no longer. */
-function lead(p: Soul, l: Lesson | null): void {
-  p.lessonTeacher = !!l;
-  p.lead = l ? clean(l.teacher) : "";
-  rename(p);
+  p.lessonTeacher = false;
 }
 
-/** The teacher of that name: the schedule has more of them than the plan has teachers, one of the others may have made
- * themselves on the map. */
-const goesBy = (p: Soul, name: string): boolean => (p.teacher ? p.realName === name : isVisitors(p) && nameKey(p.person) === nameKey(name));
+/** The teacher of that name: who is on the map under it, and is a teacher by the table of the service. */
+const goesBy = (p: Soul, name: string): boolean => isVisitors(p) && p.teacher && nameKey(p.person) === nameKey(name);
 
-/** A named teacher of the other floor is wanted here: "coming", the one put here at once, or null: not to be had. */
+/** A teacher on the other floor wanted here: "coming", the one put here at once, or null: not to be had. */
 function fetch(w: World, name: string, n: FloorNo): Soul | "coming" | null {
   for (const p of w.flyers) if (p.moves && p.of === n && goesBy(p, name)) return "coming";
   const from = otherFloor(n),
@@ -91,11 +84,7 @@ interface Asked {
 /** Deals a floor's lessons to its people. */
 function deal(w: World, f: FloorState): void {
   const here = w.people.filter((p) => isHere(p, f.n)),
-    students = here.filter((p) => !p.teacher && !p.staff && !p.worker && !isVisitors(p) && !p.yields),
-    teachers = here.filter((p) => p.teacher),
-    // (not one called to the other floor: that lesson waits for them)
-    spare = teachers.filter((p) => !p.called),
-    nameless = spare.filter((p) => !p.realName),
+    students = here.filter((p) => !p.staff && !p.worker && !isVisitors(p) && !p.yields),
     on = new Set([...f.wanted.values()].map(idOf)),
     busy = new Set<Soul>(),
     next = new Map<string, Taught>();
@@ -111,18 +100,9 @@ function deal(w: World, f: FloorState): void {
   for (const [room, lesson] of f.wanted) {
     const id = idOf(lesson),
       name = clean(lesson.teacher),
-      own = name ? here.find((p) => goesBy(p, name) && !busy.has(p)) ?? fetch(w, name, f.n) : null;
-    // the teacher: the one so named, else who gives it already (a student too: no teacher takes over half way), else one
-    // picked by the name, who bears it for the lesson
-    const teacher =
-      own === "coming"
-        ? null
-        : (own ??
-          here.find((p) => p.lessonTeacher && p.lessonId === id && !busy.has(p)) ??
-          pick(nameless, lesson.teacher || room, 1, id)[0] ??
-          pick(spare, lesson.teacher || room, 1, id)[0] ??
-          pick(students, `t:${lesson.teacher}`, 1, id)[0] ??
-          null);
+      // (nobody of that name on the map: the lesson goes on without a teacher)
+      own = name ? here.find((p) => goesBy(p, name) && !busy.has(p)) ?? fetch(w, name, f.n) : null,
+      teacher = own === "coming" ? null : own;
     if (teacher) busy.add(teacher);
     // the group: as many as it has, the first `present` of them here, the rest absent
     const group = pick(students, lesson.group || room, sizeOf(lesson), id),
@@ -166,7 +146,7 @@ function tell(w: World, p: Soul, l: Taught | null, off: Taught | null): void {
     p.wait = w.rng() * 0.5;
     if (p.moving) p.turnBack = true;
   }
-  lead(p, leads ? l.lesson : null);
+  p.lessonTeacher = leads;
 }
 
 /** The lessons as given now, on both floors. */
@@ -214,7 +194,7 @@ export function callOver(w: World): void {
     for (const p of w.people) {
       if (canCome(p) && p.of === n) coming++; // (one of its own, free)
       else if (p.now.floor === 0 && p.hurry && p.moves && p.of === n) coming++;
-      else if (p.called && p.trip && !p.teacher && p.of !== n) coming++;
+      else if (p.called && p.trip && !isVisitors(p) && p.of !== n) coming++;
     }
     const from = w.floors[otherFloor(n)];
     let want = Math.min(CALL_MOST, short - coming);
@@ -224,4 +204,4 @@ export function callOver(w: World): void {
     }
   }
 }
-const canCome = (p: Soul): boolean => !p.teacher && !isVisitors(p) && !p.trip && !p.next && mayTravel(p);
+const canCome = (p: Soul): boolean => !isVisitors(p) && !p.trip && !p.next && mayTravel(p);

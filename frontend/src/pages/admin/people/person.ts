@@ -5,10 +5,6 @@ export interface PersonDraft extends Omit<PersonInput, "floor"> {
   readonly floor: "" | "1" | "2";
 }
 
-/** A teacher of the Academy's schedule: the name and the kind are the schedule's, and they cannot be deleted (the service
- *  refuses it), only taken off their place. */
-export const ofSchedule = (p: Person | null): boolean => p?.source === "classrooms";
-
 /** A role's name, or the kind's for those who are no staff. */
 export const roleName = (p: Person, meta: Meta): string =>
   p.kind === "staff" ? meta.roles[p.role] || p.role : meta.kinds[p.kind];

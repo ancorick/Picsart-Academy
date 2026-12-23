@@ -1,12 +1,18 @@
 import { Fragment, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { fullName } from "../../config/profile";
+import { isOffered } from "../../config/wear";
+import { useOffice } from "../../view/store";
 import { act, inSight } from "./dom";
-import { LOOKS, TABS, draft, openTab, shelfOf, useDraft } from "./draft";
+import { LOOKS, TABS, draft, idOf, openTab, shelfOf, useDraft } from "./draft";
 import { LookTile, ThingTile } from "./Tile";
 
 /** The right of the panel: whole looks, then the things one by one, by tabs. */
 export function Shelf() {
   const tab = useDraft((s) => s.tab),
     round = useDraft((s) => s.round),
+    kept = useDraft((s) => s.kept),
+    account = useOffice((s) => (s.member ? fullName(s.member) : "")),
+    offered = (id: string): boolean => isOffered(id, account, kept?.wear ?? []),
     tabs = useRef<HTMLDivElement>(null),
     shelf = useRef<HTMLDivElement>(null);
   const button = (): HTMLElement | null => tabs.current?.querySelector<HTMLElement>("[aria-selected=true]") ?? null;
@@ -51,12 +57,12 @@ export function Shelf() {
       </div>
       <div className="wd-shelf" id="wd-shelf" role="tabpanel" aria-labelledby={`wd-tab-${tab}`} ref={shelf}>
         {/* (nothing is made before the panel is first opened) */}
-        {round > 0 && tab === "looks" && LOOKS.map(([name, wear]) => <LookTile key={name} name={name} wear={wear} />)}
+        {round > 0 && tab === "looks" && LOOKS.filter(([, wear]) => wear.every((w) => offered(idOf(w)))).map(([name, wear]) => <LookTile key={name} name={name} wear={wear} />)}
         {round > 0 &&
           shelfOf(tab).map(({ heading, things }) => (
             <Fragment key={things[0]?.on}>
               {heading && <h3 className="wd-part">{heading}</h3>}
-              {things.map((t) => (
+              {things.filter((t) => offered(t.id)).map((t) => (
                 <ThingTile key={t.id} t={t} />
               ))}
             </Fragment>

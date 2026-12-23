@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Account, Meta, Person } from "../../../events/api/types";
+import type { Account, Meta, Person, TeacherRow } from "../../../events/api/types";
 import { useLatest } from "../hooks";
 import { api } from "../session";
 import { told } from "../tell";
@@ -9,12 +9,16 @@ import { MembersList } from "./MembersList";
 /** Who signs in to this page. One's own account (`meId`) stands apart: it is neither deleted nor turned off here. */
 export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; meId: string }) {
   const [accounts, setAccounts] = useState<readonly Account[]>([]),
-    [people, setPeople] = useState<readonly Person[]>([]);
+    [people, setPeople] = useState<readonly Person[]>([]),
+    [teachers, setTeachers] = useState<readonly TeacherRow[]>([]);
   const load = useLatest(
-    () => Promise.all([api.accounts(), api.people({ all: true })]),
-    ([list, all]) => {
+    () => Promise.all([api.accounts(), api.people({ kind: "staff", all: true }), api.teachers()]),
+    ([list, staff, table]) => {
       setAccounts(list);
-      setPeople(all.filter(p => p.kind !== "student"));
+      setPeople(staff);
+      // (those who have not one yet)
+      const has = new Set(list.map(a => a.personName || a.name));
+      setTeachers(table.filter(t => !has.has(t.name)));
     },
   );
   useEffect(() => {
@@ -27,7 +31,7 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
   }
   const turn = (a: Account): void => told(api.changeAccount(a.id, { active: !a.active }).then(() => load()));
   function drop(a: Account): void {
-    if (confirm(`Удалить аккаунт ${a.login}?`)) told(api.dropAccount(a.id).then(() => load()));
+    if (confirm(`Удалить аккаунт ${a.login}?${a.role === "teacher" ? " Вход на карту и персонаж учителя тоже исчезнут." : ""}`)) told(api.dropAccount(a.id).then(() => load()));
   }
 
   const own = accounts.find(a => a.id === meId),
@@ -36,8 +40,8 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
     <>
       <div className="card own-account">
         <p>
-          Аккаунт — это логин и пароль учителя или администратора для входа на эту страницу. Аккаунты, которые люди создали
-          себе на карте, — ниже отдельным списком.
+          Аккаунт — это логин и пароль учителя или администратора для входа на эту страницу. Учитель с тем же паролем
+          входит и на карту, по имени и фамилии. Аккаунты, которые люди создали себе на карте, — ниже отдельным списком.
         </p>
         {own && (
           <div className="row">
@@ -50,7 +54,7 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
           </div>
         )}
       </div>
-      <AccountForm people={people} meta={meta} onCreated={load} />
+      <AccountForm people={people} teachers={teachers} meta={meta} onCreated={load} />
       <table className="list">
         <thead>
           <tr>

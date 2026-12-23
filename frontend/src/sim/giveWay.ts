@@ -8,7 +8,7 @@ import { hashString } from "./rng";
 import { type Soul, type World, isVisitors, mayTravel } from "./state";
 import { put } from "./walk";
 
-const isNameless = (p: Soul): boolean => !p.teacher && !p.staff && !p.worker && !isVisitors(p);
+const isNameless = (p: Soul): boolean => !p.staff && !p.worker && !isVisitors(p);
 /** of all the numbers a hash may be the next one */
 const LAST = 2 ** 32;
 const orderOf = (p: Soul): number => hashString(`${p.born}/${p.id}`);

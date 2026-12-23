@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DayLesson } from "../../config/schedule";
 import type { Course, Mark, Meta, Person } from "../../events/api/types";
 import { countText, groupsOfDay, presentField } from "./attendance/mark";
+import { splitName } from "./teachers/name";
 import { draftOf, inputOf, roleName, rolesFor } from "./people/person";
 import { left, matches, sayNote, stepMark } from "./say/say";
 
@@ -140,4 +141,10 @@ describe("people", () => {
     });
     expect(draftOf(null, "staff", meta).role).toBe("director");
   });
+});
+
+it("a name typed whole is the name and the rest", () => {
+  expect(splitName("  Hayk   Darbinyan ")).toEqual({ first: "Hayk", last: "Darbinyan" });
+  expect(splitName("Мария де ла Крус")).toEqual({ first: "Мария", last: "де ла Крус" });
+  expect(splitName("Nuard").last).toBe("");
 });

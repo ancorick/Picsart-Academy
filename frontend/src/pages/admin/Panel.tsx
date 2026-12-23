@@ -6,10 +6,12 @@ import { CharactersTab } from "./characters/CharactersTab";
 import { CoursesTab } from "./courses/CoursesTab";
 import { PeopleTab } from "./people/PeopleTab";
 import { SayCard } from "./say/SayCard";
+import { TeachersTab } from "./teachers/TeachersTab";
 
-type Tab = "people" | "characters" | "courses" | "attendance" | "accounts";
+type Tab = "people" | "teachers" | "characters" | "courses" | "attendance" | "accounts";
 const TABS: readonly { readonly name: Tab; readonly text: string; readonly admin: boolean }[] = [
   { name: "people", text: "Люди", admin: true },
+  { name: "teachers", text: "Учителя", admin: true },
   { name: "characters", text: "Персонажи", admin: true },
   { name: "courses", text: "Курсы", admin: false },
   { name: "attendance", text: "Посещаемость", admin: false },
@@ -24,6 +26,7 @@ export function Panel({ me, meta }: { me: Me; meta: Meta }) {
   const [tab, setTab] = useState<Tab>(first),
     [visits, setVisits] = useState<Readonly<Record<Tab, number>>>({
       people: 0,
+      teachers: 0,
       characters: 0,
       courses: 0,
       attendance: 0,
@@ -42,6 +45,7 @@ export function Panel({ me, meta }: { me: Me; meta: Meta }) {
 
   const bodies: Record<Tab, React.ReactNode> = {
     people: <PeopleTab visit={visits.people} meta={meta} />,
+    teachers: <TeachersTab visit={visits.teachers} />,
     characters: <CharactersTab visit={visits.characters} onPending={setPending} />,
     courses: <CoursesTab visit={visits.courses} />,
     attendance: <AttendanceTab visit={visits.attendance} />,
@@ -50,7 +54,7 @@ export function Panel({ me, meta }: { me: Me; meta: Meta }) {
   const mine = TABS.filter(t => admin || !t.admin);
   return (
     <section id="panel">
-      <SayCard admin={admin} meta={meta} />
+      {admin && <SayCard admin={admin} meta={meta} />}
       <nav className="tabs" role="tablist">
         {mine.map(t => (
           <button

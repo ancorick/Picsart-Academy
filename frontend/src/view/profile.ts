@@ -31,6 +31,8 @@ interface Ticket {
   /** made before there were accounts, and no account's yet: its own key with the service */
   readonly key?: string;
   readonly status: CharacterStatus;
+  /** a teacher, by the service's word */
+  readonly teacher?: boolean;
 }
 /** One of the visitor's they do not go by now. */
 export interface Other extends Ticket {
@@ -48,7 +50,7 @@ function ticketOf(v: unknown): Ticket | null {
   const t = v as Partial<Record<keyof Ticket, unknown>> | null,
     id = typeof t?.id === "string" ? t.id : "",
     key = typeof t?.key === "string" ? { key: t.key } : {};
-  return t && (id || "key" in key) ? { id, ...key, status: statusFrom(t.status) } : null;
+  return t && (id || "key" in key) ? { id, ...key, status: statusFrom(t.status), ...marked(t.teacher === true) } : null;
 }
 function parsed(key: string): unknown {
   try {
@@ -67,7 +69,8 @@ function readOthers(): Other[] {
   });
 }
 
-const own = (p: Profile, id: string) => ({ id, person: fullName(p), wear: p.wear });
+const marked = (teacher?: boolean) => (teacher ? { teacher } : {});
+const own = (p: Profile, t: Pick<Ticket, "id" | "teacher"> | null) => ({ id: t?.id ?? "", person: fullName(p), wear: p.wear, ...marked(t?.teacher) });
 const same = (a: Profile | null, b: Profile): boolean => !!a && fullName(a) === fullName(b) && a.wear.join() === b.wear.join();
 const isNamed = (p: Profile, name: string): boolean => fullName(p).toLowerCase() === name.toLowerCase();
 const profileOf = ({ first, last, wear }: Profile): Profile => ({ first, last, wear: asWorn(wear) });
@@ -89,7 +92,7 @@ function keepOthers(list: readonly Other[]): void {
 }
 function tellMap(): void {
   // (with no account nothing new is heard of them: the service's own list has them, or they are gone)
-  const guests: Guest[] = others.filter((o) => o.status === "approved" && tokenNow()).map((o) => own(o.is, o.id));
+  const guests: Guest[] = others.filter((o) => o.status === "approved" && tokenNow()).map((o) => own(o.is, o));
   setOurs(ticket?.id ?? "", guests);
 }
 function offMap(): void {
@@ -103,16 +106,16 @@ function offMap(): void {
 function take(c: Character, key?: string): void {
   // (a new list every time: whoever draws them sees the change by it)
   const p = profileOf(c),
-    { id, status } = c,
-    changed = !same(office().profile, p),
+    { id, status, teacher = false } = c,
+    changed = !same(office().profile, p) || !!ticket?.teacher !== teacher,
     sim = sessionNow()?.sim;
-  if (ticket?.key !== key || ticket?.status !== status || ticket.id !== id) keepTicket({ id, ...(key ? { key } : {}), status });
+  if (ticket?.key !== key || ticket?.status !== status || ticket.id !== id || !!ticket.teacher !== teacher) keepTicket({ id, ...(key ? { key } : {}), status, ...marked(teacher) });
   if (changed || office().mine !== status) keep(p, status);
   // (another one than they went by: that one stays where they are, as everybody's)
   const was = sim?.me()?.guest;
   if (was && was !== id) sim?.freeMe();
   if (status !== "approved") offMap();
-  else if (changed || sim?.me()?.guest !== id) sim?.putMe(own(p, id), true);
+  else if (changed || sim?.me()?.guest !== id) sim?.putMe(own(p, c), true);
   tellMap();
 }
 const statusOf = (e: unknown): number => (e instanceof ApiError ? e.status : 0);
@@ -137,7 +140,7 @@ function unknown(): void {
   keepTicket(null);
   setOffice({ mine: null });
   const p = office().profile;
-  if (p) sessionNow()?.sim.putMe(own(p, ""), true);
+  if (p) sessionNow()?.sim.putMe(own(p, null), true);
   tellMap();
 }
 /** What the account has: one of them is gone by, the one of before if they are still there. */
@@ -149,7 +152,7 @@ function settle({ characters, removed }: MemberSeen): void {
   if (now) take(now);
   else if (ticket?.key) unknown();
   else if (ticket) gone(removed.includes(ticket.id) ? "removed" : null);
-  keepOthers(characters.filter((c) => c !== now).map((c) => ({ id: c.id, status: c.status, is: profileOf(c) })));
+  keepOthers(characters.filter((c) => c !== now).map((c) => ({ id: c.id, status: c.status, ...marked(c.teacher), is: profileOf(c) })));
 }
 /** Nobody is signed in here any more: their people are everybody's like. */
 function forget(): void {
@@ -217,7 +220,7 @@ function readAll(): void {
   const id = ticket?.id ?? "",
     there = p && (!ticket || ticket.status === "approved");
   if (sim?.me() && (!there || sim.me()?.guest !== id)) sim.freeMe();
-  if (there) sim?.putMe(own(p, id), false);
+  if (there) sim?.putMe(own(p, ticket), false);
   tellMap();
 }
 /** Another page of this browser changed them: else this one would write its old ones over them. */
@@ -260,9 +263,9 @@ export function goBy(id: string): void {
   if (!o) return;
   round++;
   putAside();
-  keepTicket({ id: o.id, status: o.status });
+  keepTicket({ id: o.id, status: o.status, ...marked(o.teacher) });
   keep(o.is, o.status);
-  if (o.status === "approved") sessionNow()?.sim.putMe(own(o.is, o.id), true);
+  if (o.status === "approved") sessionNow()?.sim.putMe(own(o.is, o), true);
   keepOthers(others.filter((one) => one !== o));
 }
 /** Is a Save under this name one more person, those there staying? (A declined one is named anew and asked for again.) */
@@ -280,7 +283,7 @@ export async function saveProfile(typed: Profile): Promise<Pick<OfficeState, "mi
     name = fullName(p);
   if (!BACKEND) {
     keep(p, null);
-    sessionNow()?.sim.putMe(own(p, ""), true);
+    sessionNow()?.sim.putMe(own(p, null), true);
     return { mine: null };
   }
   if (!ticket || isAnother(name)) {

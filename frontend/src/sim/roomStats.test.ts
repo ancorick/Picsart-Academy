@@ -6,7 +6,7 @@ import { POSE, type Lesson, type Person, type SimFloor } from "./types";
 const room = (id: string, name: string): Room => ({ id, name }) as Room;
 let uid = 0;
 const person = (o: Partial<Person>): Person =>
-  ({ uid: uid++, no: uid, person: "", room: "", staff: null, realName: null, now: { pose: POSE.stand }, ...o }) as Person;
+  ({ uid: uid++, no: uid, person: "", room: "", staff: null, now: { pose: POSE.stand }, ...o }) as Person;
 const rooms = [room("hall-1", "Hall"), room("hall-2", "Hall"), room("ada", "Ada Lovelace"), room("void", "")];
 const lesson: Lesson = { room: "Ada Lovelace", roomType: "Classroom", kind: "", group: "AI-2", teacher: "Давид", from: 600, to: 700, once: false };
 
@@ -25,9 +25,7 @@ describe("whoOf", () => {
     expect(whoOf(person({ staff: { id: "s", name: "Нарек", role: "Администратор" } }))).toEqual({ kind: "staff", name: "Нарек", role: "Администратор" });
     expect(whoOf(person({ worker: true, person: "Клинер" }))).toEqual({ kind: "staff", name: "Клинер", role: "Клинер" });
   });
-  it("calls a teacher by name once there is one, else by number", () => {
-    expect(whoOf(person({ teacher: true, realName: "Ани", person: "Ани", no: 3 })).name).toBe("Ани");
-    expect(whoOf(person({ teacher: true, person: "t", no: 3 }))).toEqual({ kind: "teacher", name: "Учитель 3" });
+  it("calls who gives a lesson by name", () => {
     expect(whoOf(person({ lessonTeacher: true, person: "Мариам", no: 9 }))).toEqual({ kind: "teacher", name: "Мариам" });
   });
   it("calls a student by number, the visitor by their name", () => {
@@ -38,7 +36,7 @@ describe("whoOf", () => {
 
 describe("roomStats", () => {
   it("counts a room of several pieces once, in the plan's order", () => {
-    const s = roomStats(floorOf([person({ room: "hall-1" }), person({ room: "hall-2", teacher: true }), person({ room: "ada", worker: true })]));
+    const s = roomStats(floorOf([person({ room: "hall-1" }), person({ room: "hall-2", lessonTeacher: true }), person({ room: "ada", worker: true })]));
     expect(s.rooms.map((r) => [r.name, r.n, r.student, r.teacher, r.staff])).toEqual([
       ["Hall", 2, 1, 1, 0],
       ["Ada Lovelace", 1, 0, 0, 1],

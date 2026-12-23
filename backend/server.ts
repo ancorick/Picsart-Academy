@@ -32,3 +32,6 @@ createApp(parts).listen(config.port, () =>
 );
 // (at hand before the first page asks)
 await parts.sync.items();
+// and again and again with no page open: a new teacher is let in by it (lib/office/join.ts). The published service, asleep
+// between requests, is asked by its host's timer (../vercel.json, `schedules`).
+setInterval(() => void parts.sync.refresh().catch(() => {}), config.refreshMs); // (a failure is in the log already)

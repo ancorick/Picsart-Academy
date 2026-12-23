@@ -78,6 +78,7 @@ export function createAuth(db: Db, now: () => Date = () => new Date()) {
 
   return {
     public: publicOf,
+    open,
     // the first admin, when there is none: from ADMIN_LOGIN / ADMIN_PASSWORD, else a password made up and given back
     async ensureAdmin(login = "admin", password = ""): Promise<{ login: string; password: string } | null> {
       if ((await q.count.get())?.n) return null;

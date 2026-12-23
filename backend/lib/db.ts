@@ -1,14 +1,16 @@
 // The office's own database (Postgres): the people of the office and what the schedule does not know.
-// - people: staff (directors, HR, cleaners, video editors, SMM, …), teachers (taken from the schedule by name, and any
-//   added by hand) and students. Each comes from somewhere: `manual` (the admin panel), `classrooms` (the schedule's
-//   teachers) or a parent site (`api`, with its own id: external_id);
+// - people: staff (directors, HR, cleaners, video editors, SMM, …), teachers and students. Each comes from somewhere:
+//   `manual` (the admin panel) or a parent site (`api`, with its own id: external_id). The schedule's teachers were
+//   among them once (`classrooms`): the schema's last lines take them out, their accounts keep the name;
 // - courses: what the office adds to a group of the schedule (the group's name is its key): how many students it has;
 // - enrollments: which students are in a group (when they are known by name);
 // - attendance: per group and day, who is absent (or just how many are present);
 // - says: the line a teacher (or a member of staff) put over their character on the map, by the person's name;
 // - members and member_sessions: the visitors' accounts on the map (a name, a surname, a password): each has the
-//   characters made in it and nothing else, none of them opens the panel;
+//   characters made in it; a teacher's is tied to their account of the panel (account_id) and opens it too, no other does;
 // - characters: the members' own robots, made in the map's wardrobe, and whether an admin has let them in;
+// - teachers: the names of the Academy's teachers, out of the schedule (lib/office/teachers.ts): an account on the map of
+//   such a name is a teacher's;
 // - settings: what an admin turned on or off in the panel;
 // - accounts and sessions: who may change all this (admin: everything; teacher: the attendance and the students of their
 //   own groups);
@@ -95,9 +97,19 @@ CREATE TABLE IF NOT EXISTS characters (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+ALTER TABLE members ADD COLUMN IF NOT EXISTS account_id TEXT REFERENCES accounts (id) ON DELETE SET NULL;
 ALTER TABLE characters ALTER COLUMN key DROP NOT NULL;
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS member_id TEXT REFERENCES members (id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS characters_member ON characters (member_id);
+CREATE TABLE IF NOT EXISTS teachers (
+  name_key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  courses TEXT NOT NULL DEFAULT '[]',
+  fits INTEGER NOT NULL DEFAULT 1,
+  added_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+ALTER TABLE teachers ADD COLUMN IF NOT EXISTS joined_at TEXT;
 CREATE TABLE IF NOT EXISTS settings (
   name TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -114,6 +126,8 @@ CREATE TABLE IF NOT EXISTS schedules (
   hash TEXT NOT NULL,
   items TEXT NOT NULL
 );
+UPDATE accounts SET name = p.name FROM people p WHERE accounts.person_id = p.id AND p.source = 'classrooms';
+DELETE FROM people WHERE source = 'classrooms';
 `;
 
 export type Value = string | number | null;

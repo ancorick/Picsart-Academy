@@ -128,4 +128,61 @@ const account = (name, size) => ({
     report(`${name}: the wardrobe's address leads through signing in`, !wrong(a).length, { wrong: wrong(a), now: wrong(a).length ? await seen() : "" });
   },
 });
-export default [account("an account"), account("an account on a phone", { w: 390, h: 844, dpr: 2, mobile: true })];
+/** A teacher's account on the map: the logs and the page "Управление" with it, nothing of an admin's; gone with it. */
+const teacher = {
+  name: "a teacher's account",
+  sites: ["new"],
+  service: true,
+  url: "&guest",
+  before: SOON,
+  async run(p, report) {
+    await p.ready();
+    const base = await p.eval(`new URL(location.href).searchParams.get("backend")`),
+      call = async (method, path, body, token) =>
+        (await fetch(`${base}/api${path}`, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) })).json(),
+      { token } = await call("POST", "/auth/login", { login: "admin", password: "only-for-this-check" }),
+      { id } = await call("POST", "/people", { name: "Мария Учительница", kind: "teacher" }, token);
+    await call("POST", "/accounts", { login: "maria", password: "secret-88", role: "teacher", personId: id }, token);
+    const seen = () =>
+        p.json(`({ buttons: [...document.querySelectorAll("#more-menu .dot:not(.m-only)")].map(e => e.textContent.trim()).join(), logs: document.querySelector("#logs")?.hidden === false, door: !!document.querySelector("#door")?.open })`),
+      is = async good => !!good(await p.waitFor(seen, good, WAIT)),
+      press = s => p.eval(`document.querySelector(${JSON.stringify(s)}).click(); 1`),
+      r = {};
+    r["nobody signed in: no buttons"] = await is(v => v.buttons === "");
+    await press("#settings-btn");
+    await press("[data-open=account]");
+    await is(v => v.door);
+    if (await p.eval(`!!document.querySelector("[data-to=login]")`)) await press("[data-to=login]");
+    for (const [field, text] of [["first", "Мария"], ["last", "Учительница"], ["password", "secret-88"]]) {
+      await p.eval(`document.querySelector(".dr-input [name=${field}]").focus(); 1`);
+      await p.send("Input.insertText", { text });
+    }
+    await p.press("Enter", "Enter", 13, { text: "\r" });
+    r["signed in: the logs and the page, no editor"] = await is(v => v.buttons === "Логи,Управление" && !v.door);
+    await press("#logs-btn");
+    r["the logs open"] = await is(v => v.logs);
+    await sleep(500);
+    await p.picture(p.out("teacher-map.png"));
+    await p.again();
+    r["loaded anew: still there"] = await is(v => v.buttons === "Логи,Управление");
+    const map = await p.eval("location.href");
+    await p.eval(`location.href = new URL("admin/" + location.search, location.href).href; 1`);
+    const tabs = () => p.json(`({ tabs: [...document.querySelectorAll("nav.tabs [role=tab]")].map(e => e.textContent).join(), say: document.querySelectorAll("#panel > .card").length })`).catch(() => ({ tabs: "" }));
+    const t = await p.waitFor(tabs, v => v.tabs !== "", WAIT);
+    r["the page: the courses and the attendance only"] = t.tabs === "Курсы,Посещаемость" && t.say === 0;
+    await sleep(500);
+    await p.picture(p.out("teacher-page.png"));
+    await p.eval(`location.href = ${JSON.stringify(map)}; 1`);
+    await sleep(500);
+    await p.ready();
+    await is(v => v.buttons === "Логи,Управление");
+    await press("#settings-btn");
+    await press("[data-open=account]");
+    await is(v => v.door);
+    await press("#door-leave");
+    r["signed out: no buttons, no session"] = (await is(v => v.buttons === "")) && (await p.eval(`!Object.keys(localStorage).some(k => k.startsWith("office-admin-token"))`));
+    const wrong = Object.keys(r).filter(k => r[k] !== true);
+    report("a teacher's account: the logs, the courses, the attendance", !wrong.length, { wrong, now: wrong.length ? [await seen(), t] : "" });
+  },
+};
+export default [account("an account"), account("an account on a phone", { w: 390, h: 844, dpr: 2, mobile: true }), teacher];

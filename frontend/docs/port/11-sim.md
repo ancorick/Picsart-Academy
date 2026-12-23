@@ -41,16 +41,14 @@ Lessons
 - [ ] The time slider moved: the same rules, by walking.
 
 Teachers
-- [ ] Each teacher bears a name of the schedule for good, on the floor where most of that teacher's lessons to come are.
-- [ ] Between lessons a teacher goes where they like, as anybody: the classrooms and the other floor too, no room is theirs (since
-      2026-12-23; the old site kept them out of the classrooms, and one in the room of their name).
-- [ ] A named teacher whose lesson is on the other floor walks there by the stairs at a run, gives it, and is free again where they are.
-- [ ] A lesson whose teacher is nobody on the map is given by an unnamed teacher, else any free teacher, else a student, who bears the
-      lesson's teacher's name while it is on.
+- [ ] The schedule's teachers are not on the map (taken out 2026-12-23, with the plan's 13 robots for them; what is said of them further
+      down is of the old site). 90 people live in the building: floor 1 has 47, floor 2 has 43.
+- [ ] A lesson is given by whoever made themselves on the map under its teacher's name, from the other floor too, by the stairs at a run;
+      nobody of that name: the lesson goes on without a teacher.
 
 Staff, workers, own person
-- [ ] The office's staff are people of the floor with their names and roles; they never go to lessons nor to the other floor. At least 5
-      staff are always there. Rafayel Zakharyan always stands by the hall's sofa on floor 1, turned to +i.
+- [ ] The office's staff are people of the floor with their names and roles; they never go to lessons nor to the other floor. At least 4
+      staff are always there.
 - [ ] Workers (Клинер, Техник, Робот; a second Клинер on floor 1) go from room to room without end, 4–12 s at each stop, never on a chair,
       never into a room with a lesson. They are not in the logs of movements.
 - [ ] The own person comes in at the main door (or is somewhere on floor 1 when the page is opened again) and lives as anybody free, also
@@ -251,9 +249,9 @@ of the other floor (in its list's order, not the own person) run to the stairs (
 its floor (they are listed even with no lesson to come). Others: the floor with most, a tie → the lower floor. Per floor in order: home first, then most lessons, then `localeCompare`. `setTeachers`: this floor's teachers (`base` = floor); those whose name is still wanted keep it (also those away
 upstairs); the rest, by `hash(id)`, take the names left in order. The schedule is read again every 5 min.
 
-**Staff** (lessons.js:55-92): list from `/api/office`; + Rafayel Zakharyan (`resident:rafayel-zakharyan`, floor 1, `stay: "sofa"`) unless the list or a teacher's real name has him (`nameKey`); then, while fewer than 5, in this order: Администратор (1), Координатор (2),
+**Staff** (lessons.js:55-92): list from `/api/office`; then, while fewer than 4, in this order: Администратор (1), Координатор (2),
 Менеджер по обучению (1), Методист (2), role "Персонал". Floor: `p.floor`, else (sum of the id's char codes % 2) + 1. `setStaff(floor)`: those no longer listed are plain people again; a listed one already there keeps it; else the free student
-(not teacher, staff, worker, own, lesson, absent) nearest the post, or by `hash(id + person.id)` without one. The sofa's place: `L.bySofa` (33.308, 25.241), face (1, 0) → flip true, back false; whoever held it gets up.
+(not teacher, staff, worker, own, lesson, absent) by `hash(id + person.id)`.
 
 ### 2.10 The stairs and the way out (flights.js)
 

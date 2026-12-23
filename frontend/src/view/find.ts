@@ -38,7 +38,7 @@ export function findables(sim: Pick<OfficeSim, "floors" | "flyers">): Found[] {
   return out;
 }
 const workOf = (p: Person): string =>
-  p.me ? "это вы" : isGuests(p) ? "персонаж студента" : p.staff ? p.staff.role : p.lesson ? `учитель · ведёт ${p.lesson}` : "учитель";
+  p.me ? "это вы" : isGuests(p) && !p.teacher && !p.lessonTeacher ? "персонаж студента" : p.staff ? p.staff.role : p.lesson ? `учитель · ведёт ${p.lesson}` : "учитель";
 
 const key = (s: string): string => s.toLowerCase().replace(/ё/g, "е").trim();
 /** First those whose name or a word of it begins so, then those that have it inside. Nothing typed: the first rooms. */

@@ -60,6 +60,7 @@ export interface Person {
   color: string;
   /** "thing:colour"; a new array when it changes */
   wear: readonly string[];
+  /** a teacher by the office's table: made by a visitor, their name golden */
   teacher: boolean;
   worker: boolean;
   /** the visitor's own */
@@ -68,11 +69,7 @@ export interface Person {
   guest: string;
   /** whose people they are now (lessons, trips) */
   of: FloorNo;
-  /** the floor whose names a named teacher's is of, 0: none; they go where they like */
-  base: FloorNo | 0;
-  realName: string | null;
   staff: StaffMember | null;
-  post: Place | null;
   readonly was: Body;
   readonly now: Body;
   /** the room's id they are in now, "" on the flight and outside */
@@ -127,6 +124,8 @@ export interface Own {
   readonly id?: string;
   readonly person: string;
   readonly wear: readonly string[];
+  /** a teacher, by the office's table of them (the service says so) */
+  readonly teacher?: boolean;
 }
 export type Guest = Own & { readonly id: string };
 export interface OfficeSim {
@@ -146,8 +145,7 @@ export interface OfficeSim {
   setFloor(model: FloorModel): void;
   /** by room name, of both floors, at the moment shown */
   setLessons(live: ReadonlyMap<string, Lesson>): void;
-  setTeachers(t: Readonly<Record<FloorNo, { names: readonly string[] }>>): void;
-  /** the office's own list; the residents are added inside */
+  /** the office's own list; a short one is made up inside */
   setStaff(list: readonly StaffMember[]): void;
   me(): Person | null;
   /** there already, they are dressed; with an id one of the guests may be the visitor's own from now on */
@@ -162,7 +160,7 @@ export interface OfficeSim {
 export interface SimOptions {
   floors: Readonly<Record<FloorNo, FloorModel>>;
   seed: number;
-  /** everybody dressed so (?wear=): null: the teachers in their own looks, the others in nothing; []: all in nothing */
+  /** everybody dressed so (?wear=): null: in nothing but what visitors chose; []: all in nothing */
   wearAll?: readonly string[] | null;
   /** the crowd this many times over (?stress=N), 1 */
   times?: number;

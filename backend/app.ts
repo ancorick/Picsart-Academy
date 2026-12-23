@@ -211,12 +211,13 @@ export function createApp({ sync, store, db, auth, purge = async () => {}, packs
   app.post(
     "/api/refresh",
     step(async (req, res) => {
-      if (config.token && req.get("x-token") !== config.token) {
+      const timer = !!config.cronSecret && req.get("authorization") === `Bearer ${config.cronSecret}`;
+      if (config.token && req.get("x-token") !== config.token && !timer) {
         res.status(401).json({ error: "wrong or missing x-token" });
         return;
       }
       try {
-        if (config.token || state.lastError || sync.triedMs() > REFRESH_MS) await sync.refresh();
+        if (config.token || timer || state.lastError || sync.triedMs() > REFRESH_MS) await sync.refresh();
         res.json({ ok: true, entries: state.items.length, fetchedAt: state.fetchedAt });
       } catch (e) {
         res.status(502).json({ ok: false, error: errorText(e) });

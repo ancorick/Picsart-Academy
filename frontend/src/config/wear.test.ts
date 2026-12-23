@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import golden from "./golden/wear.json";
 import { isHerName } from "./names";
 import {
-  askedWear, asWorn, colorIndex, COLORS, goTogether, linearOf, LOOKS, lookOf, partsOf, poolOf, putOn, secondOf, shadeOf, SHELVES, teacherLook, WEAR, wearIndex,
+  askedWear, asWorn, colorIndex, COLORS, goTogether, isOffered, linearOf, LOOKS, lookOf, partsOf, poolOf, putOn, secondOf, shadeOf, SHELVES, teacherLook, WEAR, wearIndex,
 } from "./wear";
 
 const sum = (s: string): number => {
@@ -101,6 +101,14 @@ describe("what can be worn together", () => {
   });
 });
 
+it("the wings and the halo are offered to their one account, and to whom an admin gave them", () => {
+  expect(isOffered("wings", "Rafayel Zakharyan", [])).toBe(true);
+  expect(isOffered("halo", "Anna Petrosyan", [])).toBe(false);
+  expect(isOffered("halo", "Anna Petrosyan", ["halo:gold"])).toBe(true);
+  expect(isOffered("wings", "Anna Petrosyan", ["halo:gold"])).toBe(false);
+  expect(isOffered("crown", "", [])).toBe(true);
+});
+
 describe("a teacher's look", () => {
   const looks = (name: string): string[][] => [1, 2].flatMap((n) => Array.from({ length: 300 }, (_, k) => [...teacherLook(n, `teacher-${k}`, name)]));
   it("has a top always, and nothing of a woman's under any name but a woman's", () => {
@@ -112,6 +120,7 @@ describe("a teacher's look", () => {
         expect(asWorn(wear)).toEqual(wear);
       }
     expect(looks("Tamara Babayan").flat().some((w) => hers.test(w))).toBe(true);
+    expect(looks("Tamara Babayan").flat().some((w) => /^(wings|halo):/.test(w))).toBe(false);
   });
   it("is the same list each time", () => expect(teacherLook(1, "teacher-1", "Hayk")).toBe(teacherLook(1, "teacher-1", "Armen")));
   it("knows the schedule's names", () => {

@@ -21,9 +21,9 @@ export interface SyncOptions {
   dayOf: (d: Date) => string;
   /** a copy older than this is taken again */
   maxAgeMs: number;
-  log?: Pick<Console, "log" | "error">;
-  /** called with a copy that is not the one kept already, before it is kept */
+  /** told of each copy taken, once it is kept */
   onNew?: (items: ScheduleItem[]) => Promise<void>;
+  log?: Pick<Console, "log" | "error">;
 }
 export type Sync = ReturnType<typeof createSync>;
 
@@ -71,7 +71,8 @@ export function createSync({ source, store, dayOf, maxAgeMs, log = console, onNe
       old = false;
       // (the database out of reach does not spoil the copy: it is written at the next taking)
       try {
-        await store.save({ fetchedAt, source, items }, dayOf(new Date()), () => onNew(items));
+        await store.save({ fetchedAt, source, items }, dayOf(new Date()));
+        await onNew(items);
       } catch (e) {
         log.error(`schedule: not kept (${errorText(e)})`);
       }

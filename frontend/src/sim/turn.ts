@@ -53,13 +53,6 @@ function turn(w: World, f: FloorState, p: Soul): void {
 
 /** Somebody whose way or wait is over: where to now. */
 function decide(w: World, f: FloorState, p: Soul): void {
-  if (p.post && !p.absent && p.lesson === null) {
-    // (a resident: there for good)
-    if (p.place === p.post && !p.moving) return;
-    if (!ready(w, p)) return;
-    if (!start(w, f, p, p.post, 1, "walk")) p.wait = 2;
-    return;
-  }
   if (!ready(w, p)) return;
   if (p.absent) leave(w, f, p);
   else if (p.of !== f.n) goBack(w, f, p);

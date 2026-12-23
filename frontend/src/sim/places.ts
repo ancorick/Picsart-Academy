@@ -64,7 +64,7 @@ export class FloorPlaces {
   }
 
   /** A spot of the sim's own (not one of the plan's places). */
-  make(i: number, j: number, room: string, o: Partial<Pick<Spot, "flip" | "back" | "front" | "exit" | "stairs" | "stay">> = {}, cell = nearestFree(this.grid, i, j)): Spot {
+  make(i: number, j: number, room: string, o: Partial<Pick<Spot, "flip" | "back" | "front" | "exit" | "stairs">> = {}, cell = nearestFree(this.grid, i, j)): Spot {
     return {
       id: -1,
       kind: "stand",
@@ -84,7 +84,6 @@ export class FloorPlaces {
       front: false,
       exit: false,
       stairs: false,
-      stay: false,
       ...o,
     };
   }
@@ -132,7 +131,6 @@ export class FloorPlaces {
       front: false,
       exit: false,
       stairs: false,
-      stay: false,
     };
   }
 
@@ -283,7 +281,7 @@ export class FloorPlaces {
     if (desk) return null;
     const c = cellAt(this.grid, q.i, q.j);
     if (c < 0 || !this.grid.free[c]) return null;
-    return this.make(q.i, q.j, q.room, { flip: q.flip, back: q.back, front: q.front, stay: q.stay });
+    return this.make(q.i, q.j, q.room, { flip: q.flip, back: q.back, front: q.front });
   }
 }
 const NONE: readonly number[] = [];

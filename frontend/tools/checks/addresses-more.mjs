@@ -73,7 +73,7 @@ export default [
     name: "a link to a person",
     sites: ["new"],
     before: clockAt(NOW) + service("ok"),
-    url: `&who=${encodeURIComponent("Ани Саргсян")}`,
+    url: `&who=${encodeURIComponent(" нарек   МАНУКЯН ")}`,
     async run(p, report) {
       await p.ready();
       const who = () =>
@@ -81,16 +81,9 @@ export default [
           `(() => { const s = __office.state(), all = [1, 2].flatMap(n => __office.worlds.get(n).robots); return { name: all.find(r => r.key === s.person)?.name ?? null, tracking: s.tracking, floor: s.floor, at: all.find(r => r.key === s.person)?.floor ?? null }; })()`,
         );
       const found = r => r.name !== null && r.tracking && r.floor === r.at;
-      const teacher = await p.waitFor(who, found, 12000);
-      report(
-        "a link to a teacher: the camera is with them, on their floor",
-        found(teacher) && teacher.name === "Ани Саргсян",
-        teacher,
-      );
-      await at(p, `?test&who=${encodeURIComponent(" нарек   МАНУКЯН ")}`);
       const staff = await p.waitFor(who, found, 12000);
       report(
-        "a link to one of the staff, however the name is written",
+        "a link to one of the staff, however the name is written: the camera is with them, on their floor",
         found(staff) && staff.name === "Нарек Манукян",
         staff,
       );

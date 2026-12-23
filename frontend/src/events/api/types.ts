@@ -103,6 +103,8 @@ export interface Character {
   /** "hoodie:red" each (config/wear.ts) */
   readonly wear: readonly string[];
   readonly status: CharacterStatus;
+  /** the account's name is in the office's table of teachers */
+  readonly teacher?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -111,6 +113,8 @@ export interface Member {
   readonly id: string;
   readonly first: string;
   readonly last: string;
+  /** a teacher's: it opens the page "Управление" too */
+  readonly teacher?: boolean;
 }
 /** An account with what was made in it. */
 export interface MemberSeen {
@@ -121,7 +125,9 @@ export interface MemberSeen {
   readonly removed: readonly string[];
 }
 /** The same for an admin: how many characters it has. */
-export interface MemberRow extends Member {
+export interface MemberRow extends Pick<Member, "id" | "first" | "last"> {
+  /** its name is in the table of teachers */
+  readonly teacher: boolean;
   readonly characters: number;
   readonly createdAt: string;
 }
@@ -130,6 +136,20 @@ export interface SeenCharacter {
   readonly id: string;
   readonly name: string;
   readonly wear: readonly string[];
+  /** a teacher by the table: their name is golden */
+  readonly teacher?: boolean;
+}
+/** A name of the table of teachers, filled out of the schedule. */
+export interface TeacherRow {
+  readonly key: string;
+  readonly name: string;
+  readonly courses: readonly string[];
+  /** the schedule still says so */
+  readonly fits: boolean;
+  /** an account of this name is there; its person is on the map */
+  readonly account: boolean;
+  readonly onMap: boolean;
+  readonly addedAt: string;
 }
 export interface Characters {
   /** a new one waits for an admin; false: it is in at once */

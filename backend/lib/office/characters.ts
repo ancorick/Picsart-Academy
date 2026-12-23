@@ -10,11 +10,12 @@ import type { Request, Router } from "express";
 import { bearerOf, digest } from "../auth.ts";
 import { forAll } from "../forAll.ts";
 import { dayOf } from "../schedule.ts";
-import type { CharacterRow, CharacterStatus } from "../types.ts";
+import type { CharacterRow, CharacterStatus, MemberRow } from "../types.ts";
 import type { Office } from "./context.ts";
 import { Bad, bodyOf, clean, listOf, param, run, stamp, textOf } from "./input.ts";
 import { limit } from "./limit.ts";
 import type { Body } from "./input.ts";
+import { isTeacher, nameKey } from "./teachers.ts";
 
 const NAME_MAX = 24,
   /** things on at once: more places than there are (frontend/src/config/wear.ts, WearPlace) */
@@ -30,6 +31,9 @@ const NAME_MAX = 24,
   DAY_MS = 86_400_000,
   /** how long that list may be given without asking the database: a change of it is told of at once (app.ts) */
   KEPT_S = 900;
+/** things of one account's only; anybody else has them from an admin (the wardrobe's rule too: frontend/src/config/wear.ts) */
+const RESERVED: readonly string[] = ["wings", "halo"],
+  RESERVED_FOR = "rafayel zakharyan"; // (a name_key: members.ts)
 const json = express.json({ limit: "8kb" });
 
 interface Made {
@@ -51,6 +55,13 @@ function wearOf(v: unknown): string {
     throw new Bad("wear: список вещей, «hoodie:red» каждая");
   return JSON.stringify(list);
 }
+const idOf = (w: string): string => w.split(":")[0] ?? "";
+/** What a member may put on by themselves: a reserved thing not theirs comes off, unless the character has it already. */
+function allowed(wear: string, m: MemberRow, had = "[]"): string {
+  if (m.name_key === RESERVED_FOR) return wear;
+  const has = (JSON.parse(had) as string[]).map(idOf);
+  return JSON.stringify((JSON.parse(wear) as string[]).filter(w => !RESERVED.includes(idOf(w)) || has.includes(idOf(w))));
+}
 const madeOf = (b: Body): Made => ({
   first: nameOf(b.first, "Имя"),
   last: nameOf(b.last, "Фамилия"),
@@ -64,17 +75,24 @@ export const out = (c: CharacterRow) => ({
   last: c.last,
   wear: JSON.parse(c.wear) as string[],
   status: c.status,
+  teacher: isTeacher(c),
   createdAt: c.created_at,
   updatedAt: c.updated_at,
 });
-const nameKey = (s: string): string => s.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
 /** What any visitor of the map is told: the site is open to all, so the surname is its first letter only. A teacher's or
- * one of the staff's is whole: it is on the map as it is, and by it the two are one there (frontend/src/sim/visitors.ts). */
-const seenByAll = ({ id, first, last, wear }: Pick<CharacterRow, "id" | "first" | "last" | "wear">, known: ReadonlySet<string>) => ({
-  id,
-  name: known.has(nameKey(`${first} ${last}`)) ? `${first} ${last}` : `${first} ${[...last][0] ?? ""}.`,
-  wear: JSON.parse(wear) as string[],
-});
+ * one of the staff's is whole: a teacher gives the schedule's lessons by it (frontend/src/sim/lessons.ts), and one of the
+ * staff is on the map as it is. */
+function seenByAll(c: Pick<CharacterRow, "id" | "first" | "last" | "wear" | "teacher_key">, known: ReadonlySet<string>) {
+  const { id, first, last } = c,
+    teacher = isTeacher(c),
+    whole = teacher || known.has(nameKey(`${first} ${last}`));
+  return {
+    id,
+    name: whole ? `${first} ${last}` : `${first} ${[...last][0] ?? ""}.`,
+    wear: JSON.parse(c.wear) as string[],
+    teacher,
+  };
+}
 const isDecision = (v: unknown): v is CharacterStatus => v === "approved" || v === "declined";
 
 export function charactersRoutes(r: Router, { db, q, rights: { who, admin, member } }: Office): void {
@@ -137,7 +155,7 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin, membe
         req.member.id,
         c.first,
         c.last,
-        c.wear,
+        allowed(c.wear, req.member),
         (await approval()) ? "pending" : "approved",
         t,
         t,
@@ -164,7 +182,7 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin, membe
       await q.setCharacter.run(
         c.first,
         c.last,
-        c.wear,
+        allowed(c.wear, req.member, was.wear),
         stays || !(await approval()) ? "approved" : "pending",
         stamp(),
         was.id,

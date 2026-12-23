@@ -32,13 +32,13 @@ const model = floors[1],
 const someone = (uid: number, i: number, j: number, pose: Pose, more: Partial<Person> = {}): Person => {
   bodies[uid] = { floor: 1, i, j, z: pose === POSE.sit ? 0.5 : 0, s: 0, way: 0, gone: 0, pose };
   return {
-    uid, person: `p${uid}`, color: "#abcdef", teacher: false, worker: false, me: false, realName: null, staff: null,
+    uid, person: `p${uid}`, color: "#abcdef", worker: false, me: false, staff: null,
     room: ROOMS[uid % ROOMS.length]!.id, lesson: null, lessonTeacher: false, moving: false, gone: false, now: bodies[uid], ...more,
   } as Person;
 };
 const PEOPLE = [
   someone(0, 12, 9, POSE.stand),
-  someone(1, 12.6, 9.4, POSE.sit, { teacher: true, realName: "x", person: "Ани" }),
+  someone(1, 12.6, 9.4, POSE.sit, { lessonTeacher: true, person: "Ани" }),
   someone(2, 20, 12, POSE.walk, { moving: true, worker: true, person: "Клинер" }),
   someone(3, 30, 8, POSE.stand, { staff: { id: "s", name: "Нарек", role: "Админ" } as Person["staff"] }),
   someone(4, 25, 20, POSE.sofa, { lesson: "L", me: true }),

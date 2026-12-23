@@ -5,8 +5,6 @@ import { firstRole, type PersonDraft, rolesFor } from "./person";
 interface Props {
   readonly hidden: boolean;
   readonly title: string;
-  /** the name and the kind are not to be changed here */
-  readonly fixed: boolean;
   readonly draft: PersonDraft;
   readonly meta: Meta;
   readonly error: string;
@@ -18,7 +16,7 @@ interface Props {
 }
 
 // Stays in the page, only hidden, so that it folds away with what was in it.
-export function PersonForm({ hidden, title, fixed, draft, meta, error, opening, onChange, onSave, onCancel }: Props) {
+export function PersonForm({ hidden, title, draft, meta, error, opening, onChange, onSave, onCancel }: Props) {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!opening) return;
@@ -39,7 +37,6 @@ export function PersonForm({ hidden, title, fixed, draft, meta, error, opening, 
           <input
             name="name"
             required
-            disabled={fixed}
             maxLength={120}
             value={draft.name}
             onChange={e => set({ name: e.target.value })}
@@ -49,7 +46,6 @@ export function PersonForm({ hidden, title, fixed, draft, meta, error, opening, 
           Тип{" "}
           <select
             name="kind"
-            disabled={fixed}
             value={draft.kind}
             onChange={e => {
               const kind = e.target.value as Kind;
@@ -57,7 +53,8 @@ export function PersonForm({ hidden, title, fixed, draft, meta, error, opening, 
             }}
           >
             <option value="staff">Персонал</option>
-            <option value="teacher">Учитель</option>
+            {/* (the teachers are in a table of their own; one written here before stays what they are) */}
+            {draft.kind === "teacher" && <option value="teacher">Учитель</option>}
             <option value="student">Студент</option>
           </select>
         </label>
@@ -105,7 +102,6 @@ export function PersonForm({ hidden, title, fixed, draft, meta, error, opening, 
         <label className="wide">
           Заметка <input name="note" maxLength={500} value={draft.note} onChange={e => set({ note: e.target.value })} />
         </label>
-        {fixed && <p className="note wide">Имя и тип берутся из расписания Академии</p>}
       </div>
       <div className="row">
         <button type="submit">Сохранить</button>

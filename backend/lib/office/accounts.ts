@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { hashPassword } from "../auth.ts";
 import type { AccountListRow, AccountRow } from "../types.ts";
 import type { Office } from "./context.ts";
+import { keyOf } from "./members.ts";
+import { putOnMap } from "./teachers.ts";
 import { Bad, bodyOf, clean, param, run, stamp, str, textOf } from "./input.ts";
 
 export function accountsRoutes(r: Router, { db, auth, q, rights: { who, admin } }: Office): void {
@@ -44,7 +46,19 @@ export function accountsRoutes(r: Router, { db, auth, q, rights: { who, admin } 
         throw new Bad("Учителю нужен человек из списка (или имя, как в расписании)");
       const id = randomUUID(),
         name = clean(str(b.name, 120)) || person?.name || login;
-      await q.addAccount.run(id, login, name, role, person?.id ?? null, hashPassword(pw), stamp());
+      const pass = hashPassword(pw);
+      await db.tx(async () => {
+        await q.addAccount.run(id, login, name, role, person?.id ?? null, pass, stamp());
+        // a teacher's opens the map too, by their name; one there already under it is somebody's own: it is left alone
+        const [first = "", ...rest] = role === "teacher" ? (person?.name ?? name).split(" ") : [],
+          last = rest.join(" "),
+          key = keyOf(first, last);
+        if (!last || (await q.memberByName.get(key))) return;
+        const m = { id: randomUUID(), first, last };
+        await q.addMember.run(m.id, first, last, key, pass, stamp(), id);
+        // (one of the table of teachers is on the map at once)
+        if ((await q.teachers.all()).some(t => t.name_key === key)) await putOnMap(q, m);
+      });
       res.status(201).json(await written(id));
     }),
   );
@@ -62,7 +76,13 @@ export function accountsRoutes(r: Router, { db, auth, q, rights: { who, admin } 
         if (b.password !== undefined) {
           const pw = textOf(b.password);
           if (pw.length < 8) throw new Bad("Пароль: не короче 8 символов");
-          await q.setPass.run(hashPassword(pw), a.id);
+          const pass = hashPassword(pw),
+            m = await q.memberOfAccount.get(a.id);
+          await q.setPass.run(pass, a.id);
+          if (m) {
+            await q.setMemberPass.run(pass, m.id);
+            await q.dropMemberSessions.run(m.id);
+          }
           // (the other sessions end; one's own goes on)
           await q.dropOtherSessions.run(a.id, a.id === req.account.id ? auth.tokenOf(req) : "");
         }
@@ -89,7 +109,12 @@ export function accountsRoutes(r: Router, { db, auth, q, rights: { who, admin } 
       if (!a) throw new Bad("Нет такого аккаунта", 404);
       if (a.id === req.account.id) throw new Bad("Нельзя удалить свой аккаунт");
       if (await lastAdmin(a)) throw new Bad("Нельзя удалить последнего администратора");
-      await q.dropAccount.run(a.id);
+      // (a teacher's is one account for the panel and the map: they go together)
+      const m = await q.memberOfAccount.get(a.id);
+      await db.tx(async () => {
+        if (m) await q.dropMember.run(m.id);
+        await q.dropAccount.run(a.id);
+      });
       res.json({ ok: true });
     }),
   );

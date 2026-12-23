@@ -51,8 +51,8 @@ With the site together: `npm run dev` in the repository's root.
 Besides the schedule the service keeps the office's own data in a Postgres database. At home it is one inside the service itself
 (PGlite, `DATA_DIR/pg`): nothing to install or start. With `DATABASE_URL` it is a server's:
 
-- **people**: staff (director, HR, cleaner, video editor, SMM, … with a floor), teachers (every teacher of the schedule is
-  added by name on each refresh; more can be added by hand) and students. Each person is active (on site) or not;
+- **people**: staff (director, HR, cleaner, video editor, SMM, … with a floor), teachers and
+  students, all added by hand or by a parent site: nobody is taken from the schedule. Each person is active (on site) or not;
 - **courses**: the schedule's groups (the group's name is the key) with how many students they have (a number, or the
   list of their students by name);
 - **attendance**: per group and day, who is absent (ticked off the list) or simply how many came;
@@ -64,6 +64,12 @@ Besides the schedule the service keeps the office's own data in a Postgres datab
   more). A character is made in one and is there on every device it is signed in to; one signs in once a year. They open
   nothing of the panel. There is no e-mail: a forgotten password is given anew by an admin (the tab "Аккаунты"). The
   characters made before there were accounts go to the account first signed in to in their browser;
+- **teachers**: the names of the Academy's teachers, taken from the schedule at each refresh: who has a
+  group's lesson today or on any day ahead, be it for two weeks more only. A name stays once it is there (marked when it fits no more; an
+  admin may delete it then). An account on the map whose name is in this table is a teacher's: its person has a golden
+  name. Nothing is asked when the account is made, the names are compared each time the map asks. With `TEACHER_PASSWORD`
+  set whoever is new in the table is given an account (`name.surname`, that password) and is put on the map by the service
+  itself, once (`lib/office/join.ts`); an account there already is taken as it is;
 - **accounts**: `admin` (everything) and `teacher` (their own groups: the schedule names them as the teacher).
 
 The panel for all this is the site's `/admin/` page ("Управление"). The map reads `GET /api/office`:
@@ -112,6 +118,8 @@ one is. All may be left out. What is set in the environment wins over the file; 
 | `CORS_ORIGINS` | the sites allowed to read the service, comma separated (localhost on any port is always allowed; `*` allows everybody) |
 | `REFRESH_TOKEN` | asked for by `POST /api/refresh` |
 | `ADMIN_LOGIN`, `ADMIN_PASSWORD` | the first admin, made while there is none |
+| `TEACHER_PASSWORD` | the password of the accounts new teachers are given; none: they are given none |
+| `CRON_SECRET` | lets the host's timer in to `POST /api/refresh` when `REFRESH_TOKEN` is set |
 | `INTEGRATION_KEY` | for parent sites (`/api/import/*`) |
 | `DEMO_LOGIN` | the quick way in with no password: off, `1` turns it on |
 | `VIEWERS_MAX` | 200: how many may look at the map at once; `0` turns the map's viewers off |
@@ -129,7 +137,8 @@ of localhost are let in.
 
 The service is a function of Vercel's beside the site, at `/service` (`../vercel.json`, `../api/service.mjs`): asleep between
 requests. `npm run migrate` and `npm run build` are run at each publishing. The database is Neon's; its integration with Vercel sets
-`DATABASE_URL`. Of the other settings none is needed.
+`DATABASE_URL`. Of the other settings none is needed but `TEACHER_PASSWORD`, for new teachers to come by themselves: once an
+hour the host's timer has the schedule taken again (`schedules` in `../vercel.json`).
 
 The first admin, once, from here (the login and the password from `.env`, the database's address from Neon's or Vercel's page,
 in the terminal only):

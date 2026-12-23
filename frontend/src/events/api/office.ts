@@ -13,12 +13,14 @@ import type {
   Mark,
   Me,
   MemberRow,
+  MemberSeen,
   Meta,
   Person,
   PersonInput,
   Say,
   SayNow,
   SignedIn,
+  TeacherRow,
 } from "./types";
 
 const enc = encodeURIComponent;
@@ -35,7 +37,9 @@ export interface NewAccount {
   readonly login: string;
   readonly password: string;
   readonly role: AccountRole;
-  readonly personId: string | null;
+  readonly personId?: string | null;
+  /** a teacher's, out of the table of teachers */
+  readonly name?: string;
 }
 
 export type OfficeApi = ReturnType<typeof officeApi>;
@@ -43,6 +47,7 @@ export const officeApi = (call: Call) => ({
   meta: () => call<Meta>("GET", "/api/meta"),
   login: (login: string, password: string) => call<SignedIn>("POST", "/api/auth/login", { login, password }),
   demo: () => call<SignedIn>("POST", "/api/auth/demo"),
+  logout: () => call<Done>("POST", "/api/auth/logout"),
   me: () => call<Me>("GET", "/api/auth/me"),
 
   say: (name: string) => call<Say>("GET", `/api/say${name ? `?name=${enc(name)}` : ""}`),
@@ -86,6 +91,14 @@ export const officeApi = (call: Call) => ({
 
   /** the visitors' own accounts on the map */
   members: () => call<MemberRow[]>("GET", "/api/members"),
+  /** with its person, on the map at once */
+  addMember: (m: { first: string; last: string; password: string }) => call<MemberSeen>("POST", "/api/members", m),
   newMemberPassword: (id: string, password: string) => call<Done>("PATCH", `/api/members/${id}`, { password }),
   dropMember: (id: string) => call<Done>("DELETE", `/api/members/${id}`),
+
+  /** the teachers' names out of the schedule */
+  teachers: () => call<TeacherRow[]>("GET", "/api/teachers"),
+  /** one who has an account: their person on the map */
+  putTeacher: (key: string) => call<Done>("POST", `/api/teachers/${enc(key)}/map`),
+  dropTeacher: (key: string) => call<Done>("DELETE", `/api/teachers/${enc(key)}`),
 });

@@ -130,8 +130,15 @@ export function plateShape(g: G, big: number, tight: boolean, look: PlateLook, f
 }
 
 // ---------------------------------------------------------------- over the heads
-/** A teacher's: white with an amber dot. own: the visitor's, in their person's colour. */
+/** A teacher's plate: gold, paler at the top, dark words on it. */
+export const GOLD = "gold";
+const GOLD_TOP = "#ffe08a",
+  GOLD_FOOT = "#f2b51d",
+  GOLD_RING = "#b67a06",
+  GOLD_INK = "#3b2703";
+/** White with an amber dot. own: a visitor's, in their person's colour; GOLD: a teacher's. */
 export function nameShape(g: G, f: number, name: string, own: string | null): Shape {
+  const gold = own === GOLD;
   const w = nameWidth(f, widthOf(g, font(600, f), name)),
     h = nameHeight(f),
     d = f * 0.45;
@@ -143,13 +150,24 @@ export function nameShape(g: G, f: number, name: string, own: string | null): Sh
     below: shadowBelow(1),
     paint(g) {
       shadow(g, 0, 0, w, h, h / 2, 1);
-      g.fillStyle = own ?? "rgba(255, 255, 255, .92)";
+      if (gold) {
+        const leaf = g.createLinearGradient(0, 0, 0, h);
+        leaf.addColorStop(0, GOLD_TOP);
+        leaf.addColorStop(1, GOLD_FOOT);
+        g.fillStyle = leaf;
+      } else g.fillStyle = own ?? "rgba(255, 255, 255, .92)";
       pill(g, 0, 0, w, h, h / 2);
       g.fill();
-      g.fillStyle = own ? "#c7d2fe" : "#f59e0b";
+      if (gold) {
+        g.strokeStyle = GOLD_RING;
+        g.lineWidth = 1;
+        pill(g, 0.5, 0.5, w - 1, h - 1, h / 2);
+        g.stroke();
+      }
+      g.fillStyle = gold ? GOLD_RING : own ? "#c7d2fe" : "#f59e0b";
       disc(g, f * 0.65 + d / 2, h / 2, d / 2);
       g.fill();
-      g.fillStyle = own ? "#ffffff" : "#1b2130";
+      g.fillStyle = gold ? GOLD_INK : own ? "#ffffff" : "#1b2130";
       g.font = font(600, f);
       g.fillText(name, f * 0.65 + d + f * 0.4, h / 2);
     },

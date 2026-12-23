@@ -28,7 +28,7 @@ function parse(kept: string | null): Guest[] {
     if (!Array.isArray(list)) return [];
     return (list as Partial<Record<keyof Guest, unknown>>[]).flatMap((g) =>
       typeof g?.id === "string" && typeof g.person === "string" && Array.isArray(g.wear)
-        ? [{ id: g.id, person: g.person, wear: asWorn(g.wear.map(String)) }]
+        ? [{ id: g.id, person: g.person, wear: asWorn(g.wear.map(String)), teacher: g.teacher === true }]
         : [],
     );
   } catch {
@@ -53,7 +53,7 @@ export function setOurs(id: string, others: readonly Guest[]): void {
 export async function askGuests(): Promise<void> {
   const got = await api.all().catch(() => null);
   if (!got) return; // (no answer: as it was)
-  there = got.characters.map(({ id, name, wear }) => ({ id, person: name, wear: asWorn(wear) }));
+  there = got.characters.map(({ id, name, wear, teacher }) => ({ id, person: name, wear: asWorn(wear), teacher: !!teacher }));
   store(KEY, there);
   show();
 }

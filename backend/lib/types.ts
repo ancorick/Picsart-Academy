@@ -87,6 +87,8 @@ export interface MemberRow {
   name_key: string;
   pass: string;
   created_at: string;
+  /** a teacher's: their account of the panel */
+  account_id: string | null;
 }
 export interface CharacterRow {
   id: string;
@@ -99,6 +101,20 @@ export interface CharacterRow {
   status: CharacterStatus;
   created_at: string;
   updated_at: string;
+  /** its account's name as the table of teachers has it; null: no teacher's account */
+  teacher_key: string | null;
+}
+/** One of the table of teachers (lib/office/teachers.ts). */
+export interface TeacherRow {
+  name_key: string;
+  name: string;
+  /** a list as JSON */
+  courses: string;
+  fits: number;
+  added_at: string;
+  /** when they were given an account and put on the map by the service itself (office/join.ts), or found with one */
+  joined_at: string | null;
+  account: boolean;
 }
 
 /** A room of the schedule. */

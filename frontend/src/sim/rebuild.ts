@@ -4,7 +4,6 @@
 import type { FloorModel } from "../office/types";
 import { roomAt } from "./grid";
 import { FloorPlaces } from "./places";
-import { postOf } from "./roster";
 import { SPEED, type Soul, type World, stop } from "./state";
 import { poseOf, setOff } from "./walk";
 
@@ -16,9 +15,7 @@ export function rebuild(w: World, L: FloorModel): void {
   for (const p of f.robots) {
     p.room = roomAt(L, p.now.i, p.now.j)?.id ?? p.room;
     if (p.gone) continue;
-    const old = p.place,
-      wasPost = !!old && old === p.post;
-    if (p.post) p.post = postOf(f);
+    const old = p.place;
     // (about to take the stairs: they stand at the same end of them)
     if (p.next) {
       p.place = f.places.stairs;
@@ -29,7 +26,7 @@ export function rebuild(w: World, L: FloorModel): void {
       continue;
     }
     p.place = p.sitAt = null;
-    const at = wasPost ? p.post : old && f.places.again(old);
+    const at = old && f.places.again(old);
     if (at && at.by < 0) {
       f.places.hold(p, at);
       // (a hair's breadth away at most: again())
@@ -46,7 +43,7 @@ export function rebuild(w: World, L: FloorModel): void {
   for (const p of walkers) {
     const { trip, called, turnBack } = p,
       old = p.place,
-      at = old?.stay ? p.post : old && f.places.again(old);
+      at = old && f.places.again(old);
     p.place = null;
     if (at && at.by < 0 && setOff(w, f, p, at, p.speed / SPEED, p.why)) {
       p.trip = trip;

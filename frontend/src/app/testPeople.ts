@@ -67,7 +67,7 @@ export function viewOf(p: Person, L: FloorModel | null): PersonView {
     worker: p.worker,
     staff: p.staff !== null,
     me: p.me,
-    name: p.realName ?? p.person,
+    name: p.person,
     wear: [...p.wear],
   };
 }

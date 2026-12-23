@@ -1,5 +1,5 @@
-// The buttons at the bottom: the floors, the turn, the zoom, the panels. The logs, the editor and the
-// management page are a signed-in admin's; on a phone they sit in a menu over "⋯", the search with them (with no admin
+// The buttons at the bottom: the floors, the turn, the zoom, the panels. The logs and the management page are a signed-in
+// admin's and a teacher's, the editor an admin's; on a phone they sit in a menu over "⋯", the search with them (with neither
 // there is no menu, the search is in the row). Nobody signed in is led to the page where one signs in: its address is /admin.
 // It stands before every panel in Shell: a panel chosen in the menu grows out of its item there, so the menu's own way
 // back must have begun (it keeps the item on the screen) when the panel looks where its button is.
@@ -23,6 +23,7 @@ export function Hud() {
     both = useOffice((s) => s.both),
     panel = useOffice((s) => s.panel),
     moment = useOffice((s) => s.moment),
+    staff = useOffice((s) => s.staff),
     admin = useOffice((s) => s.admin),
     menu = panel === "more";
   useMorph(panelEl("more"), menu, MENU);
@@ -90,7 +91,7 @@ export function Hud() {
         >
           {momentLabel(moment)}
         </button>
-        {admin && (
+        {staff && (
           <button
             type="button"
             className="more-btn"
@@ -104,7 +105,7 @@ export function Hud() {
           </button>
         )}
         <div className={menu ? "more open" : "more"} id="more-menu" ref={panelRef("more")} onClick={chosen}>
-          {admin && (
+          {staff && (
             <>
               <button type="button" className="dot m-only" data-act="search" onClick={pressSearch}>
                 Поиск
@@ -121,17 +122,19 @@ export function Hud() {
               >
                 Логи
               </button>
-              <button
-                type="button"
-                className="dot"
-                data-act="admin"
-                aria-expanded={panel === "admin"}
-                title="Админ-панель: редактор карты"
-                onClick={() => togglePanel("admin")}
-              >
-                Админ
-              </button>
-              <a className="dot" href="admin/" title="Люди, курсы, посещаемость, аккаунты">
+              {admin && (
+                <button
+                  type="button"
+                  className="dot"
+                  data-act="admin"
+                  aria-expanded={panel === "admin"}
+                  title="Админ-панель: редактор карты"
+                  onClick={() => togglePanel("admin")}
+                >
+                  Админ
+                </button>
+              )}
+              <a className="dot" href="admin/" title={admin ? "Люди, курсы, посещаемость, аккаунты" : "Курсы, посещаемость"}>
                 Управление
               </a>
             </>

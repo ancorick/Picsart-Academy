@@ -5,6 +5,7 @@
   "buildCommand": "npm --prefix backend run migrate && npm --prefix backend run build && npm --prefix frontend run build",
   "outputDirectory": "frontend/dist",
   "functions": { "api/service.mjs": { "maxDuration": 30, "includeFiles": "backend/dist/service.mjs" } },
+  "schedules": { "schedule-refresh": { "schedule": "0 * * * *", "path": "/service/api/refresh", "requestMethod": "POST" } },
   "redirects": [
     { "source": "/v1", "destination": "/", "permanent": true },
     { "source": "/v1/(.*)", "destination": "/", "permanent": true },

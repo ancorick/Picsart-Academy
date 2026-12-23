@@ -85,7 +85,7 @@ export function personPlate(p: Person, roomById: RoomById): string {
   last.moving = p.moving;
   last.byName = named;
   const does = doing(p, roomById),
-    who = p.staff ? p.staff.name : p.worker || named ? p.person : p.teacher ? "Учитель" : "Студент";
+    who = p.staff ? p.staff.name : p.worker || named ? p.person : "Студент";
   return (last.text = named ? does : does ? `${who} · ${does}` : who);
 }
 
@@ -95,8 +95,8 @@ export function tipOf(p: Person, roomById: RoomById): Tip {
   const room = roomById(p.room)?.name ?? "";
   if (p.staff) return { dot: DOT.staff, title: p.staff.name, text: `${p.staff.role}${room ? ` · ${room}` : ""}` };
   return {
-    dot: isMade(p) || p.teacher || p.lessonTeacher ? p.color || DOT.teacher : DOT.other,
-    title: p.worker || isMade(p) || namedTeacher(p) ? p.person : p.teacher ? "Учитель" : "Студент",
+    dot: isMade(p) || p.lessonTeacher ? p.color || DOT.teacher : DOT.other,
+    title: p.worker || isMade(p) || namedTeacher(p) ? p.person : "Студент",
     text: `${p.me ? "это вы · " : ""}${room}${p.lesson ? " · на уроке" : ""}${p.moving ? " · идёт" : ""}`,
   };
 }

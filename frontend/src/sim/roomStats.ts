@@ -8,7 +8,7 @@ export interface Who {
   name: string;
   role?: string;
 }
-type Named = Pick<Person, "staff" | "worker" | "teacher" | "lessonTeacher" | "realName" | "person" | "me" | "guest" | "no">;
+type Named = Pick<Person, "staff" | "worker" | "teacher" | "lessonTeacher" | "person" | "me" | "guest" | "no">;
 
 const kindOf = (p: Pick<Person, "staff" | "worker" | "teacher" | "lessonTeacher">): WhoKind =>
   p.staff || p.worker ? "staff" : p.teacher || p.lessonTeacher ? "teacher" : "student";
@@ -18,7 +18,7 @@ export function whoOf(p: Named): Who {
   if (p.staff) return { kind, name: p.staff.name, role: p.staff.role };
   if (p.worker) return { kind, name: p.person, role: p.person };
   if (kind === "teacher")
-    return { kind, name: p.person && (p.lessonTeacher || p.realName) ? p.person : `Учитель ${p.no}` };
+    return { kind, name: p.person || `Учитель ${p.no}` };
   return { kind, name: p.me || p.guest ? p.person : `Студент ${p.no}` };
 }
 

@@ -34,14 +34,13 @@ export function createStore(db: Db, historyDays = 60) {
   return {
     load: async (): Promise<Snapshot | null> => snapshotOf(await q.latest.get()),
     /** day: Yerevan's; `first`: what is to be written with a copy that is a new one */
-    async save(snapshot: Snapshot, day: string, first: () => Promise<void>): Promise<void> {
+    async save(snapshot: Snapshot, day: string): Promise<void> {
       // (in whatever order the entries came)
       const text = JSON.stringify([...snapshot.items].sort((a, b) => (a._id < b._id ? -1 : 1))),
         hash = createHash("sha256").update(text).digest("hex"),
         id = `${day} ${hash}`;
       if (kept === id) return;
       if ((await q.hash.get(day))?.hash !== hash) {
-        await first();
         await q.put.run(day, snapshot.fetchedAt, snapshot.source, hash, JSON.stringify(snapshot.items));
         await q.dropOld.run(historyDays);
       }

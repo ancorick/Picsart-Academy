@@ -2,14 +2,18 @@
 // (COLLATE "C"), the same wherever the database stands.
 import { command, query } from "../db.ts";
 import type { Db } from "../db.ts";
-import type { AccountListRow, AccountRow, CharacterRow, CourseRow, MarkRow, MemberRow, PersonRow, SayRow } from "../types.ts";
+import type { AccountListRow, AccountRow, CharacterRow, CourseRow, MarkRow, MemberRow, PersonRow, SayRow, TeacherRow } from "../types.ts";
+
+/** Of a character: its account's name, if the table of teachers has it. The one place where accounts and teachers meet. */
+const TEACHER_KEY =
+  "(SELECT t.name_key FROM members m JOIN teachers t ON t.name_key = m.name_key WHERE m.id = characters.member_id) AS teacher_key";
 
 export const createQueries = (db: Db) => ({
   // people
   person: query<PersonRow>(db, "SELECT * FROM people WHERE id = ?"),
   byExternal: query<PersonRow>(db, "SELECT * FROM people WHERE source = ? AND external_id = ?"),
-  /** the teachers and the staff: their names are on the map anyway */
-  known: query<Pick<PersonRow, "name">>(db, "SELECT name FROM people WHERE kind <> 'student' AND active = 1"),
+  /** the staff: their names are on the map anyway */
+  known: query<Pick<PersonRow, "name">>(db, "SELECT name FROM people WHERE kind = 'staff' AND active = 1"),
   everybody: query<PersonRow>(db, 'SELECT * FROM people ORDER BY kind, name COLLATE "C"'),
   ofKind: query<PersonRow>(db, 'SELECT * FROM people WHERE kind = ? ORDER BY name COLLATE "C"'),
   staffOn: query<Pick<PersonRow, "id" | "name" | "role" | "floor">>(
@@ -78,19 +82,20 @@ export const createQueries = (db: Db) => ({
   putSay: command(db, "INSERT INTO says (name, text, by, updated_at) VALUES (?, ?, ?, ?)"),
   dropSay: command(db, "DELETE FROM says WHERE name = ?"),
 
-  // the visitors' accounts on the map
-  members: query<Pick<MemberRow, "id" | "first" | "last" | "created_at"> & { characters: number }>(
+  // the visitors' accounts on the map (a teacher's is listed with their account of the panel, not here)
+  members: query<Pick<MemberRow, "id" | "first" | "last" | "created_at"> & { characters: number; teacher: boolean }>(
     db,
-    "SELECT m.id, m.first, m.last, m.created_at, COUNT(c.id)::int AS characters FROM members m LEFT JOIN characters c ON c.member_id = m.id AND c.status <> 'removed' GROUP BY m.id ORDER BY m.created_at DESC",
+    "SELECT m.id, m.first, m.last, m.created_at, COUNT(c.id)::int AS characters, EXISTS (SELECT 1 FROM teachers t WHERE t.name_key = m.name_key) AS teacher FROM members m LEFT JOIN characters c ON c.member_id = m.id AND c.status <> 'removed' WHERE m.account_id IS NULL GROUP BY m.id ORDER BY m.created_at DESC",
   ),
   member: query<MemberRow>(db, "SELECT * FROM members WHERE id = ?"),
   memberByName: query<MemberRow>(db, "SELECT * FROM members WHERE name_key = ?"),
   membersCount: query<{ n: number }>(db, "SELECT COUNT(*)::int AS n FROM members"),
   addMember: command(
     db,
-    "INSERT INTO members (id, first, last, name_key, pass, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO members (id, first, last, name_key, pass, created_at, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ),
   setMemberPass: command(db, "UPDATE members SET pass = ? WHERE id = ?"),
+  memberOfAccount: query<MemberRow>(db, "SELECT * FROM members WHERE account_id = ?"),
   dropMember: command(db, "DELETE FROM members WHERE id = ?"),
   memberOf: query<MemberRow>(
     db,
@@ -104,18 +109,18 @@ export const createQueries = (db: Db) => ({
   // their own characters
   characters: query<CharacterRow>(
     db,
-    "SELECT * FROM characters WHERE status <> 'removed' ORDER BY status <> 'pending', created_at DESC",
+    `SELECT *, ${TEACHER_KEY} FROM characters WHERE status <> 'removed' ORDER BY status <> 'pending', created_at DESC`,
   ),
-  charactersIn: query<Pick<CharacterRow, "id" | "first" | "last" | "wear">>(
+  charactersIn: query<Pick<CharacterRow, "id" | "first" | "last" | "wear" | "teacher_key">>(
     db,
-    // (given the moment a day ago, twice, and today: those let in or dressed anew since that moment first, the newest
+    // (given the moment a day ago, twice, and today: the teachers' first, then those let in or dressed anew since that moment, the newest
     // of them before the others; the rest in an order of the day's own, so that everybody's turn comes)
-    "SELECT id, first, last, wear FROM characters WHERE status = 'approved' ORDER BY updated_at > ? DESC, CASE WHEN updated_at > ? THEN updated_at END DESC, md5(id || ?::text), id LIMIT ?",
+    `SELECT * FROM (SELECT id, first, last, wear, updated_at, ${TEACHER_KEY} FROM characters WHERE status = 'approved') c ORDER BY teacher_key IS NULL, updated_at > ? DESC, CASE WHEN updated_at > ? THEN updated_at END DESC, md5(id || ?::text), id LIMIT ?`,
   ),
   charactersCount: query<{ n: number }>(db, "SELECT COUNT(*)::int AS n FROM characters WHERE status <> 'removed'"),
-  character: query<CharacterRow>(db, "SELECT * FROM characters WHERE id = ?"),
-  characterByKey: query<CharacterRow>(db, "SELECT * FROM characters WHERE key = ?"),
-  charactersOf: query<CharacterRow>(db, "SELECT * FROM characters WHERE member_id = ? ORDER BY created_at, id"),
+  character: query<CharacterRow>(db, `SELECT *, ${TEACHER_KEY} FROM characters WHERE id = ?`),
+  characterByKey: query<CharacterRow>(db, `SELECT *, ${TEACHER_KEY} FROM characters WHERE key = ?`),
+  charactersOf: query<CharacterRow>(db, `SELECT *, ${TEACHER_KEY} FROM characters WHERE member_id = ? ORDER BY created_at, id`),
   claimCharacter: command(
     db,
     "UPDATE characters SET member_id = ?, key = NULL WHERE key = ? AND member_id IS NULL AND status <> 'removed'",
@@ -130,6 +135,19 @@ export const createQueries = (db: Db) => ({
   ),
   letAllIn: command(db, "UPDATE characters SET status = 'approved', updated_at = ? WHERE status = 'pending'"),
   dropCharacter: command(db, "DELETE FROM characters WHERE id = ?"),
+
+  // the teachers' names
+  teachers: query<TeacherRow>(
+    db,
+    `SELECT t.*, m.id IS NOT NULL AS account FROM teachers t LEFT JOIN members m ON m.name_key = t.name_key ORDER BY t.name COLLATE "C"`,
+  ),
+  putTeacher: command(
+    db,
+    "INSERT INTO teachers (name_key, name, courses, fits, added_at, updated_at) VALUES (?, ?, ?, 1, ?, ?) ON CONFLICT (name_key) DO UPDATE SET name = excluded.name, courses = excluded.courses, fits = 1, updated_at = excluded.updated_at",
+  ),
+  teacherJoined: command(db, "UPDATE teachers SET joined_at = ? WHERE name_key = ?"),
+  unfitTeacher: command(db, "UPDATE teachers SET fits = 0, updated_at = ? WHERE name_key = ?"),
+  dropTeacher: command(db, "DELETE FROM teachers WHERE name_key = ?"),
 
   // what an admin turned on or off
   setting: query<{ value: string }>(db, "SELECT value FROM settings WHERE name = ?"),

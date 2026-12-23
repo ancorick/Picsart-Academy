@@ -4,7 +4,7 @@ import type { FloorModel } from "../office/types";
 import type { Person, SimFloor } from "../sim/types";
 import { find, findables, type Found } from "./find";
 
-const person = (o: Partial<Person>): Person => ({ staff: null, realName: null, person: "", color: "#123456", ...o }) as Person;
+const person = (o: Partial<Person>): Person => ({ staff: null, person: "", color: "#123456", ...o }) as Person;
 const floor = (n: FloorNo, rooms: [string, string?][], robots: Person[] = []): SimFloor =>
   ({ n, L: { rooms: rooms.map(([name, color = ""]) => ({ name, color })) } as unknown as FloorModel, robots }) as unknown as SimFloor;
 const room = (name: string): Found => ({ kind: "room", name, sub: "", color: "", go: { room: name, floor: 1 } });
@@ -15,11 +15,11 @@ describe("findables", () => {
     const all = findables({
       floors: {
         1: floor(1, [["Hall", "#aabbcc"], ["Hall"], [""], ["Work Space"]], [
-          person({ teacher: true, realName: "Ани", person: "Ани" }),
+          person({ lessonTeacher: true, person: "Ани" }),
           person({ person: "Студент" }),
-          person({ teacher: true, realName: "Нет", person: "Нет", gone: true }),
+          person({ lessonTeacher: true, person: "Нет", gone: true }),
         ]),
-        2: floor(2, [["Work Space"], ["Alan Turing"]], [person({ staff: { id: "s", name: "Нарек", role: "HR" } }), person({ teacher: true, realName: "Ани", person: "Ани" })]),
+        2: floor(2, [["Work Space"], ["Alan Turing"]], [person({ staff: { id: "s", name: "Нарек", role: "HR" } }), person({ lessonTeacher: true, person: "Ани" })]),
       },
       flyers: [person({ lessonTeacher: true, person: "Давид", lesson: "Alan Turing" })],
     });

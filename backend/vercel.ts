@@ -22,5 +22,5 @@ const shared: Shared = {
 
 const host = express();
 host.disable("x-powered-by");
-host.use("/service", createApp({ ...createParts(db), purge: () => dangerouslyDeleteByTag(TAG), packs: false, shared }));
+host.use("/service", createApp({ ...createParts(db, () => dangerouslyDeleteByTag(TAG)), packs: false, shared }));
 export default host;

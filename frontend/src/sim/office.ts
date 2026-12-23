@@ -13,7 +13,7 @@ import { populate } from "./people";
 import { FloorPlaces } from "./places";
 import { rebuild } from "./rebuild";
 import { createRng } from "./rng";
-import { placeStaff, setTeachers } from "./roster";
+import { placeStaff } from "./roster";
 import { type FloorState, type World, copyBody } from "./state";
 import { stepFloor } from "./turn";
 import type { LifeEvent, OfficeSim, SimOptions } from "./types";
@@ -120,9 +120,6 @@ export function createOfficeSim(o: SimOptions): OfficeSim {
     },
     setLessons(live) {
       setLessons(w, live);
-    },
-    setTeachers(t) {
-      setTeachers(w, t);
     },
     setStaff(list) {
       w.staff = list.map((p) => ({ ...p }));

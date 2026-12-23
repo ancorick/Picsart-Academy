@@ -2,8 +2,8 @@
 import { sleep } from "../lib/chrome.mjs";
 
 const LOOKS = `[...__office.worlds.values()].flatMap(w => w.robots).concat(__office.flyers).filter(r => !r.me).map(r => r.key + " " + r.wear)`;
-// (on the new site only the teachers, and whoever gives a lesson, are dressed)
-const TEACHERS = `[...__office.worlds.values()].flatMap(w => w.robots).concat(__office.flyers).filter(r => !r.me).every(r => !!r.wear.length === (r.teacher || [...__office.worlds.values()].some(w => [...w.lessons.values()].some(l => l.teacher === r.name))))`;
+// (on the new site nobody is dressed but by a visitor)
+const BARE = `[...__office.worlds.values()].flatMap(w => w.robots).concat(__office.flyers).filter(r => !r.me).every(r => !r.wear.length)`;
 // (their name, what they have on, whether a lesson took them)
 const ME = `(() => {
   const at = new Set([...__office.worlds.values()].flatMap(w => [...w.lessons.values()].flatMap(l => l.people)));
@@ -49,8 +49,8 @@ export default [
       );
       const looks = await p.eval(LOOKS);
       report(
-        p.old ? "everyone on the map has a look of their own, the same at every visit" : "the teachers are dressed, the same at every visit, and nobody else is",
-        looks.length > 20 && looks.sort().join() === before.sort().join() && (p.old ? new Set(looks.map(l => l.split(",").length)).size > 3 : await p.eval(TEACHERS)),
+        p.old ? "everyone on the map has a look of their own, the same at every visit" : "nobody but one's own person is dressed",
+        looks.length > 20 && looks.sort().join() === before.sort().join() && (p.old ? new Set(looks.map(l => l.split(",").length)).size > 3 : await p.eval(BARE)),
         looks.slice(0, 3).join(" | "),
       );
       const want = "Арам Петросян,jeans:blue,hoodie:red,headphones:black,false";

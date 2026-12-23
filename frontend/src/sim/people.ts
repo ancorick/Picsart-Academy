@@ -1,5 +1,6 @@
-// The people the building begins with: of the plan every teacher, everybody standing and every other seated student (the
-// chairs of the others stay, free for anyone), and each floor's workers. The visitors' own come and go (visitors.ts).
+// The people the building begins with: of the plan everybody standing and every other seated student (the
+// chairs of the others stay, free for anyone), and each floor's workers. None of the plan's teachers: who teaches is made by
+// a visitor (lessons.ts). The visitors' own come and go (visitors.ts).
 import { GUEST_COLOR, ME_COLOR, WORKERS, WORKER_COLOR } from "../config/people";
 import type { FloorNo } from "../config/types";
 import { type FloorState, type Soul, facing, newBody, rename, snap } from "./state";
@@ -20,7 +21,6 @@ interface Start {
   color: string;
   /** what they have on for good; null: by who they are, rename() */
   wear: readonly string[] | null;
-  teacher?: boolean;
   worker?: boolean;
   me?: boolean;
   guest?: string;
@@ -39,15 +39,12 @@ export function newSoul(o: Start): Soul {
     hue: o.color,
     wear: o.wear ?? [],
     dressed: !!o.wear,
-    teacher: !!o.teacher,
+    teacher: !!o.own?.teacher,
     worker: !!o.worker,
     me: !!o.me,
     guest: o.guest ?? "",
     of: o.born,
-    base: 0,
-    realName: null,
     staff: null,
-    post: null,
     was: newBody(),
     now: newBody(),
     room: "",
@@ -66,7 +63,6 @@ export function newSoul(o: Start): Soul {
     lesson: null,
     lessonId: "",
     lessonTeacher: false,
-    lead: "",
     absent: false,
     gone: false,
     yields: false,
@@ -86,7 +82,7 @@ export function newSoul(o: Start): Soul {
 
 export interface Crowd {
   rng: Rng;
-  /** everybody dressed so; null: the teachers in their own looks, the others in nothing */
+  /** everybody dressed so; null: in nothing */
   wearAll: readonly string[] | null;
   /** the crowd this many times over */
   times: number;
@@ -94,7 +90,7 @@ export interface Crowd {
 /** Adds a floor's people to all and to the floor's own list, each at their seat; the workers have no place yet. */
 export function populate(f: FloorState, all: Soul[], { rng, wearAll, times }: Crowd): void {
   const { L, n } = f;
-  const add = (id: string, o: Pick<Start, "person" | "color" | "teacher" | "worker">): Soul => {
+  const add = (id: string, o: Pick<Start, "person" | "color" | "worker">): Soul => {
     const p = newSoul({ ...o, uid: all.length, id, born: n, wear: wearAll });
     all.push(p);
     f.robots.push(p);
@@ -106,8 +102,8 @@ export function populate(f: FloorState, all: Soul[], { rng, wearAll, times }: Cr
     let student = 0;
     for (const s of L.seats) {
       const who = s.person;
-      if (!(who.teacher || who.standing || who.patrol || student++ % 2 === 0)) continue;
-      const p = add(who.id + mark, { person: who.label, color: who.color, teacher: who.teacher }),
+      if (who.teacher || !(who.standing || who.patrol || student++ % 2 === 0)) continue;
+      const p = add(who.id + mark, { person: who.label, color: who.color }),
         at = f.places.all[s.id]!;
       p.now.i = at.i;
       p.now.j = at.j;

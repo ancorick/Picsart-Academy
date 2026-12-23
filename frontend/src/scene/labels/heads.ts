@@ -26,7 +26,7 @@ import {
   namesMost,
   NamesTaken,
 } from "./layout";
-import { bubbleShape, nameShape, personShape } from "./paint";
+import { bubbleShape, GOLD, nameShape, personShape } from "./paint";
 
 const NO_COLOR = "#94a3b8";
 const TAIL = 0.85;
@@ -42,7 +42,7 @@ const FADE = 0.25,
 class Head {
   readonly name = new Label();
   text = "";
-  /** the colour of one a visitor made; null: a teacher's */
+  /** the colour of one a visitor made, GOLD for a teacher; null: neither */
   own: string | null = null;
   /** the name is written now, and how much of it is seen: 0 nothing, 1 all */
   written = false;
@@ -83,7 +83,7 @@ export class Heads {
 
   /**
    * One's own, the followed one's and the teachers' names always; the others' that visitors made only while they are no
-   * crowd: from afar when there are few of them, nearer by as many as a screen takes, none over another. Who has their
+   * crowd (a teacher's from afar too): from afar when there are few of them, nearer by as many as a screen takes, none over another. Who has their
    * name written keeps it before anybody else gets theirs: people walk, and the names do not blink.
    */
   drawNames(f: LabelFrame): void {
@@ -97,12 +97,14 @@ export class Heads {
     this.turn++;
     taken.clear();
     let made = 0,
+      teachers = 0,
       written = 0;
     for (let k = 0; k < people.length; k++) {
       const p = people[k]!;
       const guest = isGuests(p);
-      if (guest) made++;
-      if (!p.person || !(p.me || (guest ? p === followed : !f.tight && namedTeacher(p)))) continue;
+      if (guest && !p.teacher) made++;
+      else if (guest) teachers++;
+      if (!p.person || !(p.me || (guest ? p === followed || (p.teacher && !f.tight) : !f.tight && namedTeacher(p)))) continue;
       const head = this.headOf(p);
       head.turn = this.turn;
       head.seen = 1;
@@ -110,7 +112,7 @@ export class Heads {
       taken.take(place.sx, place.sy, nameAbout(size, p.person.length), h);
       this.drawName(f, p, head, size);
     }
-    if (!made) return;
+    if (!made && !teachers) return;
     const some = !f.tight || made <= FEW;
     for (let had = 1; had >= 0; had--)
       for (let k = 0; k < people.length; k++) {
@@ -125,7 +127,7 @@ export class Heads {
           continue;
         }
         const w = nameAbout(size, p.person.length);
-        head.written = some && written < most && taken.free(place.sx, place.sy, w, h, had ? 0 : APART);
+        head.written = (some || p.teacher) && written < most && taken.free(place.sx, place.sy, w, h, had ? 0 : APART);
         if (head.written) {
           written++;
           taken.take(place.sx, place.sy, w, h);
@@ -142,7 +144,7 @@ export class Heads {
   }
   private drawName(f: LabelFrame, p: Person, head: Head, size: number): void {
     const { sx, sy, grown } = place,
-      own = isMade(p) ? p.color : null;
+      own = p.teacher ? GOLD : isMade(p) ? p.color : null;
     if (head.text !== p.person || head.own !== own) {
       head.text = p.person;
       head.own = own;

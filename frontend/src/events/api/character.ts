@@ -1,6 +1,6 @@
 // The visitor's account on the map and the characters made in it. The account's token stands where a session's does.
 import type { Call } from "./client";
-import type { Character, Done, MemberSeen, SeenCharacter } from "./types";
+import type { Character, Done, MemberSeen, SeenCharacter, SignedIn } from "./types";
 
 export type CharacterInput = Pick<Character, "first" | "last" | "wear">;
 export interface Credentials {
@@ -23,5 +23,7 @@ export const characterApi = (call: Call) => ({
   enter: (how: "login" | "register", who: Credentials, keys: readonly string[]) =>
     call<MemberSeen & { readonly token: string }>("POST", `/api/member/${how}`, { ...who, keys }),
   leave: () => call<Done>("POST", "/api/member/logout"),
+  /** a teacher's: a session of the page "Управление" */
+  panel: () => call<SignedIn>("POST", "/api/member/panel"),
   seen: () => call<MemberSeen>("GET", "/api/member"),
 });

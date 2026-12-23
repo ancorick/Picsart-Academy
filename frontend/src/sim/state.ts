@@ -1,7 +1,6 @@
 // What the sim keeps while it runs, and the few words all its parts use. Only sim/ sees this: everybody else reads
 // types.ts.
 import type { FloorNo } from "../config/types";
-import { teacherLook } from "../config/wear";
 import type { FloorModel, Place } from "../office/types";
 import { STEP_MS } from "./clock";
 import type { PathFinder } from "./path";
@@ -31,7 +30,7 @@ export const APART = 0.9;
 /** ways looked for on a floor in a step: who comes after them waits a step */
 export const MAX_STARTS = 8;
 
-/** A place as the sim has it: of the plan, of a room's open floor, the main door, the stairs' end, a resident's own. */
+/** A place as the sim has it: of the plan, of a room's open floor, the main door, the stairs' end. */
 export interface Spot extends Place {
   /** the room's name: a room of the plan may be several rectangles */
   readonly name: string;
@@ -45,24 +44,19 @@ export interface Spot extends Place {
   readonly front: boolean;
   readonly exit: boolean;
   readonly stairs: boolean;
-  /** a resident's for good */
-  readonly stay: boolean;
 }
 /** A person with what only the sim needs of them. */
 export interface Soul extends Person {
   place: Spot | null;
   sitAt: Spot | null;
-  post: Spot | null;
   /** the name they have when nobody named them: the plan's, or the trade */
   plain: string;
-  /** what the visitor whose they are made of them: of a teacher or one of the staff only their clothes (visitors.ts) */
+  /** what the visitor whose they are made of them: of one of the staff only their clothes (visitors.ts) */
   own: Own | null;
   /** the colour they have when they are nobody's */
   hue: string;
   /** the page's address (?wear=) dressed them: they stay so */
   dressed: boolean;
-  /** the lesson's teacher's name they bear while they give it */
-  lead: string;
   /** a change of lists that waits, so no list changes while it is gone over: on to the flight and off it as the next step
    * begins (the way there is drawn to its end), out of the main door or in at it as this one ends */
   next: "" | "board" | "land" | "away" | "in";
@@ -144,23 +138,22 @@ export const apart = (a: { i: number; j: number }, b: { i: number; j: number }):
 export const otherFloor = (n: FloorNo): FloorNo => (n === 1 ? 2 : 1);
 export const roomName = (L: FloorModel, id: string): string => L.byId.get(id)?.name ?? "";
 
-/** made by a visitor of the site: nobody of the office's own takes them for a lesson or a post. (A teacher or one of the
- * staff who dressed themselves is the office's all the same.) */
-export const isVisitors = (p: Pick<Person, "me" | "guest" | "teacher" | "staff">): boolean => (p.me || !!p.guest) && !p.teacher && !p.staff;
+/** made by a visitor of the site: nobody of the office's own takes them for a lesson. (One of the staff who
+ * dressed themselves is the office's all the same.) */
+export const isVisitors = (p: Pick<Person, "me" | "guest" | "staff">): boolean => (p.me || !!p.guest) && !p.staff;
 /** free to go to the other floor */
 export const mayTravel = (p: Person): boolean =>
   !p.staff && !p.worker && !p.absent && !p.gone && p.lesson === null && p.now.floor === p.of;
 
 const NOTHING: readonly string[] = [];
 /**
- * The name they are shown by now, and what goes by it: clothes are the teachers' only, whoever gives a lesson among them,
- * and fit the name. Those the visitors made keep theirs.
+ * The name they are shown by now. Clothes are those a visitor chose, nobody else has any.
  */
 export function rename(p: Soul): void {
   if (isVisitors(p)) return;
-  p.person = (p.lessonTeacher && p.lead) || p.staff?.name || p.realName || p.plain;
+  p.person = p.staff?.name || p.plain;
   if (p.own) p.wear = p.own.wear;
-  else if (!p.dressed) p.wear = p.teacher || p.lessonTeacher ? teacherLook(p.born, p.id, p.person) : NOTHING;
+  else if (!p.dressed) p.wear = NOTHING;
 }
 
 /** Nothing of what they were at holds any more (the place is let go apart, places.ts). */

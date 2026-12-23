@@ -174,37 +174,50 @@ export default [
       r,
     );
 
-    await t.put("#p-kind", "teacher", "change");
-    await t.press("#p-list", "Ани Саргсян", "Изменить");
-    r = await p.json(
-      `{ drop: !!__button("#p-list", "Ани Саргсян", "Удалить"), name: __$("#p-form [name=name]").disabled, kind: __$("#p-form [name=kind]").disabled, at: document.activeElement.name, hint: __$("#p-form .grid .note")?.textContent ?? "" }`,
-    );
-    report(
-      "a teacher of the schedule: no «Удалить», the name and the kind shut, and it is said why",
-      !r.drop && r.name && r.kind && r.at === "floor" && r.hint.includes("из расписания"),
-      r,
-    );
-    await t.put("#p-form [name=floor]", "2", "change");
-    await t.push("#p-form [type=submit]");
-    const ani = (await named("Ани Саргсян"))[0];
-    r = {
-      floor: ani.floor,
-      name: ani.name,
-      kind: ani.kind,
-      form: await form(),
-      drop: (await t.api("DELETE", `/people/${ani.id}`)).status,
-      rename: (await t.api("PATCH", `/people/${ani.id}`, { name: "Другая" })).status,
-    };
-    report(
-      "their floor is saved, the service itself refuses to delete or rename them",
-      r.floor === 2 &&
-        r.name === "Ани Саргсян" &&
-        r.kind === "teacher" &&
-        !r.form.open &&
-        r.drop === 400 &&
-        r.rename === 400,
-      r,
-    );
+    r = (await t.api("GET", "/people?kind=teacher&all=1")).body.length;
+    report("nobody of the list is taken from the schedule", r === 0, r);
+  }),
+
+  manage("teachers", async (t, report, p) => {
+    await t.admin();
+    await t.push(".tabs [data-tab=teachers]");
+    await t.must(`__row("#t-list", "Ани Саргсян")`);
+    const rowOf = name => p.eval(`__row("#t-list", ${JSON.stringify(name)})?.textContent ?? ""`),
+      said = () => p.json(`{ done: __$("#t-form [role=status]").textContent, error: __$("#t-form .error").textContent }`);
+    let r = { row: await rowOf("Ани Саргсян"), n: await p.eval(`__$("#t-list").children.length`) };
+    report("the teachers of the schedule are listed", r.n === 6 && r.row.includes("нет на карте") && r.row.includes("AI-1"), r);
+    await t.press("#t-list", "Ани Саргсян", "Добавить на карту");
+    await t.put("#t-form [name=password]", "1234");
+    await t.push("#t-form [type=submit]");
+    await t.till(`__row("#t-list", "Ани Саргсян").querySelector(".gold")`);
+    r = { ...(await said()), row: await rowOf("Ани Саргсян"), typed: await p.eval(`__$("#t-form [name=name]").value`) };
+    report("one chosen in the list and added is a teacher, on the map", r.done.includes("учитель (имя есть в базе)") && !r.error && r.typed === "", r);
+    await t.put("#t-form [name=name]", "Простой Человек");
+    await t.put("#t-form [name=password]", "1234");
+    await t.push("#t-form [type=submit]");
+    await t.till(`__$("#t-form [role=status]").textContent.includes("Простой")`);
+    r = await said();
+    report("a name the table has not is an ordinary person", r.done.includes("обычный пользователь"), r);
+    await t.put("#t-form [name=name]", "Ани Саргсян");
+    await t.put("#t-form [name=password]", "1234");
+    await t.push("#t-form [type=submit]");
+    await t.till(`__$("#t-form .error").textContent`);
+    r = await said();
+    report("the same name again: it is told", r.error.includes("уже есть"), r);
+    // an account with nobody on the map: one press, no password asked
+    const { id } = (await t.api("GET", "/characters")).body.characters.find(c => c.last === "Саргсян");
+    await t.api("DELETE", `/characters/${id}`);
+    await t.push(".tabs [data-tab=teachers]");
+    await t.till(`__row("#t-list", "Ани Саргсян").textContent.includes("персонажа на карте нет")`);
+    await t.press("#t-list", "Ани Саргсян", "Добавить на карту");
+    await t.till(`__row("#t-list", "Ани Саргсян").querySelector(".gold")`);
+    r = (await t.api("GET", "/character/all")).body.characters.filter(c => c.name === "Ани Саргсян");
+    report("one with an account and nobody on the map is put there by a press", r.length === 1 && r[0].teacher, r);
+    // the line over a character is offered for the teachers of the table
+    await p.eval(`__$("#say-who input").focus(); 1`);
+    r = await p.eval(`__$("#say-list").textContent`);
+    report("a line may be chosen for every teacher of the table", r.includes("Ани СаргсянУчитель") && r.includes("Давид АкопянУчитель"), r);
+    await p.picture(p.out("teachers.png"));
   }),
 
   manage("groups", async (t, report, p) => {
@@ -561,15 +574,15 @@ export default [
 
   manage("a teacher's account", async (t, report, p) => {
     await t.admin();
-    const people = (await t.api("GET", "/people?all=1")).body,
-      ani = people.find(q => q.name === "Ани Саргсян"),
-      david = people.find(q => q.name === "Давид Акопян");
+    const david = (await t.api("POST", "/people", { name: "Давид Акопян", kind: "staff" })).body;
+    await t.push(".tabs [data-tab=people]");
+    await t.quiet();
     await t.push(".tabs [data-tab=accounts]");
     await t.must(seen("#u-own"));
     await p.picture(p.out("accounts.png"));
     await t.put("#u-form [name=login]", "ani");
     await t.put("#u-form [name=password]", "ani-password");
-    await t.put("#u-form [name=personId]", ani.id, "change");
+    await t.put("#u-form [name=teacher]", "Ани Саргсян", "change");
     await t.hold("POST /api/accounts");
     await p.eval(`{ const b = __$("#u-form [type=submit]"); b.click(); b.click(); } 1`);
     await t.held(1);
@@ -582,6 +595,15 @@ export default [
       login: await p.eval(`__$("#u-form [name=login]").value`),
     };
     report("«Создать» pressed three times makes one account", r.made === 1 && r.sent === 1 && !r.error && !r.login, r);
+    r = {
+      onMap: (await t.api("GET", "/character/all")).body.characters.map(c => `${c.name},${c.teacher}`),
+      left: await p.json(`[...__$("#u-form [name=teacher]").options].map(o => o.value)`),
+    };
+    report(
+      "a teacher's account out of the table: on the map at once, offered no more",
+      r.onMap.join() === "Ани Саргсян,true" && r.left.length === 6 && !r.left.includes("Ани Саргсян"),
+      r,
+    );
     r = await p.json(
       `{ own: !!__$("#u-own") && !__$("#u-list").textContent.includes("admin"), other: __button("#u-list", "ani", "Удалить").disabled }`,
     );
@@ -637,7 +659,7 @@ export default [
     r.says = (await t.api("GET", "/office")).body.says;
     report(
       "a teacher's line is over their own head whatever name is sent",
-      r.own === 200 && r.says[ani.name] === "Моя строка" && !(david.name in r.says),
+      r.own === 200 && r.says["Ани Саргсян"] === "Моя строка" && !(david.name in r.says),
       r,
     );
   }),

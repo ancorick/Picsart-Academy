@@ -5,6 +5,9 @@
 //   REFRESH_TOKEN   asked for by POST /api/refresh as `x-token`, if set
 //   ADMIN_LOGIN / ADMIN_PASSWORD   the first admin, made when there is none; without a password one is made up, printed
 //                   once and written to DATA_DIR/admin-password.txt
+//   CRON_SECRET     what the host's timer says of itself to POST /api/refresh, if set (Vercel sends it)
+//   TEACHER_PASSWORD   the password of the accounts new teachers are given by themselves (lib/office/join.ts), 8 characters
+//                   or more; none: they are given none
 //   INTEGRATION_KEY for parent sites' /api/import/*
 //   DEMO_LOGIN      off unless "1": the panel's "quick way in" button signs anybody in as the first admin, no password
 //                   asked; never on a published service
@@ -25,6 +28,8 @@ export const config = {
     .map(s => s.trim())
     .filter(Boolean),
   token: env.REFRESH_TOKEN || "",
+  cronSecret: env.CRON_SECRET || "",
+  teacherPassword: env.TEACHER_PASSWORD || "",
   adminLogin: env.ADMIN_LOGIN || "admin",
   adminPassword: env.ADMIN_PASSWORD || "",
   integrationKey: env.INTEGRATION_KEY || "",

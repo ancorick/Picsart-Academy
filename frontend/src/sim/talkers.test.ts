@@ -5,8 +5,8 @@ import { type Body, type Person, POSE } from "./types";
 const body = (i: number, j: number): Body => ({ floor: 1, i, j, z: 0, s: 0, way: 0, gone: 0, pose: POSE.stand });
 function person(uid: number, i: number, j: number, more: Partial<Person> = {}): Person {
   return {
-    uid, id: `p${uid}`, born: 1, no: uid, person: "", color: "", wear: [], teacher: false, worker: false, me: false, guest: "", of: 1, base: 0,
-    realName: null, staff: null, post: null, was: body(i, j), now: body(i, j), room: "", place: null, sitAt: null, bench: -1,
+    uid, id: `p${uid}`, born: 1, no: uid, person: "", color: "", wear: [], teacher: false, worker: false, me: false, guest: "", of: 1,
+    staff: null, was: body(i, j), now: body(i, j), room: "", place: null, sitAt: null, bench: -1,
     moving: false, path: new Float64Array(0), pathN: 0, pathAt: 0, pathRev: 0, speed: 0, why: "", wait: 0, cup: false, lesson: null,
     lessonId: "", lessonTeacher: false, absent: false, gone: false, yields: false, leaving: false, trip: false, called: false, turnBack: false,
     ...more,

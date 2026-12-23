@@ -6,8 +6,8 @@ import { cardRows, type CardFacts, countIn, doing, floorName, peopleCount, perso
 const body = (pose: Body["pose"] = POSE.stand): Body => ({ floor: 1, i: 0, j: 0, z: 0, s: 0, way: 0, gone: 0, pose });
 function person(more: Partial<Person> = {}): Person {
   return {
-    uid: 0, id: "p", born: 1, no: 0, person: "", color: "", wear: [], teacher: false, worker: false, me: false, guest: "", of: 1, base: 0,
-    realName: null, staff: null, post: null, was: body(), now: body(), room: "k", place: null, sitAt: null, bench: -1,
+    uid: 0, id: "p", born: 1, no: 0, person: "", color: "", wear: [], teacher: false, worker: false, me: false, guest: "", of: 1,
+    staff: null, was: body(), now: body(), room: "k", place: null, sitAt: null, bench: -1,
     moving: false, path: new Float64Array(0), pathN: 0, pathAt: 0, pathRev: 0, speed: 0, why: "", wait: 0, cup: false, lesson: null,
     lessonId: "", lessonTeacher: false, absent: false, gone: false, yields: false, leaving: false, trip: false, called: false, turnBack: false,
     ...more,
@@ -38,8 +38,7 @@ describe("a person's words", () => {
     p.moving = false;
     p.room = "";
     expect(personPlate(p, rooms)).toBe("Студент");
-    expect(personPlate(person({ teacher: true }), rooms)).toBe("Учитель · Kitchen");
-    expect(personPlate(person({ teacher: true, realName: "Анна", person: "Анна" }), rooms)).toBe("Kitchen");
+    expect(personPlate(person({ lessonTeacher: true, person: "Анна" }), rooms)).toBe("Kitchen");
     expect(personPlate(person({ me: true, person: "Я Сам", room: "" }), rooms)).toBe("");
     expect(personPlate(person({ worker: true, person: "Клинер" }), rooms)).toBe("Клинер · Kitchen");
     expect(personPlate(person({ staff: { id: "s", name: "Офис", role: "Персонал" } }), rooms)).toBe("Офис · Kitchen");
@@ -47,8 +46,7 @@ describe("a person's words", () => {
 
   it("labels the one under the pointer", () => {
     expect(tipOf(person({ lesson: "x", moving: true }), rooms)).toEqual({ dot: "#818cf8", title: "Студент", text: "Kitchen · на уроке · идёт" });
-    expect(tipOf(person({ teacher: true }), rooms)).toEqual({ dot: "#f59e0b", title: "Учитель", text: "Kitchen" });
-    expect(tipOf(person({ teacher: true, color: "#123456", realName: "Анна", person: "Анна" }), rooms)).toMatchObject({ dot: "#123456", title: "Анна" });
+    expect(tipOf(person({ lessonTeacher: true, color: "#123456", person: "Анна" }), rooms)).toMatchObject({ dot: "#123456", title: "Анна" });
     expect(tipOf(person({ worker: true, person: "Техник" }), rooms)).toMatchObject({ dot: "#818cf8", title: "Техник" });
     expect(tipOf(person({ me: true, person: "Я Сам", color: "#6366f1" }), rooms)).toEqual({ dot: "#6366f1", title: "Я Сам", text: "это вы · Kitchen" });
     expect(tipOf(person({ staff: { id: "s", name: "Офис", role: "Персонал" }, moving: true }), rooms)).toEqual({ dot: "#34d399", title: "Офис", text: "Персонал · Kitchen" });

@@ -1,10 +1,10 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import type { Meta, Person, Say, SayNow } from "../../../events/api/types";
+import type { Meta, Say, SayNow } from "../../../events/api/types";
 import { useEvery, useLatest } from "../hooks";
 import { api } from "../session";
 import { tellIn } from "../tell";
 import { NameCombo } from "./NameCombo";
-import { lower, sayNote } from "./say";
+import { lower, type Named, sayNote } from "./say";
 import { SayNowList } from "./SayNowList";
 
 const HOURS = 2;
@@ -17,7 +17,7 @@ export function SayCard({ admin, meta }: { admin: boolean; meta: Meta }) {
     [note, setNote] = useState(""),
     [error, setError] = useState(""),
     [says, setSays] = useState<readonly SayNow[]>([]),
-    [people, setPeople] = useState<readonly Person[]>([]);
+    [people, setPeople] = useState<readonly Named[]>([]);
   const field = useRef<HTMLInputElement>(null),
     /** the name as it is now: the field is left while the press that filled it is still being handled */
     nameNow = useRef(""),
@@ -56,7 +56,10 @@ export function SayCard({ admin, meta }: { admin: boolean; meta: Meta }) {
   }
   const loadSays = useLatest(() => api.says(), setSays);
   const loadPeople = useLatest(
-    async () => (await Promise.all([api.people({ kind: "teacher" }), api.people({ kind: "staff" })])).flat(),
+    async (): Promise<Named[]> => {
+      const [teachers, staff] = await Promise.all([api.teachers(), api.people({ kind: "staff" })]);
+      return [...teachers.map(t => ({ id: t.key, name: t.name, role: null })), ...staff];
+    },
     all => setPeople(all.sort((a, b) => a.name.localeCompare(b.name))),
   );
   const quietly = (work: Promise<void>): void => void work.catch(() => {});
