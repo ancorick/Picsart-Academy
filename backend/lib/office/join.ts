@@ -10,6 +10,7 @@ import { errorText } from "../sync.ts";
 import type { ScheduleItem, TeacherRow } from "../types.ts";
 import { nameOf } from "./characters.ts";
 import { Bad, stamp } from "./input.ts";
+import { dressTeachers } from "./looks.ts";
 import { createQueries } from "./queries.ts";
 import type { Queries } from "./queries.ts";
 import { fitting, isTeacher, nameKey, putOnMap, syncTeachers } from "./teachers.ts";
@@ -93,6 +94,12 @@ export function createTeachersKeeper(db: Db, { password, purge }: Options) {
           if (!isTwice(e) && !(e instanceof Bad)) failed = true;
           console.error(`teachers: ${t.name} got no account (${errorText(e)})`);
         }
+    try {
+      if (await db.tx(() => dressTeachers(q))) changed = true;
+    } catch (e) {
+      failed = true;
+      console.error(`teachers: not dressed (${errorText(e)})`);
+    }
     if (changed) await purge().catch((e: unknown) => console.error(`the host's copies are not thrown away: ${errorText(e)}`));
     if (!failed) done = now;
   };

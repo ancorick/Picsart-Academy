@@ -879,6 +879,11 @@ try {
       "new teachers: one new in the schedule has an account and is on the map, a teacher",
       (await golden()).sort().join() === "Newcomer Teacher,Гоар Учитель" && comer.status === 200 && comer.body.characters[0]?.teacher === true,
     );
+    const wears = (await ask<{ characters: { name: string; wear: string[] }[] }>("GET", "/api/character/all")).body.characters;
+    ok(
+      "new teachers: dressed, nobody with a name not known for a woman's in a skirt",
+      wears.every(c => c.wear.length > 2) && !wears.some(c => /skirt|curls|bangs|pearls/.test(c.wear.join())),
+    );
     const made = await accounts();
     await again();
     ok("new teachers: once each", (await accounts()).length === made.length && (await golden()).length === 2);

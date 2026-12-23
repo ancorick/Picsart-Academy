@@ -20,6 +20,6 @@ const HERS: ReadonlySet<string> = new Set(
 
 /** Is it a woman's name: "Tamara Babayan". Not known: no. */
 export function isHerName(name: string | null | undefined): boolean {
-  const first = (name ?? "").trim().split(/\s+/)[0].toLowerCase();
+  const first = (name ?? "").trim().split(/\s+/, 1).join().toLowerCase();
   return HERS.has(first) || /.uhi$/.test(first);
 }
