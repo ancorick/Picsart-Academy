@@ -7,6 +7,7 @@ export const ICONS = {
   undo: "M7 4 3.5 7.5 7 11M4 7.5h8a4 4 0 0 1 0 8H8",
   redo: "M13 4l3.5 3.5L13 11M16 7.5H8a4 4 0 0 0 0 8h4",
   shut: "m5 5 10 10M15 5 5 15",
+  plus: "M10 4.5v11M4.5 10h11",
   pencil: "m12.5 4.5 3 3L7 16H4v-3z",
 } as const;
 

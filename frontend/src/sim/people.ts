@@ -1,9 +1,10 @@
 // The people the building begins with: of the plan every teacher, everybody standing and every other seated student (the
-// chairs of the others stay, free for anyone), and each floor's workers. The visitor's own person comes and goes.
-import { ME_COLOR, WORKERS, WORKER_COLOR } from "../config/people";
+// chairs of the others stay, free for anyone), and each floor's workers. The visitors' own come and go (visitors.ts).
+import { GUEST_COLOR, ME_COLOR, WORKERS, WORKER_COLOR } from "../config/people";
 import type { FloorNo } from "../config/types";
 import { type FloorState, type Soul, facing, newBody, rename, snap } from "./state";
 import type { Rng } from "./rng";
+import type { Own } from "./types";
 import { poseOf } from "./walk";
 
 /** Everybody waits less than this before they first get up, seconds: some do at once. */
@@ -22,6 +23,7 @@ interface Start {
   teacher?: boolean;
   worker?: boolean;
   me?: boolean;
+  guest?: string;
 }
 export function newSoul(o: Start): Soul {
   const p: Soul = {
@@ -37,6 +39,7 @@ export function newSoul(o: Start): Soul {
     teacher: !!o.teacher,
     worker: !!o.worker,
     me: !!o.me,
+    guest: o.guest ?? "",
     of: o.born,
     base: 0,
     realName: null,
@@ -124,5 +127,6 @@ export function populate(f: FloorState, all: Soul[], { rng, wearAll, times }: Cr
   f.began = f.robots.length;
 }
 
-export const newMe = (uid: number, own: { person: string; wear: readonly string[] }): Soul =>
-  newSoul({ uid, id: "me", born: 1, person: own.person, color: ME_COLOR, wear: [...own.wear], me: true });
+/** A visitor's: one's own, or of those the others made. */
+export const newVisitor = (uid: number, { id: guest = "", person, wear }: Own, me: boolean): Soul =>
+  newSoul({ uid, id: guest ? `visitor-${guest}` : "me", born: 1, person, color: me ? ME_COLOR : GUEST_COLOR, wear: [...wear], me, guest });

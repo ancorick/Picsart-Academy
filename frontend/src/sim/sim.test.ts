@@ -383,7 +383,7 @@ describe("the visitor", () => {
     expect(sim.people.at(-1)).toBe(p);
     expect(said).toEqual(["1 in  > Hall "]);
     const { wear } = p;
-    sim.dressMe({ person: "Ann Lee", wear: ["cap:blue"] });
+    sim.putMe({ person: "Ann Lee", wear: ["cap:blue"] }, true);
     expect(p.wear).toEqual(["cap:blue"]);
     expect(p.wear).not.toBe(wear);
     expect(sim.putMe({ person: "Ann Ray", wear: [] }, true)).toBe(p);
@@ -404,6 +404,59 @@ describe("the visitor", () => {
     const { sim, watch } = alive();
     const p = sim.putMe({ person: "Ann Lee", wear: [] }, false);
     expect([p.now.floor, p.place !== null, p.moving]).toEqual([1, true, false]);
+    expect(watch.run(60).faults).toEqual([]);
+  });
+  const guest = (id: string, person = id, wear: string[] = []) => ({ id, person, wear });
+  const guests = (sim: OfficeSim): string[] => sim.people.filter((q) => q.guest && !q.me).map((q) => q.person);
+  test("the others' people come in at the door one by one, are dressed anew, go, and no lesson takes them", () => {
+    const { sim, watch } = alive();
+    const list = Array.from({ length: 12 }, (_, k) => guest(`g${k}`));
+    const said: string[] = [];
+    sim.onEvent((n, e) => e.type === "in" && said.push(`${n} ${e.who.person}`));
+    sim.setGuests(list);
+    expect(guests(sim)).toEqual([]);
+    watch.run(4);
+    expect(said).toEqual(["1 g0", "1 g1", "1 g2"]);
+    watch.run(16);
+    expect(guests(sim)).toEqual(list.map((g) => g.person));
+    expect(new Set(sim.people.map((p) => p.uid)).size).toBe(sim.people.length);
+    sim.setLessons(lessonsOf(lesson("Ada Lovelace", "A", "x", { expected: 40 }), lesson("Alan Turing", "B", "y", { expected: 40 })));
+    watch.run(300, () => {
+      for (const p of sim.people) if (p.guest && (p.lesson !== null || p.staff || p.called || p.absent)) watch.faults.push(`${p.person} was taken`);
+    });
+    const third = sim.people.find((p) => p.guest === "g3")!,
+      at = { ...third.now };
+    sim.setGuests([guest("g3", "Ann L.", ["cap:red"]), guest("new")]);
+    expect([guests(sim), third.wear, third.now]).toEqual([["Ann L."], ["cap:red"], at]);
+    watch.run(4);
+    expect(guests(sim)).toEqual(["Ann L.", "new"]);
+    expect(new Set(sim.people.map((p) => p.uid)).size).toBe(sim.people.length);
+    sim.setGuests([]);
+    expect(sim.people.length).toBe(103);
+    expect(watch.run(60).faults).toEqual([]);
+  });
+  test("one's own and another's change places where they stand", () => {
+    const { sim, watch } = alive();
+    sim.setGuests([guest("a", "A A."), guest("b", "B B.")]);
+    const own = sim.putMe({ id: "a", person: "A A", wear: [] }, true); // (waited at the door as one of the others)
+    watch.run(20);
+    expect([own.me, guests(sim)]).toEqual([true, ["B B."]]);
+    const was = sim.people.map((p) => ({ ...p.now }));
+    sim.freeMe();
+    const other = sim.putMe({ id: "b", person: "B B", wear: [] }, true);
+    expect([sim.me(), other.color, own.me, own.color]).toEqual([other, "#6366f1", false, "#0ea5e9"]);
+    expect(sim.people.map((p) => p.now)).toEqual(was);
+    // (one nobody else knows of does not stay)
+    sim.removeMe();
+    sim.putMe({ person: "C", wear: [] }, false);
+    sim.freeMe();
+    expect([sim.me(), guests(sim)]).toEqual([null, ["A A"]]);
+    expect(watch.run(60).faults).toEqual([]);
+  });
+  test("there before anybody looks: on both floors, inside", () => {
+    const { sim, watch } = alive({}, (s) => s.setGuests("abcdefgh".split("").map((c) => guest(c))));
+    const floors = sim.people.filter((p) => p.guest).map((p) => p.now.floor);
+    expect([floors.length, new Set(floors).size]).toEqual([8, 2]);
     expect(watch.run(60).faults).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ import { vanish } from "./flight";
 import { hashString } from "./rng";
 import { stairsEnd } from "./stairs";
 import { type FloorState, RUSH, STUDENTS, type Soul, type Taught, type World } from "./state";
-import { mayTravel, otherFloor, rename, shift, stop } from "./state";
+import { isVisitors, mayTravel, otherFloor, rename, shift, stop } from "./state";
 import { toStairs } from "./turn";
 import type { Lesson } from "./types";
 import { put } from "./walk";
@@ -86,7 +86,7 @@ interface Asked {
 /** Deals a floor's lessons to its people. */
 function deal(w: World, f: FloorState): void {
   const here = w.people.filter((p) => isHere(p, f.n)),
-    students = here.filter((p) => !p.teacher && !p.staff && !p.worker && !p.me),
+    students = here.filter((p) => !p.teacher && !p.staff && !p.worker && !isVisitors(p)),
     teachers = here.filter((p) => p.teacher),
     // (not one called to the other floor: that lesson waits for them)
     spare = teachers.filter((p) => !p.called),
@@ -214,8 +214,8 @@ export function callOver(w: World): void {
     let want = Math.min(CALL_MOST, short - coming);
     for (const p of from.robots) {
       if (want <= 0) break;
-      if (p.of === from.n && !p.me && canCome(p) && toStairs(w, from, p, RUSH, "lesson", true)) want--;
+      if (p.of === from.n && canCome(p) && toStairs(w, from, p, RUSH, "lesson", true)) want--;
     }
   }
 }
-const canCome = (p: Soul): boolean => !p.teacher && !p.me && !p.trip && !p.next && mayTravel(p);
+const canCome = (p: Soul): boolean => !p.teacher && !isVisitors(p) && !p.trip && !p.next && mayTravel(p);

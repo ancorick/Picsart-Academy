@@ -74,12 +74,13 @@ export function Names({ first, last, onSave, onShow, onDelete }: Props) {
       <Field id="first" label="Имя" auto="given-name" next="next" input={first} onKeyDown={onKey} />
       <Field id="last" label="Фамилия" auto="family-name" next="done" input={last} />
       <p className="wd-note" hidden={!!kept}>
-        {approval ? "Заявку рассмотрит администратор. " : ""}Имя видит только администратор, другие посетители — нет.
+        {approval ? "Заявку рассмотрит администратор. " : ""}На карте все увидят имя и первую букву фамилии.
       </p>
       <div className="wd-more" hidden={!kept}>
         <button type="button" className="wd-quiet" disabled={away} onClick={onShow}>
           Показать на карте
         </button>
+        <small>Другое имя — ещё один персонаж</small>
         <button type="button" className="wd-quiet wd-danger" onClick={onDelete}>
           Удалить
         </button>

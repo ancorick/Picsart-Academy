@@ -42,7 +42,7 @@ class Rules {
     const { sim, watch } = this,
       seats = new Map<unknown, Soul>(),
       me = sim.me();
-    if (sim.people.length !== this.count + (me ? 1 : 0)) watch.faults.push(`${sim.people.length} people`);
+    if (sim.people.filter((p) => !p.guest).length !== this.count + (me ? 1 : 0)) watch.faults.push(`${sim.people.length} people`);
     for (const p of sim.people as readonly Soul[]) {
       if (!p.place || p.place.exit || p.place.stairs || p.gone) continue;
       if (seats.has(p.place)) watch.bad(`one place with ${seats.get(p.place)!.id}`, p);
@@ -69,7 +69,7 @@ class Rules {
       this.long(p, "stands by a free chair", rests && free && p.lesson === p.place?.name && !p.sitAt, 8);
       this.long(p, "does not come to the lesson", free && p.lesson !== p.place?.name && p.lesson !== room?.name, 60);
       this.long(p, "absent, not out", p.absent && !p.gone, 90);
-      if (p.me && (p.lesson !== null || p.absent || p.staff || p.called)) this.watch.bad("the visitor was taken", p);
+      if ((p.me || p.guest) && (p.lesson !== null || p.absent || p.staff || p.called)) this.watch.bad("the visitor was taken", p);
       if (p.worker && (p.lesson !== null || p.absent || p.of !== p.born)) this.watch.bad("a worker was taken", p);
       if (p.staff && (p.lesson !== null || p.gone)) this.watch.bad("the staff was taken", p);
     }
@@ -120,6 +120,7 @@ function life(seed: number, turns: number): string[] {
       sim.setStaff(list);
     },
     () => { if (sim.me()) sim.removeMe(); else sim.putMe({ person: "Me", wear: [] }, rng() < 0.7); },
+    () => sim.setGuests([...Array(roll(30))].map(() => ({ id: `g${roll(40)}`, person: "G", wear: [] })).filter((g, k, all) => all.findIndex((o) => o.id === g.id) === k)),
     () => {
       // the editor: chairs and tables moved, one taken away, all put back
       const n = one(FLOORS);

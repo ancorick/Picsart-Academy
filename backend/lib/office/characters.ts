@@ -1,7 +1,7 @@
 // The students' own characters: made in the map's wardrobe, sent here, looked at by an admin on the page "Управление".
 // With the approval on, a new one waits (pending) till an admin lets it in or declines it; off, it is in at once.
 // Nobody signs in to make one: the browser is given a key once, kept here only as its digest, and is its character's
-// owner by it. One an admin deleted leaves its key's digest and nothing else, so that its browser is told so (410) and
+// owner by it; a browser may have several. Those let in are on every visitor's map. One an admin deleted leaves its key's digest and nothing else, so that its browser is told so (410) and
 // does not take it for one a new database never knew (404), which it sends again.
 import { randomBytes, randomUUID } from "node:crypto";
 import express from "express";
@@ -19,7 +19,9 @@ const NAME_MAX = 24,
   MANY = 60,
   MANY_MS = 10 * 60_000,
   /** kept in all */
-  MOST = 5000;
+  MOST = 5000,
+  /** on everybody's map at once, the newest: the building has some hundred people of its own */
+  ON_MAP = 60;
 const json = express.json({ limit: "8kb" });
 
 interface Made {
@@ -52,6 +54,12 @@ const out = (c: CharacterRow) => ({
   createdAt: c.created_at,
   updatedAt: c.updated_at,
 });
+/** What any visitor of the map is told: the site is open to all, so the surname is its first letter only. */
+const seenByAll = ({ id, first, last, wear }: Pick<CharacterRow, "id" | "first" | "last" | "wear">) => ({
+  id,
+  name: `${first} ${[...last][0] ?? ""}.`,
+  wear: JSON.parse(wear) as string[],
+});
 const isDecision = (v: unknown): v is CharacterStatus => v === "approved" || v === "declined";
 
 export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: Office): void {
@@ -79,6 +87,11 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin } }: O
     if (came.size > 5000) for (const [k, v] of came) if (v.until <= now) came.delete(k);
     return ++t.n <= MANY;
   }
+
+  // ---------- everybody's map ----------
+  r.get("/character/all", (_req, res) => {
+    res.json({ characters: q.charactersIn.all(ON_MAP).map(seenByAll) });
+  });
 
   // ---------- the student's browser ----------
   r.get("/character/mode", (_req, res) => {

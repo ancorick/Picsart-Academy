@@ -2,20 +2,21 @@
 // not. The commands take effect between two steps; the lessons are dealt as the next one begins.
 import { FLOORS, type FloorNo } from "../config/types";
 import type { FloorModel } from "../office/types";
-import { wanderPlace, workerPlace } from "./choose";
+import { workerPlace } from "./choose";
 import { STEP_MS } from "./clock";
-import { atDoor, climb, comeIn, cross, vanish } from "./flight";
+import { climb, comeIn, cross, vanish } from "./flight";
 import { roomAt } from "./grid";
 import { assign, callOver, setLessons } from "./lessons";
 import { PathFinder } from "./path";
-import { newMe, populate } from "./people";
+import { populate } from "./people";
 import { FloorPlaces } from "./places";
 import { rebuild } from "./rebuild";
 import { createRng } from "./rng";
 import { placeStaff, setTeachers } from "./roster";
-import { type FloorState, type Soul, type World, between, copyBody, roomName, say, snap } from "./state";
+import { type FloorState, type World, copyBody } from "./state";
 import { stepFloor } from "./turn";
 import type { LifeEvent, OfficeSim, SimOptions } from "./types";
+import { freeOwn, letIn, ownOf, putOwn, remove, setGuests } from "./visitors";
 import { put } from "./walk";
 
 /** a floor short of students looks for them on the other so often, the first time a little later */
@@ -53,6 +54,8 @@ export function createOfficeSim(o: SimOptions): OfficeSim {
       starts: 0,
       staff: [],
       staffShort: false,
+      coming: [],
+      doorAt: 0,
       said: [],
     },
     listeners = new Set<(floor: FloorNo, e: LifeEvent) => void>();
@@ -68,17 +71,6 @@ export function createOfficeSim(o: SimOptions): OfficeSim {
     if (!w.said.length) return;
     const all = w.said.splice(0);
     for (const { floor, e } of all) for (const fn of listeners) fn(floor, e);
-  }
-  const own = (): Soul | null => {
-    const last = w.people.at(-1);
-    return last?.me ? last : null;
-  };
-  function dressMe(mine: { person: string; wear: readonly string[] }): void {
-    const p = own();
-    if (!p) return;
-    p.person = p.plain = mine.person;
-    p.wear = [...mine.wear];
-    w.version++;
   }
   let callAt = CALL_FIRST;
 
@@ -109,6 +101,7 @@ export function createOfficeSim(o: SimOptions): OfficeSim {
         if (p.next === "away") vanish(w, p);
         else if (p.next === "in") comeIn(w, p);
       }
+      letIn(w);
       if (w.time >= callAt) {
         callAt += CALL_EVERY;
         callOver(w);
@@ -134,39 +127,18 @@ export function createOfficeSim(o: SimOptions): OfficeSim {
       w.staff = list.map((p) => ({ ...p }));
       placeStaff(w);
     },
-    me: own,
-    putMe(mine, byDoor) {
-      const there = own();
-      if (there) {
-        dressMe(mine);
-        return there;
-      }
-      const p = newMe(w.people.length, mine),
-        f = w.floors[1];
-      w.people.push(p);
-      p.now.floor = 1;
-      const at = byDoor && f.places.door ? null : wanderPlace(w, f, p);
-      if (at) put(w, f, p, at);
-      else {
-        atDoor(w, p);
-        snap(p);
-        p.wait = between(rng, [0, 0.4]);
-        say(w, 1, "in", p, "", roomName(f.L, p.room), "");
-        tellAll();
-      }
+    me: () => ownOf(w),
+    putMe(own, byDoor) {
+      const p = putOwn(w, own, byDoor);
+      tellAll();
       return p;
     },
-    dressMe,
     removeMe() {
-      const p = own();
-      if (!p) return;
-      const { floor } = p.now,
-        list = floor ? w.floors[floor].robots : w.flyers;
-      if (floor) w.floors[floor].places.release(p);
-      list.splice(list.indexOf(p), 1);
-      w.people.pop();
-      w.version++;
+      const p = ownOf(w);
+      if (p) remove(w, p);
     },
+    freeMe: () => freeOwn(w),
+    setGuests: (list) => setGuests(w, list),
     onEvent(fn) {
       listeners.add(fn);
       return () => void listeners.delete(fn);

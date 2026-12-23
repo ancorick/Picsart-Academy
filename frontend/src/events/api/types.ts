@@ -106,6 +106,12 @@ export interface Character {
   readonly createdAt: string;
   readonly updatedAt: string;
 }
+/** The same as every visitor of the map is told: "Арам П." */
+export interface SeenCharacter {
+  readonly id: string;
+  readonly name: string;
+  readonly wear: readonly string[];
+}
 export interface Characters {
   /** a new one waits for an admin; false: it is in at once */
   readonly approval: boolean;

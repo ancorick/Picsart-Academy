@@ -74,6 +74,10 @@ export const createQueries = (db: Db) => ({
     db,
     "SELECT * FROM characters WHERE status <> 'removed' ORDER BY status <> 'pending', created_at DESC",
   ),
+  charactersIn: query<Pick<CharacterRow, "id" | "first" | "last" | "wear">>(
+    db,
+    "SELECT id, first, last, wear FROM characters WHERE status = 'approved' ORDER BY created_at DESC, id LIMIT ?",
+  ),
   charactersCount: query<{ n: number }>(db, "SELECT COUNT(*) n FROM characters WHERE status <> 'removed'"),
   character: query<CharacterRow>(db, "SELECT * FROM characters WHERE id = ?"),
   characterByKey: query<CharacterRow>(db, "SELECT * FROM characters WHERE key = ?"),

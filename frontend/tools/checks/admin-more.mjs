@@ -553,6 +553,8 @@ export default [
       ani = people.find(q => q.name === "Ани Саргсян"),
       david = people.find(q => q.name === "Давид Акопян");
     await t.push(".tabs [data-tab=accounts]");
+    await t.must(seen("#u-own"));
+    await p.picture(p.out("accounts.png"));
     await t.put("#u-form [name=login]", "ani");
     await t.put("#u-form [name=password]", "ani-password");
     await t.put("#u-form [name=personId]", ani.id, "change");
@@ -569,7 +571,7 @@ export default [
     };
     report("«Создать» pressed three times makes one account", r.made === 1 && r.sent === 1 && !r.error && !r.login, r);
     r = await p.json(
-      `{ own: __button("#u-list", "admin", "Удалить").disabled, other: __button("#u-list", "ani", "Удалить").disabled }`,
+      `{ own: !!__$("#u-own") && !__$("#u-list").textContent.includes("admin"), other: __button("#u-list", "ani", "Удалить").disabled }`,
     );
     report("one's own account cannot be deleted", r.own && !r.other, r);
 

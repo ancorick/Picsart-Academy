@@ -9,3 +9,5 @@ export const WORKERS: readonly (readonly [picture: string, trade: string])[] = [
 export const WORKER_COLOR = "#94a3b8";
 /** the visitor's own person's colour */
 export const ME_COLOR = "#6366f1";
+/** those the other visitors made */
+export const GUEST_COLOR = "#0ea5e9";

@@ -5,7 +5,7 @@ import { api } from "../session";
 import { told } from "../tell";
 import { AccountForm } from "./AccountForm";
 
-/** `meId`: one's own account cannot be deleted. */
+/** Who signs in to this page. One's own account (`meId`) stands apart: it is neither deleted nor turned off here. */
 export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; meId: string }) {
   const [accounts, setAccounts] = useState<readonly Account[]>([]),
     [people, setPeople] = useState<readonly Person[]>([]);
@@ -29,8 +29,26 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
     if (confirm(`Удалить аккаунт ${a.login}?`)) told(api.dropAccount(a.id).then(() => load()));
   }
 
+  const own = accounts.find(a => a.id === meId),
+    rest = accounts.filter(a => a.id !== meId);
   return (
     <>
+      <div className="card own-account">
+        <p>
+          Аккаунт — это логин и пароль учителя или администратора для входа на эту страницу. Человечки студентов — на вкладке
+          «Персонажи».
+        </p>
+        {own && (
+          <div className="row">
+            <span>
+              Вы вошли как <b>{own.login}</b>
+            </span>
+            <button type="button" className="ghost small" id="u-own" onClick={() => newPassword(own)}>
+              Сменить пароль
+            </button>
+          </div>
+        )}
+      </div>
       <AccountForm people={people} meta={meta} onCreated={load} />
       <table className="list">
         <thead>
@@ -43,7 +61,7 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
           </tr>
         </thead>
         <tbody id="u-list">
-          {accounts.map(a => (
+          {rest.map(a => (
             <tr key={a.id} className={a.active ? "" : "off"}>
               <td>
                 <b>{a.login}</b>
@@ -60,12 +78,19 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
                 <button type="button" className="ghost small" onClick={() => turn(a)}>
                   {a.active ? "Выключить" : "Включить"}
                 </button>{" "}
-                <button type="button" className="danger small" disabled={a.id === meId} onClick={() => drop(a)}>
+                <button type="button" className="danger small" onClick={() => drop(a)}>
                   Удалить
                 </button>
               </td>
             </tr>
           ))}
+          {own && rest.length === 0 && (
+            <tr>
+              <td colSpan={5} className="muted">
+                Других аккаунтов нет. Создайте вход для учителя в форме выше.
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </>

@@ -6,7 +6,7 @@ import type { FloorModel } from "../office/types";
 import { clean } from "./lessons";
 import { floorOfRooms } from "./lessonsNow";
 import { hashString } from "./rng";
-import { type FloorState, type Soul, type Spot, type World, apart, mayTravel, rename } from "./state";
+import { type FloorState, type Soul, type Spot, type World, apart, isVisitors, mayTravel, rename } from "./state";
 import type { StaffMember } from "./types";
 import { put } from "./walk";
 
@@ -160,7 +160,7 @@ function freeFor(f: FloorState, id: string, post: Spot | null): Soul | null {
   let best: Soul | null = null,
     least = Infinity;
   for (const p of f.robots) {
-    if (p.teacher || p.me || p.next || !mayTravel(p)) continue;
+    if (p.teacher || isVisitors(p) || p.next || !mayTravel(p)) continue;
     const s = post ? apart(p.now, post) : hashString(id + p.id);
     if (s >= least) continue;
     least = s;

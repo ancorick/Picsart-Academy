@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { OfficeSim, Person } from "../sim/types";
+import type { OfficeSim, Own, Person } from "../sim/types";
 import { provide } from "./commands";
 import { removeProfile, saveProfile, showMe, startProfile } from "./profile";
 import { office, setOffice } from "./store";
@@ -9,12 +9,15 @@ vi.mock("./session", () => ({ sessionNow: () => ({ sim }) }));
 const KEY = "office-v2-me";
 let kept: Map<string, string>, said: string[], me: Person | null;
 const sim = {
+  people: [],
   me: () => me,
-  putMe(own: { person: string; wear: readonly string[] }, atDoor: boolean) {
-    said.push(`${atDoor ? "door" : "inside"} ${own.person} ${own.wear.join()}`);
-    return (me = { me: true } as Person);
+  putMe(own: Own, atDoor: boolean) {
+    // (read anew, they are the same)
+    if (!me || atDoor) said.push(`${me ? "dressed" : atDoor ? "door" : "inside"} ${own.person} ${own.wear.join()}`);
+    return (me = { me: true, guest: "" } as Person);
   },
-  dressMe: (own: { person: string; wear: readonly string[] }) => void said.push(`dressed ${own.person} ${own.wear.join()}`),
+  freeMe() {},
+  setGuests() {},
   removeMe() {
     said.push("removed");
     me = null;

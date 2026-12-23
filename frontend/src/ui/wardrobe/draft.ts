@@ -2,6 +2,7 @@
 // which tab is open; whose colours are shown. No DOM and no React here: the panel's parts read it and press it.
 import { create } from "zustand";
 import type { Profile } from "../../config/profile";
+import type { Other } from "../../view/profile";
 import { ROBOT_SIDES } from "../../config/robotFrames";
 import { COLORS, LOOKS, SHELVES, WEAR, asWorn, partsOf, putOn, wearIndex, type ColorId, type Thing, type Worn } from "../../config/wear";
 
@@ -25,6 +26,9 @@ export interface Draft {
   liked: Readonly<Record<string, ColorId>>;
   /** the profile as the panel shows it: read when it opens, so that nothing jumps while it shuts after Save */
   kept: Profile | null;
+  /** the visitor's other people, and, one more being made, the one there is: read as `kept` is */
+  others: readonly Other[];
+  back: Profile | null;
   /** +1 each time the panel opens */
   round: number;
 }
@@ -39,6 +43,8 @@ export const useDraft = create<Draft>()(() => ({
   errors: FINE,
   liked: {},
   kept: null,
+  others: [],
+  back: null,
   round: 0,
 }));
 export const draft = useDraft.getState;
@@ -77,10 +83,10 @@ function settle(s: Draft, painted: string): Pick<Draft, "liked" | "painted"> {
     liked: on.every((p) => s.liked[p.id] === p.color) ? s.liked : { ...s.liked, ...Object.fromEntries(on.map((p) => [p.id, p.color])) },
   };
 }
-/** The panel opens: as the profile is kept (none yet: a bare robot). */
-export function begin(kept: Profile | null): void {
+/** The panel opens: as the profile is kept (none yet, or one more than `back`: a bare robot). */
+export function begin(kept: Profile | null, others: readonly Other[] = [], back: Profile | null = null): void {
   set((s) => {
-    const next: Draft = { ...s, steps: [kept?.wear ?? []], at: 0, side: 0, tab: "looks", naming: false, errors: FINE, kept, round: s.round + 1 };
+    const next: Draft = { ...s, steps: [kept?.wear ?? []], at: 0, side: 0, tab: "looks", naming: false, errors: FINE, kept, others, back, round: s.round + 1 };
     return { ...next, ...settle(next, "") };
   });
 }
@@ -121,6 +127,6 @@ export function nameIt(on: boolean): void {
 }
 export const say = (errors: Partial<Record<NameField, string>>): void => set((s) => ({ errors: { ...s.errors, ...errors } }));
 /** Sent, the panel still open: from now on this is what is kept. */
-export const keptNow = (kept: Profile): void => set({ kept, naming: false, errors: FINE });
+export const keptNow = (kept: Profile, others: readonly Other[]): void => set({ kept, others, back: null, naming: false, errors: FINE });
 /** Their person is deleted: the draft stays, one Save brings them back. */
 export const forgetKept = (): void => set({ kept: null });

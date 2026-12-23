@@ -4,6 +4,7 @@ import { namedTeacher, nameOfPerson } from "./people";
 const person = (o: Partial<Parameters<typeof nameOfPerson>[0]>): Parameters<typeof nameOfPerson>[0] => ({
   staff: null,
   me: false,
+  guest: "",
   teacher: false,
   lessonTeacher: false,
   realName: null,

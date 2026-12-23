@@ -30,7 +30,7 @@ export function controlWardrobe(dialog: HTMLDialogElement): Control {
     dialog.inert = false; // (opened again while it still goes back into its button: ui/dom/morph.ts)
     dialog.showModal();
     follow();
-    flushSync(() => begin(office().profile));
+    flushSync(() => begin(office().profile, office().others));
     void askApproval();
     dialog.focus();
   };

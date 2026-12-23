@@ -62,7 +62,10 @@ export interface Person {
   wear: readonly string[];
   teacher: boolean;
   worker: boolean;
+  /** the visitor's own */
   me: boolean;
+  /** made by a visitor, this one or another: the office's service's id of them; "" for all else, and one's own not sent */
+  guest: string;
   /** whose people they are now (lessons, trips) */
   of: FloorNo;
   /** a named teacher's own floor, 0: none */
@@ -118,10 +121,17 @@ export interface SimFloor {
   readonly live: ReadonlyMap<string, LessonOn>;
   roomAt(i: number, j: number): Room | null;
 }
+/** Somebody made by a visitor. id: the office's service's; none: not sent to it. */
+export interface Own {
+  readonly id?: string;
+  readonly person: string;
+  readonly wear: readonly string[];
+}
+export type Guest = Own & { readonly id: string };
 export interface OfficeSim {
   /** ms lived, a multiple of STEP_MS */
   readonly time: number;
-  /** all, by uid; the visitor's own person, if any, is the last */
+  /** all; the visitors' own are the last */
   readonly people: readonly Person[];
   readonly floors: Readonly<Record<FloorNo, SimFloor>>;
   /** on the flight now */
@@ -139,9 +149,13 @@ export interface OfficeSim {
   /** the office's own list; the residents are added inside */
   setStaff(list: readonly StaffMember[]): void;
   me(): Person | null;
-  putMe(own: { person: string; wear: readonly string[] }, atDoor: boolean): Person;
-  dressMe(own: { person: string; wear: readonly string[] }): void;
+  /** there already, they are dressed; with an id one of the guests may be the visitor's own from now on */
+  putMe(own: Own, atDoor: boolean): Person;
   removeMe(): void;
+  /** the visitor's own is a guest as the others from now on */
+  freeMe(): void;
+  /** all the others' own: the new come in at the door one by one, those not among them any more are gone */
+  setGuests(list: readonly Guest[]): void;
   onEvent(fn: (floor: FloorNo, e: LifeEvent) => void): () => void;
 }
 export interface SimOptions {

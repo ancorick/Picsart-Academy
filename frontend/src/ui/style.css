@@ -1898,11 +1898,27 @@ body {
 .wd-turn .wd-icon {
   pointer-events: auto;
 }
-/* (whose it is, once it is somebody's: pressed, the names may be written anew) */
+/* (whose it is, once it is somebody's: pressed, the names may be written anew; beside it one's others, and one more) */
+.wd-mine {
+  flex: none;
+  display: flex;
+  justify-content: safe center;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-top: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.wd-mine > * {
+  flex: none;
+}
+.wardrobe .wd-other {
+  color: var(--muted);
+}
 .wd-who {
   gap: 8px;
-  max-width: calc(100% - 24px);
-  margin-top: 8px;
+  max-width: 260px;
 }
 .wd-who span {
   overflow: hidden;
@@ -2053,6 +2069,14 @@ body {
 .wd-more {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+}
+.wd-more small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 14px;
+  text-align: center;
+  text-wrap: balance;
 }
 .wd-more .wd-quiet {
   height: 32px;
@@ -2355,9 +2379,10 @@ body {
   .wd-steps .wd-icon {
     height: 40px;
   }
-  .wd-who {
+  .wd-mine {
     align-self: center;
     margin-top: 2px;
+    padding: 0 12px;
   }
   .wd-foot {
     align-self: center;

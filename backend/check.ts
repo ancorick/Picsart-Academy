@@ -440,6 +440,11 @@ try {
   await call("PATCH", `/api/characters/${c1?.id}`, { status: "approved" }, A);
   await call("PATCH", `/api/characters/${c2?.id}`, { status: "declined" }, A);
   ok("character: let in, declined", (await own(c1)).body?.status === "approved" && (await own(c2)).body?.status === "declined");
+  const map = async () => (await get<{ characters: { id: string; name: string; wear: string[] }[] }>("/api/character/all")).body.characters;
+  ok(
+    "character: on everybody's map only when let in, the surname by its letter",
+    JSON.stringify(await map()) === JSON.stringify([{ id: c1?.id, name: "Арам П.", wear: aram.wear }]),
+  );
   await call("PATCH", `/api/characters/${c1?.id}`, { wear: ["cap:red"] }, A);
   const dressed = (await own(c1)).body;
   ok("character: dressed by an admin", dressed?.wear.join() === "cap:red" && dressed.status === "approved");
@@ -454,7 +459,10 @@ try {
   );
   ok("character: on again", (await call<Characters>("PUT", "/api/characters/approval", { on: true }, A)).body?.approval === true);
   await call("DELETE", `/api/characters/${c1?.id}`, undefined, A);
-  ok("character: deleted by an admin, its browser is told", (await own(c1)).status === 410);
+  ok(
+    "character: deleted by an admin, its browser is told, no map has them",
+    (await own(c1)).status === 410 && !(await map()).some(c => c.id === c1?.id),
+  );
   ok(
     "character: deleted by its owner, or never there",
     (await call("DELETE", "/api/character", undefined, c2?.key)).status === 200 &&

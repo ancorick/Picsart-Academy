@@ -1,10 +1,10 @@
-// Over the people's heads: the teachers' names and the visitor's own, what teachers and staff wrote to show today, and
-// who the one followed is. The students have no names.
+// Over the people's heads: the teachers' names and those of the visitors' own people, what teachers and staff wrote to
+// show today, and who the one followed is. The office's own students have no names.
 import { nameKey } from "../../config/words";
 import { POSE, type Person } from "../../sim/types";
 import type { Room } from "../../office/types";
 import { focusedPerson } from "../../view/focus";
-import { namedTeacher } from "../../view/people";
+import { isMade, namedTeacher } from "../../view/people";
 import { bodies } from "../../view/sampled";
 import { screen } from "../../view/screen";
 import { sessionNow } from "../../view/session";
@@ -30,11 +30,13 @@ const TAIL = 0.85;
 /** the followed one's plate: its writing's size, and how much more place it takes for longer words to come */
 const PLATE = 12,
   LONGER = 1.6;
+/** of a whole floor in sight only so many of the visitors' people are named: more would hide it, and wait for a nearer look */
+const FEW = 12;
 
 class Head {
   readonly name = new Label();
   text = "";
-  /** the visitor's colour; null: a teacher's */
+  /** the colour of one a visitor made; null: a teacher's */
   own: string | null = null;
   readonly bubble = new Label();
   /** by which name the line was looked for, in which list */
@@ -68,13 +70,15 @@ export class Heads {
 
   drawNames(f: LabelFrame): void {
     const people = f.sim.robots;
+    let made = 0;
+    for (let k = 0; k < people.length; k++) if (people[k]!.guest) made++;
     for (let k = 0; k < people.length; k++) {
       const p = people[k]!;
-      if (!(p.me || (!f.tight && namedTeacher(p))) || !p.person || !this.over(f, p)) continue;
+      if (!(p.me || (p.guest ? !f.tight || made <= FEW : !f.tight && namedTeacher(p))) || !p.person || !this.over(f, p)) continue;
       const { sx, sy, grown } = place;
       if (sx < -100 || sx > screen.W + 100 || sy < -40 || sy > screen.H + 40 || grown <= 0) continue;
       const head = this.headOf(p),
-        own = p.me ? p.color : null;
+        own = isMade(p) ? p.color : null;
       if (head.text !== p.person || head.own !== own) {
         head.text = p.person;
         head.own = own;
@@ -143,7 +147,7 @@ export class Heads {
     if (this.plate.wants(painting, PLATE, screen.dpr))
       this.plate.put(painting, personShape(painting.atlas.g, text, color), PLATE, screen.dpr, PLATE * LONGER);
     const s = this.plate.sprite!,
-      name = (p.me && p.person) || teacher(p) ? nameHeight(nameSize(screen.z)) + 5 : 0,
+      name = isMade(p) || teacher(p) ? nameHeight(nameSize(screen.z)) + 5 : 0,
       x = Math.round(Math.max(6, Math.min(screen.W - s.w - 6, place.sx - s.w / 2)));
     f.quads.add(s, x, Math.round(place.sy - name - s.h / 2), 1, 1, true);
   }

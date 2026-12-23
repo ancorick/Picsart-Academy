@@ -3,7 +3,7 @@
 import { freeDesk, frontPlace, homeOf, lessonPlace, nearestPlace, teacherDesk, wanderPlace } from "./choose";
 import { toFlight } from "./flight";
 import { AT_DESK, DT, type FloorState, MAX_STARTS, PACE, PAUSE, RUSH, type Soul, type Spot, type World } from "./state";
-import { between, isGuest, mayTravel, roomName, say, stop } from "./state";
+import { between, isGuest, isVisitors, mayTravel, roomName, say, stop } from "./state";
 import type { Why } from "./types";
 import { poseOf, setOff, settleAt, turnRound, walk } from "./walk";
 
@@ -150,16 +150,19 @@ function wander(w: World, f: FloorState, p: Soul): void {
   const guest = isGuest(p),
     home = guest && !p.fresh;
   p.fresh = false;
-  if (f.places.stairs && mayTravel(p) && (home || (!guest && !homeOf(f, p) && w.rng() < TRIP && mayLeave(w, f)))) {
+  if (f.places.stairs && mayTravel(p) && (home || (!guest && !homeOf(f, p) && w.rng() < TRIP && mayLeave(w, f, p)))) {
     if (!toStairs(w, f, p, speed, why)) later(w, p);
   } else if (!start(w, f, p, wanderPlace(w, f, p), speed, why)) later(w, p);
 }
-/** A trip only while the floors stay about as full as they began, and the flight is not crowded. */
-function mayLeave(w: World, f: FloorState): boolean {
+/** A trip only while the floors stay about as full as they began, and the flight is not crowded. The visitors' people
+ * are not among those counted: with many of them a floor would lose its own. */
+function mayLeave(w: World, f: FloorState, who: Soul): boolean {
   if (w.flyers.length >= ON_FLIGHT) return false;
-  let going = 0;
-  for (const p of w.flyers) if ((p.dir > 0 ? 1 : 2) === f.n) going++;
-  return f.robots.length - going > f.began - DRIFT;
+  if (isVisitors(who)) return true;
+  let stay = 0;
+  for (const p of f.robots) if (!isVisitors(p)) stay++;
+  for (const p of w.flyers) if ((p.dir > 0 ? 1 : 2) === f.n && !isVisitors(p)) stay--;
+  return stay > f.began - DRIFT;
 }
 
 /** The end of a way: they sit down or stand there; at the door or the stairs they go on. */

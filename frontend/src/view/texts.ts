@@ -5,7 +5,7 @@ import type { FloorNo } from "../config/types";
 import { ru } from "../config/words";
 import type { PlateInfo, Room } from "../office/types";
 import { POSE, type Lesson, type Person } from "../sim/types";
-import { namedTeacher } from "./people";
+import { isMade, namedTeacher } from "./people";
 import type { Tip } from "./store";
 
 type RoomById = (id: string) => Room | undefined;
@@ -60,7 +60,7 @@ const last = {
 };
 /** "" : no plate. Those with their name over their head already have only what they do on it. */
 export function personPlate(p: Person, roomById: RoomById): string {
-  const named = (p.me && p.person !== "") || byName(p);
+  const named = isMade(p) || byName(p);
   if (
     last.who === p &&
     last.person === p.person &&
@@ -95,8 +95,8 @@ export function tipOf(p: Person, roomById: RoomById): Tip {
   const room = roomById(p.room)?.name ?? "";
   if (p.staff) return { dot: DOT.staff, title: p.staff.name, text: `${p.staff.role}${room ? ` · ${room}` : ""}` };
   return {
-    dot: p.me || p.teacher || p.lessonTeacher ? p.color || DOT.teacher : DOT.other,
-    title: p.worker || p.me || namedTeacher(p) ? p.person : p.teacher ? "Учитель" : "Студент",
+    dot: isMade(p) || p.teacher || p.lessonTeacher ? p.color || DOT.teacher : DOT.other,
+    title: p.worker || isMade(p) || namedTeacher(p) ? p.person : p.teacher ? "Учитель" : "Студент",
     text: `${p.me ? "это вы · " : ""}${room}${p.lesson ? " · на уроке" : ""}${p.moving ? " · идёт" : ""}`,
   };
 }

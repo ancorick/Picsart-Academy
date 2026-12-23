@@ -1,10 +1,11 @@
 import { useRef, useState, type RefObject } from "react";
 import { fullName, nameError, tidy } from "../../config/profile";
-import { removeProfile, saveProfile, showMe } from "../../view/profile";
+import { goBy, removeProfile, saveProfile, showMe } from "../../view/profile";
 import { office, useOffice, type OfficeState } from "../../view/store";
 import { act } from "./dom";
-import { canRedo, canUndo, draft, forgetKept, keptNow, nameIt, put, say, step, useDraft, worn } from "./draft";
+import { begin, canRedo, canUndo, draft, forgetKept, keptNow, nameIt, put, say, step, useDraft, worn } from "./draft";
 import { ICONS, Icon, IconButton } from "./Icon";
+import { Mine } from "./Mine";
 import { Names } from "./Names";
 import { Stage } from "./Stage";
 import { Worn } from "./Worn";
@@ -22,13 +23,14 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
     redo = useRef<HTMLButtonElement>(null),
     first = useRef<HTMLInputElement>(null),
     last = useRef<HTMLInputElement>(null),
+    who = useRef<HTMLButtonElement>(null),
     back = useDraft(canUndo),
     ahead = useDraft(canRedo),
     bare = useDraft((s) => worn(s).length === 0),
     naming = useDraft((s) => s.naming),
     kept = useDraft((s) => s.kept),
     mine = useOffice((s) => s.mine),
-    asks = useOffice((s) => s.approval === true && s.mine !== "approved" && s.mine !== "pending");
+    asks = useOffice((s) => s.approval === true && (!kept || (s.mine !== "approved" && s.mine !== "pending")));
   /** what went wrong with the service; busy: it is being asked */
   const [failed, setFailed] = useState(""),
     busy = useRef(false);
@@ -78,13 +80,32 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
         return;
       }
       // (not on the map yet: the panel stays, and says why)
-      act(() => keptNow(p));
+      act(() => keptNow(p, office().others));
       save.current?.focus();
     });
   };
   const show = (): void => {
     leave();
     showMe();
+  };
+  /** Another of one's own is gone by, and is on the robot. */
+  const change = (id: string): void => {
+    act(() => {
+      goBy(id);
+      setFailed("");
+      begin(office().profile, office().others);
+    });
+    who.current?.focus();
+  };
+  /** One more: a bare robot, its name to be written. */
+  const more = (): void => {
+    act(() => {
+      setFailed("");
+      begin(null, office().others, office().profile);
+    });
+    if (first.current) first.current.value = "";
+    if (last.current) last.current.value = "";
+    ask(true);
   };
   const away = (): void => {
     void send(async () => {
@@ -104,16 +125,26 @@ export function Side({ save, leave }: { save: RefObject<HTMLButtonElement | null
         </div>
       </header>
       <Stage />
-      <button type="button" className="wd-quiet wd-who" aria-expanded={naming} aria-controls="wd-form" hidden={!kept} onClick={() => ask(!naming)}>
-        <span>{kept && fullName(kept)}</span>
-        <Icon d={ICONS.pencil} size={16} />
-      </button>
+      <Mine onChange={change} onMore={more}>
+        <button
+          type="button"
+          className="wd-quiet wd-who"
+          ref={who}
+          aria-expanded={naming}
+          aria-controls="wd-form"
+          hidden={!kept}
+          onClick={() => ask(!naming)}
+        >
+          <span>{kept && fullName(kept)}</span>
+          <Icon d={ICONS.pencil} size={16} />
+        </button>
+      </Mine>
       <div className="wd-foot">
         <Worn />
         <Names first={first} last={last} onSave={keep} onShow={show} onDelete={away} />
       </div>
       <p className={failed ? "wd-state wd-bad" : "wd-state"} role="status">
-        {failed || (mine && STATE[mine])}
+        {failed || (mine && (kept || mine === "removed") && STATE[mine])}
       </p>
       <div className="wd-send">
         <button

@@ -83,7 +83,7 @@ the header `x-api-key: INTEGRATION_KEY` (and `x-source: <their name>`), by their
 | `GET /api/history`, `/api/history/:date` | the days with a saved snapshot, and one snapshot |
 | `POST /api/refresh` | take the schedule again now (header `x-token` if `REFRESH_TOKEN` is set) |
 | `GET /api/office` | the office's numbers for the map |
-| `/api/character`, `/api/characters` | a student's own character; all of them, for an admin (`lib/office.ts` lists them) |
+| `/api/character`, `/api/character/all`, `/api/characters` | a student's own character; those let in, for every visitor's map (at most 60, "Арам П."); all of them, for an admin (`lib/office.ts` lists them) |
 | `WS /api/live` | the map's viewers |
 
 ## Settings

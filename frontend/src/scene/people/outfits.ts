@@ -14,6 +14,8 @@ export class Outfits {
   /** by uid: px of the robot's pictures they stand higher by, on wheels */
   lift = new Float32Array(256);
   private readonly wants: (readonly string[] | null)[] = [];
+  /** by uid: whose it is; the number of one who left goes to the next who comes */
+  private readonly whose: Person[] = [];
   private readonly row = new Uint16Array(OUTFIT_MAX);
   private readonly has = (t: number): boolean => this.textures.states[t] === THING.here;
   private people: readonly Person[] = [];
@@ -43,6 +45,9 @@ export class Outfits {
       const p = sim.people[k]!;
       if (this.wants[p.uid] === p.wear) continue;
       this.roomFor(p.uid);
+      // (somebody new is not seen in the clothes of who had the number before them)
+      if (this.whose[p.uid] !== p) this.ready[p.uid] = 0;
+      this.whose[p.uid] = p;
       this.wants[p.uid] = p.wear;
       other = this.stale = true;
     }

@@ -6,7 +6,7 @@ import { cardRows, type CardFacts, countIn, doing, floorName, peopleCount, perso
 const body = (pose: Body["pose"] = POSE.stand): Body => ({ floor: 1, i: 0, j: 0, z: 0, s: 0, way: 0, gone: 0, pose });
 function person(more: Partial<Person> = {}): Person {
   return {
-    uid: 0, id: "p", born: 1, no: 0, person: "", color: "", wear: [], teacher: false, worker: false, me: false, of: 1, base: 0,
+    uid: 0, id: "p", born: 1, no: 0, person: "", color: "", wear: [], teacher: false, worker: false, me: false, guest: "", of: 1, base: 0,
     realName: null, staff: null, post: null, was: body(), now: body(), room: "k", place: null, sitAt: null, bench: -1,
     moving: false, path: new Float64Array(0), pathN: 0, pathAt: 0, pathRev: 0, speed: 0, why: "", wait: 0, cup: false, lesson: null,
     lessonId: "", lessonTeacher: false, absent: false, gone: false, leaving: false, trip: false, called: false, turnBack: false,

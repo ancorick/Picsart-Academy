@@ -83,6 +83,8 @@ export async function serve(dirs, { isolated = false } = {}) {
   /** what the made-up service says of /api/character: [status, answer] */
   async function characterOf(req, path) {
     if (path === "api/character/mode") return [200, { approval: false }];
+    // (the checks count people: each page has its own only; everybody's on every map: tools/checks/guests.mjs)
+    if (path === "api/character/all") return [200, { characters: [] }];
     const key = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
     if (req.method === "POST" || (req.method === "PUT" && characters.has(key))) {
       let text = "";

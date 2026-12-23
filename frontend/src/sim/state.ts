@@ -7,7 +7,7 @@ import { STEP_MS } from "./clock";
 import type { PathFinder } from "./path";
 import type { FloorPlaces } from "./places";
 import type { Rng } from "./rng";
-import type { Body, Lesson, LessonOn, LifeEvent, Person, SimFloor, StaffMember } from "./types";
+import type { Body, Guest, Lesson, LessonOn, LifeEvent, Person, SimFloor, StaffMember } from "./types";
 import { POSE } from "./types";
 
 /** seconds in a step */
@@ -106,6 +106,9 @@ export interface World {
   staff: readonly StaffMember[];
   /** not all the staff found a free person */
   staffShort: boolean;
+  /** the other visitors' people yet to come in at the door, and from when the next may */
+  coming: Guest[];
+  doorAt: number;
   /** said after the step, when everybody is where they are */
   readonly said: { floor: FloorNo; e: LifeEvent }[];
 }
@@ -140,6 +143,8 @@ export const otherFloor = (n: FloorNo): FloorNo => (n === 1 ? 2 : 1);
 export const roomName = (L: FloorModel, id: string): string => L.byId.get(id)?.name ?? "";
 export const isClassroom = (r: Room | undefined): boolean => !!r && /^(Classroom|Meeting room)/.test(r.caption || r.plan);
 
+/** made by a visitor of the site: nobody of the office's own takes them for a lesson or a post */
+export const isVisitors = (p: Pick<Person, "me" | "guest">): boolean => p.me || !!p.guest;
 /** a named teacher on the floor that is not theirs */
 export const isGuest = (p: Person): boolean => !!p.realName && p.base !== 0 && p.base !== p.of;
 /** free to go to the other floor */
@@ -149,10 +154,10 @@ export const mayTravel = (p: Person): boolean =>
 const NOTHING: readonly string[] = [];
 /**
  * The name they are shown by now, and what goes by it: clothes are the teachers' only, whoever gives a lesson among them,
- * and fit the name. The visitor's own person keeps theirs.
+ * and fit the name. Those the visitors made keep theirs.
  */
 export function rename(p: Soul): void {
-  if (p.me) return;
+  if (isVisitors(p)) return;
   p.person = (p.lessonTeacher && p.lead) || p.staff?.name || p.realName || p.plain;
   if (!p.dressed) p.wear = p.teacher || p.lessonTeacher ? teacherLook(p.born, p.id, p.person) : NOTHING;
 }
