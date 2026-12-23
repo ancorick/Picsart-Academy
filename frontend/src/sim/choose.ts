@@ -21,31 +21,19 @@ const some: Spot[] = [],
   fewer: Spot[] = [];
 const oneOf = (rng: Rng, list: readonly Spot[]): Spot | null => list[Math.floor(rng() * list.length)] ?? null;
 
-/** the room named after a teacher of this floor, theirs between lessons */
-export function homeOf(f: FloorState, p: Soul): string | null {
-  for (const [room, who] of f.homes) if (who === p) return room;
-  return null;
-}
 const isFree = (q: Spot, p: Soul): boolean => q.by < 0 || q.by === p.uid;
 /** nobody stands on a spot of open floor (a worker, somebody at a lesson) that is this place too */
 const isClear = (f: FloorState, q: Spot): boolean => q.kind === "desk" || !f.places.crowded(q.i, q.j, SAME);
 
 /**
- * A free place to wander to: anywhere but a room with a lesson on or somebody's own; a teacher keeps out of the
- * classrooms too. Of a handful picked at random the one in the emptiest room, near rather than far, not right beside
+ * A free place to wander to: anywhere but a room with a lesson on, the teachers too. Of a handful picked at random the one in the emptiest room, near rather than far, not right beside
  * somebody standing: so people spread over the rooms instead of gathering in the hall they all pass through.
  */
 export function wanderPlace(w: World, f: FloorState, p: Soul): Spot | null {
   if (p.worker) return workerPlace(w, f, p);
-  const { places } = f,
-    home = homeOf(f, p);
-  if (home && !f.live.has(home)) {
-    some.length = 0;
-    for (const q of places.list) if (q.name === home && isFree(q, p) && q !== p.place && isClear(f, q)) some.push(q);
-    if (some.length) return oneOf(w.rng, some);
-  }
+  const { places } = f;
   some.length = 0;
-  for (const q of places.list) if (mayWander(f, p, q)) some.push(q);
+  for (const q of places.list) if (mayWander(f, q)) some.push(q);
   if (!some.length) return null;
   const sit = w.rng() < SIT_SHARE;
   fewer.length = 0;
@@ -72,18 +60,14 @@ export function wanderPlace(w: World, f: FloorState, p: Soul): Spot | null {
   }
   return best;
 }
-function mayWander(f: FloorState, p: Soul, q: Spot): boolean {
-  if (q.by >= 0 || q.teacher || q.shut || f.live.has(q.name) || (p.teacher && f.places.isClass(q.room))) return false;
-  const owner = f.homes.get(q.name);
-  return (!owner || owner === p) && isClear(f, q);
-}
+const mayWander = (f: FloorState, q: Spot): boolean => q.by < 0 && !q.teacher && !q.shut && !f.live.has(q.name) && isClear(f, q);
 /** The nearest place one may wander to: for who came to a lesson and found no room in it. */
 export function nearestPlace(f: FloorState, p: Soul): Spot | null {
   let best: Spot | null = null,
     least = Infinity;
   for (const q of f.places.list) {
     const d = apart(q, p.now);
-    if (d >= least || !mayWander(f, p, q)) continue;
+    if (d >= least || !mayWander(f, q)) continue;
     least = d;
     best = q;
   }

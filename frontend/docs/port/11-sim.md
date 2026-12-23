@@ -42,10 +42,9 @@ Lessons
 
 Teachers
 - [ ] Each teacher bears a name of the schedule for good, on the floor where most of that teacher's lessons to come are.
-- [ ] Between lessons a teacher does not sit or stand in a classroom or a meeting room (walking through one is allowed); one who finds
-      themselves in one leaves within about 1.3 s, hurrying.
-- [ ] A teacher whose name a room bears (Vardan Grigoryan) stays in that room between lessons; nobody else goes in.
-- [ ] A named teacher whose lesson is on the other floor walks there by the stairs at a run, gives it, and goes home after it.
+- [ ] Between lessons a teacher goes where they like, as anybody: the classrooms and the other floor too, no room is theirs (since
+      2026-12-23; the old site kept them out of the classrooms, and one in the room of their name).
+- [ ] A named teacher whose lesson is on the other floor walks there by the stairs at a run, gives it, and is free again where they are.
 - [ ] A lesson whose teacher is nobody on the map is given by an unnamed teacher, else any free teacher, else a student, who bears the
       lesson's teacher's name while it is on.
 
@@ -197,12 +196,11 @@ The floor's people are taken in a turn that goes round (`turn = (turn+1) % n` ea
 5. **Teacher in a classroom with no lesson** and `wait > 1`: `wait = 0.3 + rng()`, `leaving = true`.
 6. `wait -= dt`; go on only if `wait ≤ 0` and a start is left.
 7. **Absent**: at the door already → gone (log "out"); else to the main door at RUSH, why "absent".
-8. **At a lesson** (`fresh = false`):
+8. **At a lesson**:
    - teacher in the room: the teacher's desk, if free and not sitting there now, with probability 0.2; else a front spot; none → `wait = 5`. Speed PACE, why "walk".
    - anybody already in the room: `wait = 2`.
    - else `lessonPlace` at RUSH, why "lesson"; if it is the place they have, `wait = 2`.
-9. **Free**: if `leaving` or in a room with a lesson: RUSH, why "lesson-end" (leaving) or "clear"; else SPEED, "walk". `leaving = false`. Then, if they may travel (2.8) and (a guest teacher not `fresh`, or (not a
-   guest, no home room, `rng() < 0.035`, `may()`)): to the stairs' end, `trip = true`. Else `wanderPlace`. `fresh = false`.
+9. **Free**: if `leaving` or in a room with a lesson: RUSH, why "lesson-end" (leaving) or "clear"; else SPEED, "walk". `leaving = false`. Then, if they may travel (2.8) and `rng() < 0.035` and `may()`: to the stairs' end, `trip = true`. Else `wanderPlace`.
 10. One start is spent. No place or no way: `wait = 1 + rng()*2`.
 
 Setting off (`go`, crowd.js:400): find the way first; only then release the old place, hold the new one, `speed`, `why`, `moving = true`.
@@ -212,8 +210,8 @@ sitting, STAND standing; the lesson's teacher in its room: AT_DESK sitting, PAUS
 
 ### 2.8 Choices
 
-**wanderPlace** (crowd.js:417). Worker → workerPlace. A teacher with a home room: a random free place of it (not the current one, no lesson there), if any. Else candidates = places not held, not `teacher`, not `shut`, not in a room
-with a lesson, not in a class room for a teacher, not in somebody else's home room. `sit = rng() < 0.8`; of the candidates of that kind (all if none), 8 random draws, the least score wins:
+**wanderPlace** (crowd.js:417). Worker → workerPlace. Candidates = places not held, not `teacher`, not `shut`, not in a room
+with a lesson. `sit = rng() < 0.8`; of the candidates of that kind (all if none), 8 random draws, the least score wins:
 `s = heldInRoom/sizeOfRoom + dist/160 + rng()*0.08 + (stand && somebody standing in the same room rectangle within 2.24 tiles ? 0.5 : 0)`.
 
 **workerPlace** (crowd.js:469). 6 draws: a random room name with no lesson and not shut, a random cell of its `roomFloor`; skipped if it is their place or a held place is within 0.9; score `dist/160 + rng()*0.3`, the least wins.
@@ -249,7 +247,7 @@ post in the first 3 s (crowd.js:724). The new one has a single rule (3.3, `seen(
 **Shortage**: `short(n)` = Σ max(0, (expected ?? 10) − group − absent) of its lessons; `spare(n)` = its free students not on a trip. Every 4 s for n = 1, 2: `want = min(4, short − spare − already on the way)`; > 0 → that many free students
 of the other floor (in its list's order, not the own person) run to the stairs (`trip, called`, why "lesson").
 
-**Teachers' names** (teachers.js:11): over the schedule's items with an end day ≥ today (Yerevan), not teacher "Students", in a room of the map: count per teacher per floor. A room whose name is a teacher's name in any item of the schedule (past ones too) is that teacher's home room, and puts them on
+**Teachers' names** (teachers.js:11): over the schedule's items with an end day ≥ today (Yerevan), not teacher "Students", in a room of the map: count per teacher per floor. A room whose name is a teacher's name in any item of the schedule (past ones too) puts them on
 its floor (they are listed even with no lesson to come). Others: the floor with most, a tie → the lower floor. Per floor in order: home first, then most lessons, then `localeCompare`. `setTeachers`: this floor's teachers (`base` = floor); those whose name is still wanted keep it (also those away
 upstairs); the rest, by `hash(id)`, take the names left in order. The schedule is read again every 5 min.
 
@@ -442,8 +440,8 @@ Fixture: both floors from office/ (built once per file; needs office/ free of th
 6. counts: `people.length` constant, each on exactly one floor or the flight; floors within 5 of the start (without calls).
 7. lessons fill: a lesson of 10 in each room of the floor: everybody who has a place in the room is there within 40 s, those called from the other floor within 80 s; who came stays to its end (same 24 s later than any re-sync); after the end nobody of it is in the room after 30 s.
 8. rooms with a lesson: nobody else stands or sits in one longer than 3 s; nobody enters one to stay.
-9. teachers: with no lesson, none stands or sits in a class room longer than 2 s; the home teacher stays in the home room; nobody else goes in.
-10. a named teacher of floor 2 with a lesson on floor 1: goes down, gives it, `base` still 2, is home within 5 min after it; the name is on one person at every step.
+9. teachers: with no lesson they are seen in many rooms, class rooms among them.
+10. a named teacher of floor 2 with a lesson on floor 1: goes down, gives it, `base` still 2; the name is on one person at every step.
 11. absent: floor 1 and floor 2 student: out at the main door, gone, back in; events in order; the mark taken back half way.
 12. names: `teachersOf` on a small schedule (home room, tie, a past end day, "Students"); a rename keeps the kept ones.
 13. staff: 5 at least; resident within 0.05 of (33.308, 25.241) before `seen()`; after an edit of the floor too.

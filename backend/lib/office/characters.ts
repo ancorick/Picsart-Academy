@@ -67,10 +67,12 @@ export const out = (c: CharacterRow) => ({
   createdAt: c.created_at,
   updatedAt: c.updated_at,
 });
-/** What any visitor of the map is told: the site is open to all, so the surname is its first letter only. */
-const seenByAll = ({ id, first, last, wear }: Pick<CharacterRow, "id" | "first" | "last" | "wear">) => ({
+const nameKey = (s: string): string => s.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+/** What any visitor of the map is told: the site is open to all, so the surname is its first letter only. A teacher's or
+ * one of the staff's is whole: it is on the map as it is, and by it the two are one there (frontend/src/sim/visitors.ts). */
+const seenByAll = ({ id, first, last, wear }: Pick<CharacterRow, "id" | "first" | "last" | "wear">, known: ReadonlySet<string>) => ({
   id,
-  name: `${first} ${[...last][0] ?? ""}.`,
+  name: known.has(nameKey(`${first} ${last}`)) ? `${first} ${last}` : `${first} ${[...last][0] ?? ""}.`,
   wear: JSON.parse(wear) as string[],
 });
 const isDecision = (v: unknown): v is CharacterStatus => v === "approved" || v === "declined";
@@ -99,9 +101,13 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin, membe
     "/character/all",
     run(async (_req, res) => {
       const lately = new Date(Date.now() - DAY_MS).toISOString();
-      const list = await q.charactersIn.all(lately, lately, dayOf(new Date()), ON_MAP);
+      const [list, known] = await Promise.all([
+        q.charactersIn.all(lately, lately, dayOf(new Date()), ON_MAP),
+        q.known.all(),
+      ]);
+      const names = new Set(known.map(p => nameKey(p.name)));
       forAll(res, KEPT_S);
-      res.json({ characters: list.map(seenByAll) });
+      res.json({ characters: list.map(c => seenByAll(c, names)) });
     }),
   );
 

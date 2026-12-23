@@ -1,12 +1,15 @@
 // The people the site's visitors made: one's own, at most one here, and those of the others, let in by the office's
 // service. They live as anybody, only no lesson, post or trip to one takes them. Added while people look they come in at
 // the main door, the others' one after another; before that they are somewhere inside.
+// A teacher of the schedule or one of the staff who made themselves is not there twice: the office's one of that name puts
+// on what they chose, and lives on as before, lessons and all.
 import { GUEST_COLOR, ME_COLOR } from "../config/people";
 import { FLOORS } from "../config/types";
+import { nameKey } from "../config/words";
 import { wanderPlace } from "./choose";
 import { atDoor } from "./flight";
 import { newVisitor } from "./people";
-import { between, roomName, say, snap, type Soul, type World } from "./state";
+import { between, isVisitors, rename, roomName, say, snap, type Soul, type World } from "./state";
 import type { Guest, Own } from "./types";
 import { put } from "./walk";
 
@@ -23,13 +26,59 @@ function freeUid({ people }: World): number {
   while (taken.has(uid)) uid++;
   return uid;
 }
-export function dress(w: World, p: Soul, { person, wear }: Own): void {
-  if (p.person === person && p.wear.join() === wear.join()) return;
-  p.person = p.plain = person;
-  p.wear = [...wear];
+function dress(w: World, p: Soul, own: Own): void {
+  const { person, wear } = own;
+  if (p.own?.person === person && p.wear.join() === wear.join()) return;
+  p.own = { ...own, wear: [...wear] };
+  if (isVisitors(p)) p.person = p.plain = person;
+  p.wear = p.own.wear;
   w.version++;
 }
+const paint = (p: Soul): void => void (p.color = p.me ? ME_COLOR : isVisitors(p) ? GUEST_COLOR : p.hue);
+
+/** The name the office itself has for them; a resident at their post is nobody's to dress. */
+const officeName = (p: Soul): string => nameKey(p.post ? "" : p.staff ? p.staff.name : p.teacher ? p.realName : "");
+/** The office's own one of this name, nobody's yet. */
+function sameName(w: World, person: string): Soul | undefined {
+  const key = nameKey(person);
+  return key ? w.people.find((p) => !p.own && officeName(p) === key) : undefined;
+}
+function claim(w: World, p: Soul, own: Own, me: boolean): Soul {
+  p.me = me;
+  p.guest = own.id ?? "";
+  dress(w, p, own);
+  paint(p);
+  return p;
+}
+/** Nobody's again: in the clothes and the colour the office gave them. */
+function release(w: World, p: Soul): void {
+  p.me = false;
+  p.guest = "";
+  p.own = null;
+  paint(p);
+  rename(p);
+  w.version++;
+}
+/** After names changed, the office's or the visitors': who is one and the same becomes one, who is not any more two. */
+export function meet(w: World): void {
+  for (const p of [...w.people]) {
+    const { own, me } = p;
+    if (!own) continue;
+    if (!isVisitors(p)) {
+      if (officeName(p) === nameKey(own.person)) continue;
+      release(w, p);
+      add(w, own, me, w.seen);
+      continue;
+    }
+    const same = sameName(w, own.person);
+    if (!same) continue;
+    remove(w, p);
+    claim(w, same, own, me);
+  }
+}
 function add(w: World, own: Own, me: boolean, byDoor: boolean): Soul {
+  const same = sameName(w, own.person);
+  if (same) return claim(w, same, own, me);
   const p = newVisitor(freeUid(w), own, me),
     door = w.floors[1].places.door;
   // (the others' are on both floors from the start, each always on the same)
@@ -50,11 +99,14 @@ function add(w: World, own: Own, me: boolean, byDoor: boolean): Soul {
   return p;
 }
 export function remove(w: World, p: Soul): void {
+  if (!isVisitors(p)) return release(w, p);
+  if (p.lessonId) w.dirty = true;
   const { floor } = p.now,
     list = floor ? w.floors[floor].robots : w.flyers;
   if (floor) w.floors[floor].places.release(p);
   list.splice(list.indexOf(p), 1);
   w.people.splice(w.people.indexOf(p), 1);
+  p.gone = true; // (whoever still looks at them sees it)
   w.version++;
 }
 
@@ -66,9 +118,10 @@ export function putOwn(w: World, own: Own, byDoor: boolean): Soul {
   if (!there) return add(w, own, true, byDoor);
   there.guest = id;
   there.me = true;
-  there.color = ME_COLOR;
   dress(w, there, own);
-  return there;
+  paint(there);
+  meet(w);
+  return ownOf(w)!;
 }
 /** One's own is one of the others from now on: another is to be one's own. */
 export function freeOwn(w: World): void {
@@ -76,7 +129,7 @@ export function freeOwn(w: World): void {
   if (!p) return;
   if (!p.guest) return remove(w, p); // (nobody else knows of them)
   p.me = false;
-  p.color = GUEST_COLOR;
+  paint(p);
   w.version++;
 }
 /** All the others', by the service's ids: who is not among them any more is gone, who is new comes in. */
@@ -88,9 +141,10 @@ export function setGuests(w: World, list: readonly Guest[]): void {
     const p = byId(w, g.id);
     if (p?.me) continue;
     if (p) dress(w, p, g);
-    else if (w.seen) w.coming.push(g);
+    else if (w.seen && !sameName(w, g.person)) w.coming.push(g);
     else add(w, g, false, false);
   }
+  meet(w);
 }
 /** Every step: the next of those who wait at the door. true: somebody came. */
 export function letIn(w: World): boolean {

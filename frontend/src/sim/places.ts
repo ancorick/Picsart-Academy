@@ -5,7 +5,7 @@ import { type FloorNo, M } from "../config/types";
 import { EXITS } from "../office/storeys";
 import type { FloorModel, Place } from "../office/types";
 import { CELL, type Grid, buildGrid, cellAt, cellI, cellJ, nearestFree, roomAt } from "./grid";
-import { type Soul, type Spot, isClassroom, roomName } from "./state";
+import { type Soul, type Spot, roomName } from "./state";
 import { stairsEnd } from "./stairs";
 
 /** one stands this far from any chair: nearer, seen from the side, they stand on it (tiles) */
@@ -31,7 +31,6 @@ export class FloorPlaces {
   private readonly held = new Map<string, Spot[]>();
   private readonly floors = new Map<string, Spot[]>();
   private readonly fronts = new Map<string, Spot[]>();
-  private readonly classes = new Set<string>();
   private readonly chairs: Float64Array;
 
   constructor(
@@ -42,7 +41,6 @@ export class FloorPlaces {
     const chairs: number[] = [];
     for (const o of L.objects) if (o.piece === "chair" && !o.flat && o.drawn) chairs.push(o.ci, o.cj);
     this.chairs = Float64Array.from(chairs);
-    for (const r of L.rooms) if (isClassroom(r)) this.classes.add(r.id);
     this.rooms = [...new Set(L.rooms.map(r => r.name).filter(Boolean))];
     this.all = L.places.map(p => this.spotOf(p));
     const open = new Set<string>();
@@ -174,10 +172,6 @@ export class FloorPlaces {
     return room ? this.make(bi, bj, room, { exit: true }) : null;
   }
 
-  /** a room one is taught in: teachers go in for their own lesson only (the Kitchen of the first floor is one by its caption) */
-  isClass(room: string): boolean {
-    return this.classes.has(room);
-  }
   sizeOf(name: string): number {
     return this.size.get(name) || 1;
   }

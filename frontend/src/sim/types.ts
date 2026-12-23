@@ -68,7 +68,7 @@ export interface Person {
   guest: string;
   /** whose people they are now (lessons, trips) */
   of: FloorNo;
-  /** a named teacher's own floor, 0: none */
+  /** the floor whose names a named teacher's is of, 0: none; they go where they like */
   base: FloorNo | 0;
   realName: string | null;
   staff: StaffMember | null;
@@ -104,7 +104,6 @@ export interface Person {
   trip: boolean;
   called: boolean;
   turnBack: boolean;
-  fresh: boolean;
 }
 /** What the people do, for the logs. */
 export interface LifeEvent {
@@ -147,7 +146,7 @@ export interface OfficeSim {
   setFloor(model: FloorModel): void;
   /** by room name, of both floors, at the moment shown */
   setLessons(live: ReadonlyMap<string, Lesson>): void;
-  setTeachers(t: Readonly<Record<FloorNo, { names: readonly string[]; homes: readonly string[] }>>): void;
+  setTeachers(t: Readonly<Record<FloorNo, { names: readonly string[] }>>): void;
   /** the office's own list; the residents are added inside */
   setStaff(list: readonly StaffMember[]): void;
   me(): Person | null;

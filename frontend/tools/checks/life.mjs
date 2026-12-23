@@ -61,8 +61,9 @@ export default [
           });
         })`);
       await p.eval(`__office.moment(new Date(${NOW})); 1`);
-      const on = await p.waitFor(taught, l => l.length > 0);
       await p.eval(`(async () => { for (let k = 0; k < 12; k++) { __office.step(10); await new Promise(r => setTimeout(r, 30)); } })()`);
+      // (only now: before it a lesson of the page's own hour may be on)
+      const on = await p.waitFor(taught, l => l.length > 0);
       const then = await p.waitFor(taught, l => l.length > 0 && l.every(r => r.there > 0), 8000);
       report("the lessons of a picked moment are on, somebody at each", on.length > 0 && then.length === on.length && then.every(r => r.there > 0), then);
       // the lesson on now in the logs' list of the day: a row among the others, not laid over the panel

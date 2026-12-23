@@ -9,13 +9,12 @@ import { stay } from "./giveWay";
 import { hashString } from "./rng";
 import { type FloorState, type Soul, type Spot, type World, apart, isVisitors, mayTravel, rename } from "./state";
 import type { StaffMember } from "./types";
+import { meet } from "./visitors";
 import { put } from "./walk";
 
 export interface FloorTeachers {
   /** the floor's own teachers, the busiest first */
   names: string[];
-  /** the rooms named after a teacher, who is at home there */
-  homes: string[];
 }
 /**
  * The teachers of each floor by the schedule: one is of the floor where most of their lessons still to come are; whose
@@ -49,13 +48,12 @@ export function teachersOf(
   all.sort((a, b) => +home.has(b.name) - +home.has(a.name) || b.lessons - a.lessons || a.name.localeCompare(b.name));
   const of = (n: FloorNo): FloorTeachers => ({
     names: all.filter((t) => t.n === n).map((t) => t.name),
-    homes: [...home].filter(([, m]) => m === n).map(([room]) => room),
   });
   return { 1: of(1), 2: of(2) };
 }
 
 /** Each teacher bears a name for good: who has one still wanted keeps it, wherever they are; the others get the rest. */
-export function setTeachers(w: World, t: Readonly<Record<FloorNo, { names: readonly string[]; homes: readonly string[] }>>): void {
+export function setTeachers(w: World, t: Readonly<Record<FloorNo, { names: readonly string[] }>>): void {
   // (a named one on the other floor is still their own floor's)
   const baseOf = (p: Soul): FloorNo => (p.realName && p.base ? p.base : p.of);
   let changed = false;
@@ -74,14 +72,9 @@ export function setTeachers(w: World, t: Readonly<Record<FloorNo, { names: reado
       rename(p);
       changed = true;
     }
-    const homes = new Map<string, Soul>();
-    for (const room of t[n].homes) {
-      const p = teachers.find((q) => q.realName === clean(room));
-      if (p) homes.set(room, p);
-    }
-    w.floors[n].homes = homes;
   }
   if (!changed) return;
+  meet(w);
   w.dirty = true;
   w.version++;
 }
@@ -154,6 +147,7 @@ export function placeStaff(w: World): void {
     else put(w, f, p, post);
   }
   if (!changed) return;
+  meet(w);
   w.dirty = true;
   w.version++;
 }

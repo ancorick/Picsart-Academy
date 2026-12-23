@@ -516,6 +516,15 @@ try {
     "character: on everybody's map only when let in, the surname by its letter",
     JSON.stringify(await map()) === JSON.stringify([{ id: c1?.id, name: "Арам П.", wear: aram.wear }]),
   );
+  const known = (await call<{ id: string }>("POST", "/api/people", { name: "Гоар Учитель", kind: "teacher" }, A)).body,
+    teacher = await apply({ first: "ГОАР", last: "Учитель", wear: [] });
+  await call("PATCH", `/api/characters/${teacher?.id}`, { status: "approved" }, A);
+  ok(
+    "character: a teacher's is told of by the whole name, the map has them already",
+    (await map()).some(c => c.id === teacher?.id && c.name === "ГОАР Учитель"),
+  );
+  await call("DELETE", `/api/people/${known?.id}`, undefined, A);
+  await call("DELETE", `/api/character/${teacher?.id}`, undefined, M);
   await call("PATCH", `/api/characters/${c1?.id}`, { wear: ["cap:red"] }, A);
   const dressed = await own(c1);
   ok("character: dressed by an admin", dressed?.wear.join() === "cap:red" && dressed.status === "approved");

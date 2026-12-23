@@ -10,7 +10,7 @@ function person(more: Partial<Person> = {}): Person {
     realName: null, staff: null, post: null, was: body(), now: body(), room: "k", place: null, sitAt: null, bench: -1,
     moving: false, path: new Float64Array(0), pathN: 0, pathAt: 0, pathRev: 0, speed: 0, why: "", wait: 0, cup: false, lesson: null,
     lessonId: "", lessonTeacher: false, absent: false, gone: false, yields: false, leaving: false, trip: false, called: false, turnBack: false,
-    fresh: false, ...more,
+    ...more,
   };
 }
 const names: Record<string, string> = { k: "Kitchen", l: "Laguna", bare: "" };

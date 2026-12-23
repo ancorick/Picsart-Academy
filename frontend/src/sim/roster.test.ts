@@ -10,9 +10,9 @@ const item = (teacher: string, roomName: string, endDate = "2027-03-01T12:00:00Z
   ...{ repeatDays: ["Mon"], isOneTime: false, studentEmployment: "Lesson" },
 });
 
-test("the teachers of each floor: at home first, then the busiest, then by name; a tie is the lower floor's", () => {
+test("the teachers of each floor: who has a room of their name first, then the busiest, then by name; a tie is the lower floor's", () => {
   const items = [
-    item("Vardan Grigoryan", "Alan Turing", "2020-01-01T00:00:00Z"), // (over long ago: still at home in their room)
+    item("Vardan Grigoryan", "Alan Turing", "2020-01-01T00:00:00Z"), // (over long ago: still of their room's floor)
     ...["Zed Z", "Zed Z", "Ann A", "Bob  B "].map((t) => item(t, "Ada Lovelace")),
     item("Ann A", "Alan Turing"), // a tie
     ...["Cat C", "Cat C"].map((t) => item(t, "Donald Knuth")),
@@ -24,8 +24,8 @@ test("the teachers of each floor: at home first, then the busiest, then by name;
     item("", "Ada Lovelace"),
   ];
   expect(teachersOf(items, "2026-12-23", { 1: floorOf(1), 2: floorOf(2) })).toEqual({
-    1: { names: ["Vardan Grigoryan", "Ann A", "Zed Z", "Bob B"], homes: ["Vardan Grigoryan"] },
-    2: { names: ["Cat C", "Last Day"], homes: [] },
+    1: { names: ["Vardan Grigoryan", "Ann A", "Zed Z", "Bob B"] },
+    2: { names: ["Cat C", "Last Day"] },
   });
 });
 

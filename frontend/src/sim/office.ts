@@ -32,7 +32,6 @@ function newFloor(n: FloorNo, L: FloorModel): FloorState {
     live: new Map(),
     places: new FloorPlaces(L, n),
     wanted: new Map(),
-    homes: new Map(),
     began: 0,
     turn: 0,
     roomAt: (i, j) => roomAt(f.L, i, j),

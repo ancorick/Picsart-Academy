@@ -64,7 +64,6 @@ class Rules {
         free = !!f && p.lesson !== null && !p.lessonTeacher && !f.places.shut.has(p.lesson) && f.places.list.some((q) => q.name === p.lesson && q.kind === "desk" && !q.teacher && q.by < 0);
       this.long(p, "stands at a chair", rests && !p.sitAt && p.place?.kind === "desk", 1);
       this.long(p, "has no place", rests && !p.place, 8);
-      this.long(p, "a teacher rests in a classroom", open && rests && p.teacher && p.lesson === null && !!p.place && f.places.isClass(p.place.room), 5);
       this.long(p, "rests at another's lesson", open && rests && !p.post && !!p.place && f.live.has(p.place.name) && p.lesson !== p.place.name, 8);
       this.long(p, "stands by a free chair", rests && free && p.lesson === p.place?.name && !p.sitAt, 8);
       this.long(p, "does not come to the lesson", free && p.lesson !== p.place?.name && p.lesson !== room?.name, 60);
@@ -89,7 +88,7 @@ function life(seed: number, turns: number): string[] {
     const expected = one([undefined, 3, 8, 12, 25]);
     on.set(room, lesson(room, `G${roll(9)}`, one(TEACHERS), { from: 600 + k, expected, present: expected && rng() < 0.5 ? roll(expected + 1) : undefined }));
   };
-  const names = (): void => sim.setTeachers({ 1: { names: TEACHERS.slice(0, 1 + roll(3)), homes: ["Vardan Grigoryan"] }, 2: { names: ["Cat C", "Dan D"], homes: [] } });
+  const names = (): void => sim.setTeachers({ 1: { names: TEACHERS.slice(0, 1 + roll(3)) }, 2: { names: ["Cat C", "Dan D"] } });
   if (seed % 2) names();
   // (a lesson already on as the page opens)
   for (let q = 0; q < seed % 4; q++) begin(one(rooms));

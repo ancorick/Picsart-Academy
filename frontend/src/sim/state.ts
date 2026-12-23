@@ -2,12 +2,12 @@
 // types.ts.
 import type { FloorNo } from "../config/types";
 import { teacherLook } from "../config/wear";
-import type { FloorModel, Place, Room } from "../office/types";
+import type { FloorModel, Place } from "../office/types";
 import { STEP_MS } from "./clock";
 import type { PathFinder } from "./path";
 import type { FloorPlaces } from "./places";
 import type { Rng } from "./rng";
-import type { Body, Guest, Lesson, LessonOn, LifeEvent, Person, SimFloor, StaffMember } from "./types";
+import type { Body, Guest, Lesson, LessonOn, LifeEvent, Own, Person, SimFloor, StaffMember } from "./types";
 import { POSE } from "./types";
 
 /** seconds in a step */
@@ -55,6 +55,10 @@ export interface Soul extends Person {
   post: Spot | null;
   /** the name they have when nobody named them: the plan's, or the trade */
   plain: string;
+  /** what the visitor whose they are made of them: of a teacher or one of the staff only their clothes (visitors.ts) */
+  own: Own | null;
+  /** the colour they have when they are nobody's */
+  hue: string;
   /** the page's address (?wear=) dressed them: they stay so */
   dressed: boolean;
   /** the lesson's teacher's name they bear while they give it */
@@ -81,8 +85,6 @@ export interface FloorState extends SimFloor {
   places: FloorPlaces;
   /** the lessons as given, by room name: `live` is made of them */
   wanted: Map<string, Lesson>;
-  /** a room named after a teacher -> that teacher */
-  homes: Map<string, Soul>;
   /** how many it began with: the trips keep near it */
   began: number;
   /** who is asked first: goes round, so nobody waits for good */
@@ -141,12 +143,10 @@ export const apart = (a: { i: number; j: number }, b: { i: number; j: number }):
 };
 export const otherFloor = (n: FloorNo): FloorNo => (n === 1 ? 2 : 1);
 export const roomName = (L: FloorModel, id: string): string => L.byId.get(id)?.name ?? "";
-export const isClassroom = (r: Room | undefined): boolean => !!r && /^(Classroom|Meeting room)/.test(r.caption || r.plan);
 
-/** made by a visitor of the site: nobody of the office's own takes them for a lesson or a post */
-export const isVisitors = (p: Pick<Person, "me" | "guest">): boolean => p.me || !!p.guest;
-/** a named teacher on the floor that is not theirs */
-export const isGuest = (p: Person): boolean => !!p.realName && p.base !== 0 && p.base !== p.of;
+/** made by a visitor of the site: nobody of the office's own takes them for a lesson or a post. (A teacher or one of the
+ * staff who dressed themselves is the office's all the same.) */
+export const isVisitors = (p: Pick<Person, "me" | "guest" | "teacher" | "staff">): boolean => (p.me || !!p.guest) && !p.teacher && !p.staff;
 /** free to go to the other floor */
 export const mayTravel = (p: Person): boolean =>
   !p.staff && !p.worker && !p.absent && !p.gone && p.lesson === null && p.now.floor === p.of;
@@ -159,7 +159,8 @@ const NOTHING: readonly string[] = [];
 export function rename(p: Soul): void {
   if (isVisitors(p)) return;
   p.person = (p.lessonTeacher && p.lead) || p.staff?.name || p.realName || p.plain;
-  if (!p.dressed) p.wear = p.teacher || p.lessonTeacher ? teacherLook(p.born, p.id, p.person) : NOTHING;
+  if (p.own) p.wear = p.own.wear;
+  else if (!p.dressed) p.wear = p.teacher || p.lessonTeacher ? teacherLook(p.born, p.id, p.person) : NOTHING;
 }
 
 /** Nothing of what they were at holds any more (the place is let go apart, places.ts). */

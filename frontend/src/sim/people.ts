@@ -24,6 +24,7 @@ interface Start {
   worker?: boolean;
   me?: boolean;
   guest?: string;
+  own?: Own;
 }
 export function newSoul(o: Start): Soul {
   const p: Soul = {
@@ -34,6 +35,8 @@ export function newSoul(o: Start): Soul {
     person: o.person,
     plain: o.person,
     color: o.color,
+    own: o.own ?? null,
+    hue: o.color,
     wear: o.wear ?? [],
     dressed: !!o.wear,
     teacher: !!o.teacher,
@@ -71,7 +74,6 @@ export function newSoul(o: Start): Soul {
     trip: false,
     called: false,
     turnBack: false,
-    fresh: false,
     next: "",
     dir: 1,
     rate: 0,
@@ -129,5 +131,7 @@ export function populate(f: FloorState, all: Soul[], { rng, wearAll, times }: Cr
 }
 
 /** A visitor's: one's own, or of those the others made. */
-export const newVisitor = (uid: number, { id: guest = "", person, wear }: Own, me: boolean): Soul =>
-  newSoul({ uid, id: guest ? `visitor-${guest}` : "me", born: 1, person, color: me ? ME_COLOR : GUEST_COLOR, wear: [...wear], me, guest });
+export const newVisitor = (uid: number, own: Own, me: boolean): Soul => {
+  const { id: guest = "", person, wear } = own;
+  return newSoul({ uid, own, id: guest ? `visitor-${guest}` : "me", born: 1, person, color: me ? ME_COLOR : GUEST_COLOR, wear: [...wear], me, guest });
+};

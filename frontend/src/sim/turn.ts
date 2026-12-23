@@ -1,9 +1,9 @@
 // A person's turn in a step: they walk on, or wait, or it is time to go somewhere else. A few ways are looked for on a
 // floor in a step (starts): whoever comes after them asks again in the next.
-import { freeDesk, frontPlace, homeOf, lessonPlace, nearestPlace, teacherDesk, wanderPlace } from "./choose";
+import { freeDesk, frontPlace, lessonPlace, nearestPlace, teacherDesk, wanderPlace } from "./choose";
 import { toFlight } from "./flight";
 import { AT_DESK, DT, type FloorState, MAX_STARTS, PACE, PAUSE, RUSH, type Soul, type Spot, type World } from "./state";
-import { between, isGuest, isVisitors, mayTravel, roomName, say, stop } from "./state";
+import { between, isVisitors, mayTravel, roomName, say, stop } from "./state";
 import type { Why } from "./types";
 import { poseOf, setOff, settleAt, turnRound, walk } from "./walk";
 
@@ -60,11 +60,6 @@ function decide(w: World, f: FloorState, p: Soul): void {
     if (!start(w, f, p, p.post, 1, "walk")) p.wait = 2;
     return;
   }
-  // a teacher in a classroom with no lesson of theirs there goes out soon
-  if (p.lesson === null && p.teacher && p.place && f.places.isClass(p.place.room) && p.wait > 1) {
-    p.wait = 0.3 + w.rng();
-    p.leaving = true;
-  }
   if (!ready(w, p)) return;
   if (p.absent) leave(w, f, p);
   else if (p.of !== f.n) goBack(w, f, p);
@@ -109,7 +104,6 @@ function goBack(w: World, f: FloorState, p: Soul): void {
 }
 
 function attend(w: World, f: FloorState, p: Soul, room: string): void {
-  p.fresh = false;
   // (the strip before the class is its teacher's: who gave the last lesson and is a student at this one leaves it)
   const there = !p.moving && p.place?.name === room && (p.lessonTeacher || !p.place.front);
   if (there && p.lessonTeacher) {
@@ -146,11 +140,7 @@ function wander(w: World, f: FloorState, p: Soul): void {
     why = p.leaving ? "lesson-end" : "clear";
   }
   p.leaving = false;
-  // (a teacher of the other floor goes home after their lesson, or after a while here, not as soon as they came)
-  const guest = isGuest(p),
-    home = guest && !p.fresh;
-  p.fresh = false;
-  if (f.places.stairs && mayTravel(p) && (home || (!guest && !homeOf(f, p) && w.rng() < TRIP && mayLeave(w, f, p)))) {
+  if (f.places.stairs && mayTravel(p) && w.rng() < TRIP && mayLeave(w, f, p)) {
     if (!toStairs(w, f, p, speed, why)) later(w, p);
   } else if (!start(w, f, p, wanderPlace(w, f, p), speed, why)) later(w, p);
 }

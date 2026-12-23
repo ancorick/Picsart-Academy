@@ -58,7 +58,6 @@ export function cross(w: World, p: Soul): void {
     const on = p.absent || p.of !== n || (p.hurry && p.moves);
     p.wait = on ? 0 : between(w.rng, LANDED);
     p.leaving = p.hurry && p.moves;
-    p.fresh = true;
     if (p.moves) w.dirty = true;
     p.moves = false;
   }

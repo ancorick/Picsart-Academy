@@ -4,7 +4,7 @@ import { nameKey } from "../../config/words";
 import { POSE, type Person } from "../../sim/types";
 import type { Room } from "../../office/types";
 import { focusedPerson } from "../../view/focus";
-import { isMade, namedTeacher } from "../../view/people";
+import { isGuests, isMade, namedTeacher } from "../../view/people";
 import { bodies } from "../../view/sampled";
 import { screen } from "../../view/screen";
 import { sessionNow } from "../../view/session";
@@ -100,8 +100,9 @@ export class Heads {
       written = 0;
     for (let k = 0; k < people.length; k++) {
       const p = people[k]!;
-      if (p.guest) made++;
-      if (!p.person || !(p.me || (p.guest ? p === followed : !f.tight && namedTeacher(p)))) continue;
+      const guest = isGuests(p);
+      if (guest) made++;
+      if (!p.person || !(p.me || (guest ? p === followed : !f.tight && namedTeacher(p)))) continue;
       const head = this.headOf(p);
       head.turn = this.turn;
       head.seen = 1;
@@ -114,7 +115,7 @@ export class Heads {
     for (let had = 1; had >= 0; had--)
       for (let k = 0; k < people.length; k++) {
         const p = people[k]!;
-        if (!p.guest || !p.person) continue;
+        if (!isGuests(p) || !p.person) continue;
         const head = this.headOf(p);
         if (head.turn === this.turn || (had && !head.written)) continue;
         head.turn = this.turn;

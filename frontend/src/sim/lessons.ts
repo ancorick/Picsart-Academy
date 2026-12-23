@@ -1,6 +1,7 @@
 // Who is at which lesson. The same people at every visit: they are dealt by the group's and the teacher's name. Dealt
 // anew only when something changed; who is at a lesson stays at it while it is on, whoever comes to the floor meanwhile.
 import { FLOORS, type FloorNo } from "../config/types";
+import { nameKey } from "../config/words";
 import { lessonPlace, wanderPlace } from "./choose";
 import { vanish } from "./flight";
 import { hashString } from "./rng";
@@ -59,11 +60,15 @@ function lead(p: Soul, l: Lesson | null): void {
   rename(p);
 }
 
+/** The teacher of that name: the schedule has more of them than the plan has teachers, one of the others may have made
+ * themselves on the map. */
+const goesBy = (p: Soul, name: string): boolean => (p.teacher ? p.realName === name : isVisitors(p) && nameKey(p.person) === nameKey(name));
+
 /** A named teacher of the other floor is wanted here: "coming", the one put here at once, or null: not to be had. */
 function fetch(w: World, name: string, n: FloorNo): Soul | "coming" | null {
-  for (const p of w.flyers) if (p.moves && p.of === n && p.realName === name) return "coming";
+  for (const p of w.flyers) if (p.moves && p.of === n && goesBy(p, name)) return "coming";
   const from = otherFloor(n),
-    p = w.people.find((q) => q.teacher && q.realName === name && q.of === from && q.now.floor === from);
+    p = w.people.find((q) => goesBy(q, name) && q.of === from && q.now.floor === from);
   if (!p || p.lesson !== null || p.gone) return null;
   // (a lesson of theirs at home at the same time comes first)
   for (const l of w.floors[from].wanted.values()) if (clean(l.teacher) === name) return null;
@@ -106,7 +111,7 @@ function deal(w: World, f: FloorState): void {
   for (const [room, lesson] of f.wanted) {
     const id = idOf(lesson),
       name = clean(lesson.teacher),
-      own = name ? teachers.find((p) => p.realName === name && !busy.has(p)) ?? fetch(w, name, f.n) : null;
+      own = name ? here.find((p) => goesBy(p, name) && !busy.has(p)) ?? fetch(w, name, f.n) : null;
     // the teacher: the one so named, else who gives it already (a student too: no teacher takes over half way), else one
     // picked by the name, who bears it for the lesson
     const teacher =

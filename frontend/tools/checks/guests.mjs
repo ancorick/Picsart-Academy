@@ -49,7 +49,7 @@ const guests = (name, size) => ({
       press = s => p.eval(`document.querySelector(${JSON.stringify(s)}).click(); 1`),
       write = (first, last) => p.eval(`document.querySelector("#wd-first").value = "${first}"; document.querySelector("#wd-last").value = "${last}"; 1`);
     const aram = await them.make("Арам", "Петросян", ["hoodie:red", "jeans:blue"]);
-    await them.make("Ани", "Саргсян", []);
+    await them.make("Ани", "Карапетян", []);
     await them.admin("PATCH", `/characters/${aram.id}`, { status: "approved" });
     let v = await till(o => o.guests);
     report(`${name}: one let in is on this map, one waiting is not`, v?.guests === "Арам П." && v.wear === "jeans:blue,hoodie:red", v);
@@ -57,7 +57,7 @@ const guests = (name, size) => ({
     await p.picture(p.out(`${name}-in.png`));
     await them.admin("PUT", "/characters/approval", { on: false });
     v = await till(o => o.guests.includes("Ани"));
-    report(`${name}: the approval off, the other is there too`, v?.guests === "Ани С.,Арам П.", v);
+    report(`${name}: the approval off, the other is there too`, v?.guests === "Ани К.,Арам П.", v);
 
     // this browser's own two
     const { token, member } = await them.sign("Тигран", "Оганян");
@@ -77,7 +77,7 @@ const guests = (name, size) => ({
     await write("Лев", "Оганян");
     await press(".wd-save");
     v = await till(o => o.me === "Лев Оганян" && !o.open);
-    report(`${name}: another name is one more, the first stays`, v?.guests === "Ани С.,Арам П.,Тигран Оганян" && (await them.all()).length === 4, v);
+    report(`${name}: another name is one more, the first stays`, v?.guests === "Ани К.,Арам П.,Тигран Оганян" && (await them.all()).length === 4, v);
     await p.eval(`document.querySelector("#settings-btn").click(); document.querySelector("[data-open=me]").click(); 1`);
     const was = await till(o => o.open && o.others);
     await sleep(400);
@@ -95,12 +95,12 @@ const guests = (name, size) => ({
     await p.open(); // (loaded anew)
     await p.ready();
     v = await till(o => o.guests.split(",").length === 3);
-    report(`${name}: loaded anew, all are there`, v?.me === "Тигран Оганян" && v.guests === "Ани С.,Арам П.,Лев Оганян", v);
+    report(`${name}: loaded anew, all are there`, v?.me === "Тигран Оганян" && v.guests === "Ани К.,Арам П.,Лев Оганян", v);
     const lev = (await them.all()).find(c => c.first === "Лев");
     await them.admin("DELETE", `/characters/${aram.id}`);
     await them.admin("DELETE", `/characters/${lev.id}`);
-    v = await p.waitFor(seen, o => o.guests === "Ани С.", 65_000);
-    report(`${name}: deleted by the admin, they are gone`, v?.guests === "Ани С.", v);
+    v = await p.waitFor(seen, o => o.guests === "Ани К.", 65_000);
+    report(`${name}: deleted by the admin, they are gone`, v?.guests === "Ани К.", v);
   },
 });
 /** A crowd of them: the building's own nameless go, as many as came, and the names do not hide the floor (the pictures). */
@@ -139,4 +139,52 @@ const crowd = (name, size) => ({
     await p.picture(p.out(`${name}-near.png`));
   },
 });
-export default [crowd("a crowd of persons"), crowd("a crowd of persons on a phone", { w: 390, h: 844, mobile: true }), guests("other people's persons"), guests("other people's persons on a phone", { w: 390, h: 844, mobile: true })];
+/** A teacher of the schedule makes themselves: they are one on the map, their own and everybody's. */
+const teacher = {
+  name: "a teacher's own person",
+  sites: ["new"],
+  service: true,
+  url: "&guest",
+  before: SOON,
+  async run(p, report) {
+    await p.ready();
+    const them = await devices(p),
+      here = () =>
+        p.json(`(() => {
+          const all = [...__office.worlds.values()].flatMap(w => w.robots).concat(__office.flyers), q = s => document.querySelector(s);
+          return {
+            all: all.length, named: all.filter(r => /^Давид А/.test(r.name)).map(r => ({ me: r.me, teacher: r.teacher, wear: r.wear.join() })),
+            open: !!q("#wardrobe")?.open,
+          };
+        })()`),
+      one = (o, wear, me) => o.named.length === 1 && o.named[0].teacher && o.named[0].me === me && o.named[0].wear === wear;
+    const was = await p.waitFor(here, o => o.named.length, WAIT);
+    // on another device: on this map the schedule's one is dressed so
+    const { token, member } = await them.sign("Давид", "Акопян"),
+      made = await (
+        await fetch(`${them.base}/api/character`, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+          body: JSON.stringify({ first: "Давид", last: "Акопян", wear: ["cap:red"] }),
+        })
+      ).json();
+    await them.admin("PATCH", `/characters/${made.id}`, { status: "approved" });
+    let v = await p.waitFor(here, o => one(o, "cap:red", false), 65_000);
+    report("a teacher's own person: on others' maps they are one, dressed as they chose", !!v && one(v, "cap:red", false) && v.all === was.all, { was, v: v ?? (await here()) });
+    // signed in to here, and saved once more
+    await p.eval(`localStorage.setItem(${JSON.stringify(`office-member@${them.base}`)}, ${JSON.stringify(JSON.stringify({ token, ...member }))}); 1`);
+    await p.open();
+    await p.ready();
+    v = await p.waitFor(here, o => one(o, "cap:red", true), WAIT);
+    report("a teacher's own person: signed in they are it, and there is one", !!v && one(v, "cap:red", true) && v.all === was.all, v ?? (await here()));
+    await p.eval(`document.querySelector("#settings-btn").click(); document.querySelector("[data-open=me]").click(); 1`);
+    await p.waitFor(here, o => o.open, WAIT);
+    await p.eval(`document.querySelector(".wd-save").click(); 1`);
+    v = await p.waitFor(here, o => !o.open, WAIT);
+    await sleep(2500);
+    v = await here();
+    report("a teacher's own person: saved again there is still one", one(v, "cap:red", true) && v.all === was.all, v);
+    await p.picture(p.out("a teacher's own person.png"));
+  },
+};
+export default [teacher, crowd("a crowd of persons"), crowd("a crowd of persons on a phone", { w: 390, h: 844, mobile: true }), guests("other people's persons"), guests("other people's persons on a phone", { w: 390, h: 844, mobile: true })];

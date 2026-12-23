@@ -8,6 +8,8 @@ export const createQueries = (db: Db) => ({
   // people
   person: query<PersonRow>(db, "SELECT * FROM people WHERE id = ?"),
   byExternal: query<PersonRow>(db, "SELECT * FROM people WHERE source = ? AND external_id = ?"),
+  /** the teachers and the staff: their names are on the map anyway */
+  known: query<Pick<PersonRow, "name">>(db, "SELECT name FROM people WHERE kind <> 'student' AND active = 1"),
   everybody: query<PersonRow>(db, 'SELECT * FROM people ORDER BY kind, name COLLATE "C"'),
   ofKind: query<PersonRow>(db, 'SELECT * FROM people WHERE kind = ? ORDER BY name COLLATE "C"'),
   staffOn: query<Pick<PersonRow, "id" | "name" | "role" | "floor">>(

@@ -9,7 +9,7 @@ function person(uid: number, i: number, j: number, more: Partial<Person> = {}): 
     realName: null, staff: null, post: null, was: body(i, j), now: body(i, j), room: "", place: null, sitAt: null, bench: -1,
     moving: false, path: new Float64Array(0), pathN: 0, pathAt: 0, pathRev: 0, speed: 0, why: "", wait: 0, cup: false, lesson: null,
     lessonId: "", lessonTeacher: false, absent: false, gone: false, yields: false, leaving: false, trip: false, called: false, turnBack: false,
-    fresh: false, ...more,
+    ...more,
   };
 }
 const uids = (people: Person[], out: Pair[] = []): [number, number][] =>
