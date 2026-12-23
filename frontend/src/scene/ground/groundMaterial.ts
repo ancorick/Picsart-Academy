@@ -7,7 +7,7 @@ import { SEAM_STEP, SEAM_W } from "../../office/ground/coverings";
 import { SHADE_STOPS } from "../../office/ground/shade";
 import { SUN, SUN_LIGHT, SUN_STOPS, windowSpans } from "../../office/ground/windows";
 import { FLOOR } from "../effects/thingChunk";
-import { buildingUniforms, vertexBody, vertexHead } from "../place";
+import { buildingUniforms, GONE, vertexBody, vertexHead } from "../place";
 import { blank } from "./textures";
 
 /** a printed number for GLSL: always with its point */
@@ -64,7 +64,7 @@ void main() {
   vBase = aBase; vTint = aTint; vOver = aOver; vSeam = aSeam;
   vPlan = position.xz;
   // (the boards are not stretched with the part under floor 2)
-  vOak = vec2(uFit > .5 ? fitX(position.x) - fitX(0.) : position.x, position.z);
+  vOak = vec2(fitted(position.x) - fitted(0.), position.z);
   vGrid = aGrid;
   vSunny = aLies.x;
   vCome = shadeGrown(position.xz, aLies.y > .5);
@@ -87,8 +87,9 @@ const FRAGMENT = /* glsl */ `
 ${SHADOWED.fragmentHead}
 uniform sampler2D uOak;
 uniform vec3 uTint, uWin[${SPANS}];
-uniform float uSun;
+uniform float uSun, uGone;
 ${VARYINGS}
+${GONE}
 // how much of a stripe a..b lies in a pixel w wide round x: an edge as a canvas smooths it
 float cover(float x, float a, float b, float w) { return clamp((min(x + .5 * w, b) - max(x - .5 * w, a)) / w, 0., 1.); }
 void main() {
@@ -127,7 +128,7 @@ void main() {
     }
   }
   c = mix(c, vOver.rgb, vOver.a);
-  c *= ${SHADOWED.factor};
+  c = mix(c * ${SHADOWED.factor}, SKY, goneAt(vPlan));
   gl_FragColor = vec4(c * uTint, 1.);
 }
 `;

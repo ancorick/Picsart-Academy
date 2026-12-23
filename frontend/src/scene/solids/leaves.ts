@@ -62,7 +62,7 @@ varying vec3 vLeaf;
 ${vertexHead([THINGS, SWAY])}
 vec3 seen(vec3 p) {
   p = thingAt(swayed(p, aSize.y, aSize.z));
-  if (uFit > .5) p.x = fitX(p.x);
+  p.x = fitted(p.x);
   return (modelViewMatrix * vec4(p, 1.)).xyz;
 }
 // how much nearer to the eye than it stands a point of a leaf is drawn
@@ -117,7 +117,7 @@ void main() {
     else there = false;
     if (nearer == 0.) nearer = .004;
   }
-  vLeaf *= uTint;
+  vLeaf = mix(vLeaf, SKY, goneAt(pot)) * uTint;
   if (!there) {
     gl_Position = projectionMatrix * modelViewMatrix * vec4(${NOWHERE}, 1.);
     return;

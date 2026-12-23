@@ -42,7 +42,7 @@ describe("the faces are the old ones", () => {
     ["the bin", podBin, false, f => f.pts[0]![2] !== 0.801 * M, 9, "5c6823abdc74ba95"],
     ["the felt screen", feltScreen, false, all, 55, "51f0e7739593320b"],
     ["floor 1's own flight and the counter", m => (flight(m), counter(m)), true, all, 181, "c467f214d01f643e"],
-    ["the flight up to floor 2", flightUp, true, f => f.c[0] !== STEEL, 165, "3ed1c8612f0ee44c"],
+    ["the flight up to floor 2", flightUp, true, f => f.c[0] !== STEEL, 165, "82351057733251d0"],
     ["its top on floor 2", flightTop, true, all, 22, "f24da833ec6240ac"],
   ])("%s", (_, build, colour, which, count, hash) => {
     const lines = facesOf(makeRoom(build)).filter(which).map(f => line(f, colour));

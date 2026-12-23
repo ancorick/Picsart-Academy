@@ -2,29 +2,32 @@
 // laid over the sky's colour here and put into the picture by the greater value: pieces that meet or lie over one another
 // join without a knot. Drawn before everything, at no depth: whatever stands there covers it, its inner half always.
 import { CustomBlending, DoubleSide, MaxEquation, OneFactor, ShaderMaterial } from "three";
-import type { FloorNo, Rgb } from "../../config/types";
+import type { FloorNo } from "../../config/types";
 import { RIM_LOOK } from "../../office/ground/rim";
+import { PART } from "../../office/ground/surfaces";
 import { PLAN } from "../../view/timeline";
 import { WORLD_ZOOM } from "../../view/camera/projection";
 import { FLOOR } from "../effects/thingChunk";
-import { buildingUniforms, vertexHead } from "../place";
+import { buildingUniforms, GONE, vertexHead } from "../place";
+import { SKY } from "../shared";
 import { f, vec3 } from "./groundMaterial";
 
-/** What is round the house. The scene's background is this times the hour's tint: the line is laid over it here. */
-export const SKY: Rgb = [22, 35, 59];
 /** half the widest stroke and a little for its smooth edge, camera px */
 const HALF = Math.max(...RIM_LOOK.map((s) => s.w)) / 2 + 1.5;
+
+/** of floor 1's part seen under floor 2: its own line lies a little out of it, and stays with it */
+const MIDDLE = `vec2(${f((PART[0] + PART[2]) / 2)}, ${f((PART[1] + PART[3]) / 2)})`;
 
 const VERTEX = /* glsl */ `
 attribute vec3 aTo;
 attribute vec2 aCorner, aJoin;
-varying vec2 vAt;
+varying vec2 vAt, vPlan;
 flat varying float vLong;
 flat varying vec2 vJoin;
 ${vertexHead([FLOOR])}
 vec2 onScreen(vec3 p) {
   p = floorGrown(p, false);
-  if (uFit > .5) p.x = fitX(p.x);
+  p.x = fitted(p.x);
   return (modelViewMatrix * vec4(p, 1.)).xy * ${f(WORLD_ZOOM)};
 }
 void main() {
@@ -37,6 +40,7 @@ void main() {
   vAt = vec2(along, across) / max(grown, 1e-4);
   vLong = len / max(grown, 1e-4);
   vJoin = aJoin;
+  vPlan = mix(position.xz, aTo.xz, aCorner.x);
   vec2 at = (a + u * along + n * across) / ${f(WORLD_ZOOM)};
   gl_Position = projectionMatrix * vec4(at, (modelViewMatrix * vec4(position, 1.)).z, 1.);
 }
@@ -44,9 +48,11 @@ void main() {
 const FRAGMENT = /* glsl */ `
 uniform vec3 uTint;
 uniform float uCamPx;
-varying vec2 vAt;
+uniform float uGone;
+varying vec2 vAt, vPlan;
 flat varying float vLong;
 flat varying vec2 vJoin;
+${GONE}
 float cover(float x, float a, float b) { return clamp((min(x + .5 * uCamPx, b) - max(x - .5 * uCamPx, a)) / uCamPx, 0., 1.); }
 void main() {
   // cut straight at an end, round where another stroke goes on from it
@@ -55,7 +61,7 @@ void main() {
   float d = joined ? length(vec2(past, vAt.y)) : abs(vAt.y), whole = joined ? 1. : cover(vAt.x, 0., vLong);
   vec3 c = ${vec3(SKY)};
 ${RIM_LOOK.map((s) => `  c = mix(c, ${vec3(s.c)}, ${f(s.a)} * whole * cover(d, ${f(-s.w / 2)}, ${f(s.w / 2)}));`).join("\n")}
-  gl_FragColor = vec4(c * uTint, 1.);
+  gl_FragColor = vec4(mix(c, SKY, goneAt(vPlan + sign(${MIDDLE} - vPlan) * .3)) * uTint, 1.);
 }
 `;
 

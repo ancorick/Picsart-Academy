@@ -174,11 +174,12 @@ describe("the light line round the house", () => {
     expect(lines(1, "whole", 0).length).toBe(16);
     expect(long(lines(1, "whole", 0))).toBeCloseTo(174.91, 2);
   });
-  it.each([[0, 110.88], [1, 110.44], [2, 113.77], [3, 110.44]])("floor 2 over the part, quarter %i: 12 pieces, %f tiles", (q, tiles) => {
+  // (a little longer than on the old map: a cut line goes on behind what cuts it, BEHIND)
+  it.each([[0, 111.24], [1, 111.04], [2, 114.31], [3, 111.04]])("floor 2 over the part, quarter %i: 12 pieces, %f tiles", (q, tiles) => {
     expect(lines(2, "over", q).length).toBe(12);
     expect(long(lines(2, "over", q))).toBeCloseTo(tiles, 2);
   });
-  it.each([[0, 5, 51.05], [1, 4, 44.83], [2, 4, 39.33], [3, 5, 51.83]])("the part, quarter %i: %i pieces, %f tiles", (q, count, tiles) => {
+  it.each([[0, 5, 51.29], [1, 4, 45.13], [2, 4, 39.93], [3, 5, 52.43]])("the part, quarter %i: %i pieces, %f tiles", (q, count, tiles) => {
     expect(lines(1, "part", q).length).toBe(count);
     expect(long(lines(1, "part", q))).toBeCloseTo(tiles, 2);
   });

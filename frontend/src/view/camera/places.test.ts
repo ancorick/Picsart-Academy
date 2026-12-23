@@ -87,7 +87,7 @@ for (const { W, H, looks, swaps } of golden.sizes)
         // the marks of floor 1's part on the screen, seen from both floors
         const p: Vec2 = [0, 0];
         const marks = marksOf((i, j, out) => {
-          pointOn(m.env.turn, n, 1, i, j, 0, n === 2 ? "two" : "one", 0, p);
+          pointOn(m.env.turn, n, 1, i, j, 0, n === 2 ? 1 : 0, 0, p);
           m.toScreen(p[0], p[1], out);
         }, new Float64Array(18));
         near(marks, look.marks.flat());
@@ -176,8 +176,8 @@ describe("boxes", () => {
           is = turnOf(to, a),
           shift = swapShift(was, to, centre(to), gap * ZPX, [0, 0]);
         for (const [n, i, j, h] of [[1, 3, 4, 0], [2, 40, 22, 1.5], [1, 30, 9, 3]] as const) {
-          const p = pointOn(was, from, n, i, j, h, "both", gap, [0, 0]),
-            q = pointOn(is, to, n, i, j, h, "both", gap, [0, 0]);
+          const p = pointOn(was, from, n, i, j, h, 0, gap, [0, 0]),
+            q = pointOn(is, to, n, i, j, h, 0, gap, [0, 0]);
           near([q[0] - p[0], q[1] - p[1]], shift, 1e-9);
         }
         expect([was.cx, was.cy]).toEqual(centre(from));

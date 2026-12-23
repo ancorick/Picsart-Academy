@@ -1,4 +1,4 @@
-// The instances of the crowd: eleven numbers a person, written anew every frame from the farthest to the nearest.
+// The instances of the crowd: twelve numbers a person, written anew every frame from the farthest to the nearest.
 import { DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry } from "three";
 
 /** a card is three rows of two points: its middle row is the line of the feet, where it bends onto the floor */
@@ -8,7 +8,7 @@ const ROOM = 128;
 
 export class CrowdBuffer {
   readonly geometry = new InstancedBufferGeometry();
-  /** as written: 4, 4, 3 numbers a person, by their slot */
+  /** as written: 4, 4, 4 numbers a person, by their slot */
   a = new Float32Array(0);
   b = new Float32Array(0);
   c = new Float32Array(0);
@@ -30,12 +30,12 @@ export class CrowdBuffer {
     while (this.room < n) this.room = this.room ? this.room * 2 : ROOM;
     this.a = new Float32Array(this.room * 4);
     this.b = new Float32Array(this.room * 4);
-    this.c = new Float32Array(this.room * 3);
+    this.c = new Float32Array(this.room * 4);
     this.depth = new Float32Array(this.room);
     this.order = Int32Array.from({ length: this.room }, (_, k) => k);
     // (the buffers of the graphics card go with the geometry, it makes new ones at the next frame)
     this.geometry.dispose();
-    this.parts = [4, 4, 3].map((size) => new InstancedBufferAttribute(new Float32Array(this.room * size), size).setUsage(DynamicDrawUsage));
+    this.parts = [4, 4, 4].map((size) => new InstancedBufferAttribute(new Float32Array(this.room * size), size).setUsage(DynamicDrawUsage));
     ["aA", "aB", "aC"].forEach((name, k) => this.geometry.setAttribute(name, this.parts[k]!));
   }
   /** The first n slots are written: sorts them and hands them to the graphics card. */
@@ -56,8 +56,8 @@ export class CrowdBuffer {
       for (let q = 0; q < 4; q++) {
         pa.array[k * 4 + q] = a[s * 4 + q]!;
         pb.array[k * 4 + q] = b[s * 4 + q]!;
+        pc.array[k * 4 + q] = c[s * 4 + q]!;
       }
-      for (let q = 0; q < 3; q++) pc.array[k * 3 + q] = c[s * 3 + q]!;
     }
     this.sent = this.geometry.instanceCount = n;
     for (const p of this.parts) {

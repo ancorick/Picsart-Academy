@@ -148,7 +148,7 @@ export function landing(
       round = mode === "two" && n === 1 ? ROUND_PART : ROUND,
       i = spot[0] + (random() * 2 - 1) * round,
       j = spot[1] + (random() * 2 - 1) * round;
-    placeOf(n, i, j, 0, mode, 0, at);
+    placeOf(n, i, j, 0, mode === "two" ? 1 : 0, 0, at);
     out[k * 4] = at[0];
     out[k * 4 + 1] = at[1] * HEIGHT_SCALE;
     out[k * 4 + 2] = at[2];
