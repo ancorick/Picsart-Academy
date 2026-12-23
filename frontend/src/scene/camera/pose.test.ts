@@ -33,8 +33,8 @@ describe("the three.js camera", () => {
         [30, 11, 2.5],
         [12.3, 28.7, 0.4],
       ] as const) {
-        pointOn(t, shown, n as FloorNo, i, j, h, mode, gap, p);
-        placeOf(n as FloorNo, i, j, h, mode, gap, at);
+        pointOn(t, shown, n as FloorNo, i, j, h, mode === "two" ? 1 : 0, gap, p);
+        placeOf(n as FloorNo, i, j, h, mode === "two" ? 1 : 0, gap, at);
         v.set(at[0], at[1] * HEIGHT_SCALE, at[2]).project(three);
         expect(((v.x + 1) * W) / 2).toBeCloseTo(W / 2 + (p[0] - cam.x) * cam.z, 6);
         expect(((1 - v.y) * H) / 2).toBeCloseTo(H / 2 + (p[1] - cam.y) * cam.z, 6);

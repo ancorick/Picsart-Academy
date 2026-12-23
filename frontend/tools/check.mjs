@@ -96,8 +96,8 @@ async function onePage(check, backend) {
     // (a busy computer: a Chrome that did not come up in its 20 s says nothing of the site, one more is asked for)
     browser = await chrome().catch(e => (console.log(`...     ${check.name}: ${e.message.trim()}, once more`), chrome()));
     open.add(browser);
-    // (signed in as the made-up service's admin; a page with &guest: nobody is)
-    const signed = service || /\bguest\b/.test(check.url ?? "") ? "" : `${signedIn(backend)};`;
+    // (the map is signed in as the made-up service's admin; with &guest nobody is, nor on the other pages)
+    const signed = service || check.path || /\bguest\b/.test(check.url ?? "") ? "" : `${signedIn(backend)};`;
     const page = await browser.page("about:blank", { ...check.size, before: `performance.setResourceTimingBufferSize(9000);${signed}${check.before ?? ""}` }),
       address = new URL(check.path ? root + check.path : base);
     address.search = `?test&backend=${encodeURIComponent(service?.address ?? backend)}${check.url ?? ""}`;

@@ -144,12 +144,14 @@ describe("a place, a person", () => {
     expect(commands.followPerson(p, 1.8)).toBe(true);
     expect([office().floor, focusedPerson()?.uid]).toEqual([2, p.uid]);
     frames(1);
-    expect([camera.tracking, cam.z]).toEqual([true, 1.8]);
+    expect(camera.tracking).toBe(true);
+    expect(cam.z).toBeCloseTo(1.8, 9);
     // down the stairs: the first floor is shown and they are still in the middle
     const was = { ...bodies[p.uid]! };
     Object.assign(bodies[p.uid]!, { floor: 1, i: 30, j: 22, z: 0 });
     frames(3);
-    expect([office().floor, modeNow(), camera.tracking, cam.z, focusedPerson()?.uid]).toEqual([1, "one", true, 1.8, p.uid]);
+    expect([office().floor, modeNow(), camera.tracking, focusedPerson()?.uid]).toEqual([1, "one", true, p.uid]);
+    expect(cam.z).toBeCloseTo(1.8, 9);
     Object.assign(bodies[p.uid]!, was);
     commands.forget(p);
     expect([focusedPerson()?.uid, camera.tracking]).toEqual([undefined, false]);

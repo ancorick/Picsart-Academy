@@ -39,19 +39,29 @@ export const STOREY = BACK_H;
 
 // The part fitted east-west under the second floor, piece by piece between points of the first floor's plan and where
 // they come (metres, in the first floor's plan; UNDER moves them on to the second's): Ada Lovelace's north-west corner
-// (x 5.1 m) stays; the face of its east wall (16.475 m, the flight stands against it) comes to the flight between the
-// floors (FLIGHT.x0), spreading Ada Lovelace about 9%; Study Place's east wall (24.99 m) comes under the second floor's
-// east wall of the bay (24.9 m), the Hall and Study Place a little closer together (about 5%). Things keep their size.
-const FIT_X = [
-  [5.1, 5.1],
-  [16.475, FLIGHT.x0 - UNDER[0]],
-  [24.99, 24.9 - UNDER[0]],
-] as const;
+// (x 5.1 m) stays; the east face of its east wall (16.475 m) would come to the flight between the floors (FLIGHT.x0),
+// spreading Ada Lovelace about 9%; Study Place's east wall (24.99 m) comes under the second floor's east wall of the bay
+// (24.9 m), the Hall and Study Place a little closer together (about 5%). Things keep their size.
+type Fit = readonly [from: number, to: number];
+const between = (a: Fit, b: Fit, x: number): number => a[1] + ((x - a[0]) * (b[1] - a[1])) / (b[0] - a[0]);
+const ADA_W: Fit = [5.1, 5.1],
+  FLIGHT_AT: Fit = [16.475, FLIGHT.x0 - UNDER[0]],
+  STUDY_E: Fit = [24.99, 24.9 - UNDER[0]];
+// Ada Lovelace's east wall itself stands under Sirius's, middle under middle (16.4 m under 16.85 m), else the one hangs
+// half off the other: only what is by it gives way, from 1.3 m west of it to the middle of the flight (17.025 m).
+export const FIT_X: readonly Fit[] = [
+  ADA_W,
+  [15.1, between(ADA_W, FLIGHT_AT, 15.1)],
+  [16.4, 16.85 - UNDER[0]],
+  [17.025, between(FLIGHT_AT, STUDY_E, 17.025)],
+  STUDY_E,
+];
 /** x (metres) of the first floor's plan to where it comes under the second (0 -> 1), or back (1 -> 0) */
 export function fitX(x: number, from: 0 | 1, to: 0 | 1): number {
   // (piecewise straight through the points, on past the ends as the end pieces)
-  const k = x <= FIT_X[1][from] ? 0 : 1,
-    a = FIT_X[k]!,
+  let k = 0;
+  while (k < FIT_X.length - 2 && x > FIT_X[k + 1]![from]) k++;
+  const a = FIT_X[k]!,
     b = FIT_X[k + 1]!;
   return a[to] + ((x - a[from]) * (b[to] - a[to])) / (b[from] - a[from]);
 }

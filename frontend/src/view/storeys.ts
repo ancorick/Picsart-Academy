@@ -20,13 +20,14 @@ export const floorHeight = (n: FloorNo, gap: number): number => (n === 2 ? STORE
 export const fitTiles = (i: number): number => fitX(i / M, 0, 1) * M;
 export const unfitTiles = (i: number): number => fitX(i / M, 1, 0) * M;
 
-/** A point of floor n at height h over it, in the building's group. n 0: the flight between the floors, in floor 1's plan. */
+/** A point of floor n at height h over it, in the building's group. n 0: the flight between the floors, in floor 1's
+ * plan. fit: how much floor 1 is stretched under floor 2 (scene/place.ts fitIs), 0 .. 1. */
 export function placeOf(
   n: 0 | FloorNo,
   i: number,
   j: number,
   h: number,
-  mode: FrameMode,
+  fit: number,
   gap: number,
   out: BuildingPoint,
 ): BuildingPoint {
@@ -35,7 +36,7 @@ export function placeOf(
     out[1] = h + STOREY + gap;
     out[2] = j + FLOOR2_AT[1];
   } else {
-    out[0] = mode === "two" ? fitTiles(i) : i;
+    out[0] = fit > 0 ? i + (fitTiles(i) - i) * fit : i;
     out[1] = h;
     out[2] = j;
   }

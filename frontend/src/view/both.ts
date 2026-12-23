@@ -28,10 +28,12 @@ export interface BothState {
   /** what is left over of the gap there was when they were turned round half-way (carryGap), camera px; and e then */
   rest: number;
   restE: number;
+  /** the same of fitNow */
+  restFit: number;
   /** the floor under the pointer, 0 none */
   over: 0 | FloorNo;
 }
-export const newBoth = (): BothState => ({ on: false, e: 0, from: 2, far: 0, rest: 0, restE: 0, over: 0 });
+export const newBoth = (): BothState => ({ on: false, e: 0, from: 2, far: 0, rest: 0, restE: 0, restFit: 0, over: 0 });
 /** the page's own */
 export const both = newBoth();
 
@@ -72,7 +74,7 @@ export function leaveBoth(s: BothState, calm: boolean, n: FloorNo = s.from): Flo
 export function endBoth(s: BothState): boolean {
   if (!bothShown(s)) return false;
   s.on = false;
-  s.e = s.rest = 0;
+  s.e = s.rest = s.restFit = 0;
   s.over = 0;
   return true;
 }
@@ -98,20 +100,39 @@ export function gapPx(s: BothState, full: number): number {
   if (!bothShown(s)) return 0;
   const k = easeBoth(s.e),
     gap = s.from === 2 ? full * k : full + (1 - k) * s.far;
-  if (!s.rest) return gap;
-  // 1 where they were turned round .. 0 where they come to
+  return s.rest ? gap + s.rest * restNow(s) : gap;
+}
+/** 1 where they were turned round .. 0 where they come to */
+function restNow(s: BothState): number {
   const left = Math.max(0, Math.min(1, s.on ? (1 - s.e) / (1 - s.restE) : s.e / s.restE));
-  return gap + s.rest * left * left * (3 - 2 * left);
+  return left * left * (3 - 2 * left);
 }
 /**
- * Asked in again, or out, or to the other floor while they are still on the way: the second floor goes on from where it
- * is, with no jump to where the other way would have it. was: gapPx just before enterBoth or leaveBoth; called after it
- * and after `far` is set.
+ * How much the first floor is as it is seen under the second (stretched to its walls, office/storeys.ts fitX), 0 .. 1:
+ * all of it where the second has come down on to it, nothing of it where they are apart. It goes with the gap, so the
+ * two meet with nothing left to jump.
  */
-export function carryGap(s: BothState, was: number, full: number): void {
-  s.rest = 0;
+export function fitNow(s: BothState): number {
+  const fit = s.from === 2 ? 1 - easeBoth(s.e) : 0;
+  return s.restFit ? Math.max(0, Math.min(1, fit + s.restFit * restNow(s))) : fit;
+}
+/** How much of the first floor's rest is gone, all that is not seen under the second: it goes on the way, by fitNow. */
+export function goneBy(fit: number): number {
+  const k = Math.max(0, Math.min(1, (fit - GONE_FROM) / (GONE_TO - GONE_FROM)));
+  return k * k * (3 - 2 * k);
+}
+const GONE_FROM = 0.1,
+  GONE_TO = 0.9;
+/**
+ * Asked in again, or out, or to the other floor while they are still on the way: the second floor goes on from where it
+ * is, with no jump to where the other way would have it. was, wasFit: gapPx and fitNow just before enterBoth or leaveBoth;
+ * called after it and after `far` is set.
+ */
+export function carryGap(s: BothState, was: number, full: number, wasFit = fitNow(s)): void {
+  s.rest = s.restFit = 0;
   if (s.e <= 0 || s.e >= 1) return;
   s.rest = was - gapPx(s, full);
+  s.restFit = wasFit - fitNow(s);
   s.restE = s.e;
 }
 /** The same in tiles of height, full in tiles too (gapFull): what floor 2 is raised by. */

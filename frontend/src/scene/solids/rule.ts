@@ -5,6 +5,7 @@ import { MODE, PANE_PART, PANE_ROWS, RAISE, ROLE } from "../../office/geom/types
 import { FOLD_TO, NOTHING } from "../../office/heights";
 import { BACK_H, WALL_H } from "../../office/storeys";
 import type { VertexPart } from "../place";
+import { WALLS_UNDER } from "../shared";
 
 const f = (n: number): string => (Number.isInteger(n) ? `${n}.` : String(n));
 const is = (what: string, code: number): string => `(${what} > ${f(code - 0.5)} && ${what} < ${f(code + 0.5)})`;
@@ -31,10 +32,13 @@ float frontOf(vec2 n) { return ease01((dot(n, uTurnV) + .3) / .6); }
 // does as a wall of the part under floor 2
 float wallTop(vec4 n, float own, float raise) {
   float top = dot(n.xy, n.xy) > .5 ? riseOf(n.xy) : own;
-  if (uFit > .5 && ${is("raise", RAISE.always)}) top = ${f(BACK_H)};
-  else if ${is("raise", RAISE.rises)} top = uFit > .5 ? riseOf(n.zw) : top;
-  else if (dot(n.zw, n.zw) > .5) top = max(top, riseOf(n.zw));
-  return min(top, uTop);
+  if ${is("raise", RAISE.rises)} top = mix(top, riseOf(n.zw), uFit);
+  else {
+    if (dot(n.zw, n.zw) > .5) top = max(top, riseOf(n.zw));
+    if ${is("raise", RAISE.always)} top = mix(top, ${f(BACK_H)}, uFit);
+  }
+  // (what stands under a wall of floor 2 comes right up to it: under its floor's edge a hair lower, WALLS_UNDER)
+  return min(top, ${is("raise", RAISE.always)} ? uTop + ${f(WALLS_UNDER)} * uFit : uTop);
 }
 vec3 ruled(vec3 p, float role) {
   float mode = aRule.x, foot = aZ.x, top = aZ.y;

@@ -3,6 +3,7 @@
 import { ShaderMaterial } from "three";
 import type { FloorNo } from "../../config/types";
 import { THINGS } from "../effects/thingChunk";
+import { RAISE } from "../../office/geom/types";
 import { buildingUniforms, vertexHead } from "../place";
 import type { FloorOwn } from "./material";
 import { NOWHERE, RULE } from "./rule";
@@ -19,19 +20,23 @@ varying vec4 vLine;
 ${vertexHead([RULE, THINGS])}
 vec4 seen(vec3 p) {
   p = thingAt(p);
-  if (uFit > .5) p.x = fitX(p.x);
+  p.x = fitted(p.x);
   return modelViewMatrix * vec4(p, 1.);
 }
 void main() {
   vec3 a = ruled(position, aLook.w), b = ruled(aTo, aSide.z);
   bool there = !ruleGone;
+  float seenBy = 1. - goneAt(position.xz);
+  // (with a wall of floor 2 on it, it has no top edge)
+  if (abs(aRule.z - ${RAISE.always}.) < .5) seenBy *= 1. - uFit;
   if (dot(normal, normal) > .1 && dot(normal.xz, uTurnV) + 1.25 * normal.y <= 1e-4) there = false;
   if (there && aNb.x > .5) {
     float nb = wallTop(aNbN, aNbTop, aNb.z);
     // (seen a storey down the old map drew no line along a neighbour at all)
-    if (uFit > .5 || nb >= a.y + (aNb.y > .5 ? .01 : -.01)) there = false;
+    if (uFit >= 1. || nb >= a.y + (aNb.y > .5 ? .01 : -.01)) there = false;
+    seenBy *= 1. - uFit;
   }
-  vLine = vec4(color.rgb * uTint, color.a * ruleFade);
+  vLine = vec4(color.rgb * uTint, color.a * ruleFade * seenBy);
   vec4 at = seen(there ? a : ${NOWHERE}), to = seen(there ? b : ${NOWHERE});
   vec2 d = to.xy - at.xy;
   float l = length(d);

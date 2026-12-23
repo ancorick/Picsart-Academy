@@ -2,7 +2,7 @@
 // fragment shader, and once more its depth alone (their edges are soft: colour is blended, depth is written after it).
 //   aA  x, y, z of the feet, world units (y with the seat's lift and the hop) | uid: the row of what they wear
 //   aB  the frame | how large, 1: as it is | dL, dR (card.ts), tiles towards the camera
-//   aC  the layer of their close cell, -1: none | how much higher they stand on their wheels | under what they stay, world units
+//   aC  the layer of their close cell, -1: none | how much higher they stand on their wheels | under what they stay, world units | how much of them is seen, 0..1
 import { CustomBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial } from "three";
 import { FIRST_SEATED } from "../../config/robotFrames";
 import { WEAR } from "../../config/wear";
@@ -28,15 +28,16 @@ uniform isampler2D uFrames; uniform sampler2D uInfo; uniform usampler2D uOutfits
 int thingAt(int row, int k) { return int(texelFetch(uOutfits, ivec2(k >> 2, row), 0)[k & 3]); }
 `;
 const INSTANCE = /* glsl */ `
-attribute vec4 aA, aB; attribute vec3 aC;
+attribute vec4 aA, aB, aC;
 // how much nearer than their feet a point so far (world units, on the screen) from them is: an upright card, moved
 float ahead(vec2 off) { return off.y * .57735027 + mix(aB.z, aB.w, off.x / ${f(2 * HALF)} + .5) * 1.15470054; }
 `;
 
 const BLOT_V = /* glsl */ `
 ${COMMON}${INSTANCE}
-varying vec2 vAt;
+varying vec2 vAt; flat varying float vSeen;
 void main() {
+  vSeen = aC.w;
   vec2 e = vec2(position.x * 2. - 1., position.y - 1.);
   vAt = e;
   bool seated = aB.x > ${f(FIRST_SEATED - 0.5)};
@@ -51,19 +52,19 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 const BLOT_F = /* glsl */ `
-uniform vec3 uTint; varying vec2 vAt;
+uniform vec3 uTint; varying vec2 vAt; flat varying float vSeen;
 void main() {
   float r = length(vAt);
   if (r >= 1.) discard;
   float a = .2 * (r < .6 ? mix(1., .55, r / .6) : .55 * (1. - r) / .4);
-  gl_FragColor = vec4(vec3(${f(30 / 255)}, ${f(40 / 255)}, ${f(70 / 255)}) * uTint * a, a);
+  gl_FragColor = vec4(vec3(${f(30 / 255)}, ${f(40 / 255)}, ${f(70 / 255)}) * uTint * a, a) * vSeen;
 }`;
 
 // A picture's px here are those of the robot's half-size picture, from its top left corner.
 const BODY_V = /* glsl */ `
 ${COMMON}${INSTANCE}
 uniform float uCamPx;
-varying vec2 vHp; flat varying ivec4 vWho; flat varying float vLod;
+varying vec2 vHp; flat varying ivec4 vWho; flat varying float vLod, vSeen;
 invariant gl_Position;
 void main() {
   int frame = int(aB.x + .5), row = int(aA.w + .5), n = 0;
@@ -86,6 +87,7 @@ void main() {
   vec4 mv = viewMatrix * vec4(aA.xyz, 1.);
   mv.xyz += vec3(off, z);
   gl_Position = projectionMatrix * mv;
+  vSeen = aC.w;
   vWho = ivec4(row, n, frame, int(floor(aC.x + .5)));
   // points of the screen for one px of the half-size picture; a little sharper than right, as a canvas draws it
   vLod = -log2(${f(PP * 2 * WORLD_ZOOM)} * aB.y / uCamPx) - .6;
@@ -95,7 +97,7 @@ const BODY_F = /* glsl */ `
 ${COMMON}
 uniform sampler2DArray uBase, uShine, uAux, uClose; uniform sampler2D uPaint, uKeep;
 uniform vec2 uLevels; uniform vec3 uTint;
-varying vec2 vHp; flat varying ivec4 vWho; flat varying float vLod;
+varying vec2 vHp; flat varying ivec4 vWho; flat varying float vLod, vSeen;
 vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 vec3 toScreen(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 vec4 closely(int frame) {
@@ -152,11 +154,11 @@ vec4 dressed(int frame) {
 void main() {
   vec4 o = vWho.w >= 0 ? closely(vWho.z) : dressed(vWho.z);
 #ifdef DEPTH_ONLY
-  if (o.a < .5) discard;
+  if (o.a * vSeen < .5) discard;
   gl_FragColor = vec4(0.);
 #else
   if (o.a < .02) discard;
-  gl_FragColor = vec4(o.rgb * uTint, o.a);
+  gl_FragColor = vec4(o.rgb * uTint, o.a) * vSeen;
 #endif
 }`;
 

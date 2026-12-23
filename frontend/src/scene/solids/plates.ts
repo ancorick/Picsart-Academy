@@ -21,11 +21,12 @@ const HEAD = /* glsl */ `
 attribute vec4 aSpot;
 uniform vec3 uTint;
 varying vec2 vUv;
-varying float vOver;
+varying float vOver, vSeen;
 ${vertexHead([RULE, THINGS])}
 vec4 seen(vec3 p) {
+  vSeen = 1. - goneAt(p.xz);
   p = thingAt(p);
-  if (uFit > .5) p.x = fitX(p.x);
+  p.x = fitted(p.x);
   return modelViewMatrix * vec4(p, 1.);
 }`;
 // over the wall's top now: vOver > 0
@@ -51,11 +52,11 @@ uniform sampler2D uPicture;
 uniform float uShine;
 uniform vec3 uTint;
 varying vec2 vUv;
-varying float vOver;
+varying float vOver, vSeen;
 void main() {
   if (vOver > 0.) discard;
   vec4 c = texture2D(uPicture, vUv);
-  gl_FragColor = vec4(c.rgb * uTint * uShine, c.a);
+  gl_FragColor = vec4(c.rgb * uTint * uShine, c.a) * vSeen;
 }`;
 
 interface Quad {

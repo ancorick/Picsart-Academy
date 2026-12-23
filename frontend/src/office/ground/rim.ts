@@ -9,6 +9,8 @@ import type { RimLines, RimSeg, RimSet } from "./types";
 
 /** tiles: how far out of the floor's edge; how finely an edge is looked along; slack; half the bright tube */
 const OUT = 0.24, STEP = 0.25, EPS = 0.02, TUBE = 0.06;
+/** tiles: a line cut by the other floor goes on so far behind it, else a dark wedge is left where the two floors' lines meet */
+const BEHIND = 0.3;
 /** a tile of height is so many tiles of the floor on the screen: 24 px against 30 */
 const TALL = 24 / 30;
 /** The strokes one over another, the widest first; widths in camera px (they grow with the zoom). */
@@ -53,7 +55,7 @@ function turning(f: (t: number) => boolean, no: number, yes: number): number {
 /** whole: every outer edge, nothing left out. over: floor 2 over the part. part: the part itself, in floor 1's plan. */
 export type RimMode = "whole" | "over" | "part";
 interface End {
-  /** where it ends, along the edge */
+  /** where it ends, along the edge; cut: before it goes on BEHIND */
   t: number;
   /** cut by what is over it on the screen */
   cut: boolean;
@@ -128,9 +130,11 @@ export function rimSegments(rooms: readonly Rect[], upper: readonly Rect[], mode
         if (open && from < 0) from = k;
         if (open || from < 0) continue;
         const e0 = end(from, -1), e1 = end(k - 1, 1), up0 = upright(e0, -1), up1 = upright(e1, 1);
-        const t0 = up0 ? corner(e0) : e0.t, t1 = up1 ? corner(e1) : e1.t;
+        let t0 = up0 ? corner(e0) : e0.t, t1 = up1 ? corner(e1) : e1.t;
         from = -1;
         if (t1 - t0 < 1e-3) continue;
+        if (e0.cut) t0 = Math.max(t0 - BEHIND, Math.min(t0, -OUT));
+        if (e1.cut) t1 = Math.min(t1 + BEHIND, Math.max(t1, len + OUT));
         out.push({ a: [ax + ux * t0 + nx * OUT, ay + uy * t0 + ny * OUT], b: [ax + ux * t1 + nx * OUT, ay + uy * t1 + ny * OUT], up0, up1 });
       }
     }
