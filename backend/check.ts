@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AccountRole, DayLesson } from "./lib/types.ts";
-import type { Seen } from "./lib/viewers.ts";
+import { createViewers, type Seen } from "./lib/viewers.ts";
 import { startService, startSource } from "./tools/made-up.ts";
 
 interface Named {
@@ -545,6 +545,39 @@ try {
   await look("b", { gone: true });
   await look("c", { gone: true });
   ok("viewers: those gone are not counted", (await look("a")).n === 1);
+  // the published service's copies have one memory of them
+  let common: unknown = null,
+    told = 0,
+    broken = false,
+    time = 1e6;
+  const shared = {
+      get: async () => (broken ? Promise.reject(new Error("no memory")) : structuredClone(common)),
+      set: async (lines: unknown) => {
+        told++;
+        common = structuredClone(lines);
+      },
+    },
+    copies = [0, 1].map(() => createViewers({ shared, now: () => time })),
+    ask = async (copy: number, name: string, more: object = {}) =>
+      (await copies[copy]?.({ key: key(name), f: 1, x: 5, y: 5, eye: true, ...more })) as Seen;
+  await ask(0, "a");
+  const seenByB = await ask(1, "b");
+  ok("viewers: two copies of the service know of each other's", seenByB.n === 2 && seenByB.l.length === 1);
+  const toldBefore = told;
+  time += 1000;
+  await ask(1, "a");
+  ok("viewers: no news, nothing told", told === toldBefore);
+  time += 1000;
+  await ask(0, "a", { gone: true });
+  ok("viewers: gone from one copy, gone from the other", (await ask(1, "b")).n === 1);
+  await ask(0, "c");
+  time += 200000;
+  ok("viewers: silent for long, forgotten by both", (await ask(1, "b")).n === 1);
+  broken = true;
+  ok(
+    "viewers: without the memory in common each knows its own",
+    (await ask(1, "c")).n === 2 && (await ask(0, "d")).n < 3,
+  );
 
   // the host's copies (lib/forAll.ts): of what is the same for everybody only
   const kept = async (path: string) => (await get(path)).headers.get("vercel-cdn-cache-control") ?? "";

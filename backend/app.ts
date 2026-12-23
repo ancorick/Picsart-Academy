@@ -25,7 +25,7 @@ import type { Store } from "./lib/store.ts";
 import { errorText } from "./lib/sync.ts";
 import type { Sync } from "./lib/sync.ts";
 import type { ScheduleItem } from "./lib/types.ts";
-import { createViewers } from "./lib/viewers.ts";
+import { createViewers, type Shared } from "./lib/viewers.ts";
 
 const BAD_DATE = { error: "date must look like 2026-12-01" };
 /** how long the schedule may be given without asking the service, seconds; an hour more while a new one is asked for */
@@ -44,6 +44,8 @@ export interface AppParts {
   purge?: Purge;
   /** false: the host packs the answers itself */
   packs?: boolean;
+  /** the memory in common of the service's copies, where there are several */
+  shared?: Shared;
 }
 
 // How JSON is sent. Answers of a kilobyte and more go out gzipped (the whole schedule is ~190 KB of JSON, a tenth of that
@@ -102,7 +104,7 @@ function onError(err: { status?: number } | null | undefined, _req: Request, res
   });
 }
 
-export function createApp({ sync, store, db, auth, purge = async () => {}, packs = true }: AppParts): Express {
+export function createApp({ sync, store, db, auth, purge = async () => {}, packs = true, shared }: AppParts): Express {
   const { state } = sync;
   const app = express();
   app.set("trust proxy", 1); // (behind the host: the address is the visitor's)
@@ -224,19 +226,20 @@ export function createApp({ sync, store, db, auth, purge = async () => {}, packs
 
   // (sent as plain text, whatever it says of itself: such a request asks no leave of the browser first, which would be one
   // more to answer each time)
-  const viewers = createViewers({ max: config.viewersMax });
-  app.post("/api/live", express.text({ type: () => true, limit: 512 }), (req, res) => {
+  const viewers = createViewers({ max: config.viewersMax, shared });
+  app.post("/api/live", express.text({ type: () => true, limit: 512 }), async (req, res) => {
     const from = req.get("origin");
     if (!config.viewersMax) return void res.status(404).json({ error: "the viewers are off" });
     // (a page of the service's own site, or of an allowed one, only)
-    if (!from || (from !== `https://${req.get("host")}` && !allowedOrigin(from))) return void res.status(403).json({ error: "not from this site" });
+    if (!from || (from !== `https://${req.get("host")}` && !allowedOrigin(from)))
+      return void res.status(403).json({ error: "not from this site" });
     let said: unknown;
     try {
       said = JSON.parse(String(req.body));
     } catch {
       said = null;
     }
-    const seen = viewers(said);
+    const seen = await viewers(said);
     if (seen === "full") res.status(503).json({ error: "too many viewers" });
     else if (seen) res.json(seen);
     else res.status(400).json({ error: "not the viewers' talk" });

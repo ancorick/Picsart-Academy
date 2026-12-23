@@ -113,11 +113,12 @@ one is. All may be left out. What is set in the environment wins over the file; 
 
 ## The map's viewers (`/api/live`)
 
-Every open map says now and then which floor it shows and the point of it looked at, and is told where the others on that floor
-look and how many there are (`lib/viewers.ts`): once a minute when it is alone, every 20 seconds when there are a few, less often
-when there are many. Nobody is known: a page makes up a key for as long as it is open, the others get a number made from it;
-nothing is written to the database or the log, and the visitor's address is never read. Only pages of the service's own site, of
-those in `CORS_ORIGINS` and of localhost are let in.
+Every open map says now and then which floor it shows and the point of it looked at, and is told where the others on that
+floor look and how many there are (`lib/viewers.ts`): once a minute when it is alone, every 30 seconds when there are a few,
+less often when there are many. Nobody is known: a page makes up a key for as long as it is open, the others get a number
+made from it; nothing is written to the database or the log (the published service's copies tell each other through the
+host's cache), and the visitor's address is never read. Only pages of the service's own site, of those in `CORS_ORIGINS` and
+of localhost are let in.
 
 ## Published
 
@@ -137,4 +138,5 @@ without a question). So:
 - the answers that are the same for everybody (the schedule, the characters on the map, the office's numbers) are kept by Vercel's
   CDN and given from there; a change made through the service throws them away at once (`lib/forAll.ts`, `purge` in `app.ts`);
 - the open pages ask seldom, and not at all while their tab is hidden;
-- the viewers are never written down, and there is no connection kept open.
+- the viewers are never written to the database, and there is no connection kept open; what the service's copies tell each other of
+  them goes through the host's cache (200,000 times a month), only when there is news; past that each copy counts its own.
