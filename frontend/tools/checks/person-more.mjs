@@ -411,6 +411,11 @@ export default [
       // what the browser kept, broken by somebody or something: nobody, and the page as ever
       const b = {},
         GOOD = { first: "Ева", last: "Ли" };
+      await p.eval(`localStorage.setItem("${KEY}", "{"); 1`);
+      await p.again();
+      b["the service has them whole"] = await h.is(w => w.me === 1 && w.name === v.name && w.kept === v.kept);
+      // (without their key: one the service was never told of)
+      await p.eval(`for (const k of Object.keys(localStorage)) if (k.startsWith("office-me-key")) localStorage.removeItem(k); 1`);
       for (const [name, text, want] of [
         ["not JSON", "{", null],
         ["a list", "[1]", null],

@@ -38,7 +38,7 @@ Pictures and numbers they make go to `tools/out/`. A picture of any address: `no
 |---|---|
 | `/` | the map |
 | `/schedules/` | the rooms' schedule: today's board and the week, Yerevan time; `?date=YYYY-MM-DD` another day |
-| `/admin/` | "Управление": people, courses, attendance, accounts, and what is written over somebody's character |
+| `/admin/` | "Управление": people, the students' characters (applications, dressing, deleting), courses, attendance, accounts, and what is written over somebody's character |
 
 What the map's address may say (each for that visit, unless said otherwise):
 
