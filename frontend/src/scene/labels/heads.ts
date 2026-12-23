@@ -4,7 +4,7 @@ import { nameKey } from "../../config/words";
 import { POSE, type Person } from "../../sim/types";
 import type { Room } from "../../office/types";
 import { focusedPerson } from "../../view/focus";
-import { isGuests, isMade, namedTeacher } from "../../view/people";
+import { isMade, namedTeacher } from "../../view/people";
 import { bodies } from "../../view/sampled";
 import { screen } from "../../view/screen";
 import { sessionNow } from "../../view/session";
@@ -23,8 +23,10 @@ import {
   nameAbout,
   nameHeight,
   nameSize,
+  NAMES_FROM,
   namesMost,
   NamesTaken,
+  studentNamed,
 } from "./layout";
 import { bubbleShape, GOLD, nameShape, personShape } from "./paint";
 
@@ -33,8 +35,6 @@ const TAIL = 0.85;
 /** the followed one's plate: its writing's size, and how much more place it takes for longer words to come */
 const PLATE = 12,
   LONGER = 1.6;
-/** of a whole floor in sight only so many of the visitors' people are named: more would hide it, and wait for a nearer look */
-const FEW = 12;
 /** a name comes and goes in so long, seconds; a new one keeps so far from those written, px */
 const FADE = 0.25,
   APART = 10;
@@ -82,8 +82,8 @@ export class Heads {
   }
 
   /**
-   * One's own, the followed one's and the teachers' names always; the others' that visitors made only while they are no
-   * crowd (a teacher's from afar too): from afar when there are few of them, nearer by as many as a screen takes, none over another. Who has their
+   * From afar nobody's name; from the usual distance the teachers' and one's own; the others' that visitors made only of
+   * those looked at closely, in the middle of the screen, none over another. The followed one's always. Who has their
    * name written keeps it before anybody else gets theirs: people walk, and the names do not blink.
    */
   drawNames(f: LabelFrame): void {
@@ -92,45 +92,34 @@ export class Heads {
       h = nameHeight(size),
       most = namesMost(screen.W, screen.H),
       step = f.calm ? 1 : f.dt / FADE,
+      usual = screen.z >= NAMES_FROM,
       followed = focusedPerson(),
       { taken } = this;
     this.turn++;
     taken.clear();
-    let made = 0,
-      teachers = 0,
-      written = 0;
-    for (let k = 0; k < people.length; k++) {
-      const p = people[k]!;
-      const guest = isGuests(p);
-      if (guest && !p.teacher) made++;
-      else if (guest) teachers++;
-      if (!p.person || !(p.me || (guest ? p === followed || (p.teacher && !f.tight) : !f.tight && namedTeacher(p)))) continue;
-      const head = this.headOf(p);
-      head.turn = this.turn;
-      head.seen = 1;
-      if (!this.nameAt(f, p)) continue;
-      taken.take(place.sx, place.sy, nameAbout(size, p.person.length), h);
-      this.drawName(f, p, head, size);
-    }
-    if (!made && !teachers) return;
-    const some = !f.tight || made <= FEW;
-    for (let had = 1; had >= 0; had--)
+    let written = 0;
+    // first those named wherever they stand, then who has a name already, then the rest
+    for (let pass = 0; pass < 3; pass++)
       for (let k = 0; k < people.length; k++) {
         const p = people[k]!;
-        if (!isGuests(p) || !p.person) continue;
-        const head = this.headOf(p);
-        if (head.turn === this.turn || (had && !head.written)) continue;
+        if (!p.person || !(isMade(p) || namedTeacher(p))) continue;
+        const head = this.headOf(p),
+          first = p === followed || p.me || p.teacher || namedTeacher(p);
+        if (head.turn === this.turn || (pass === 0 && !first) || (pass === 1 && !head.written)) continue;
         head.turn = this.turn;
         if (!this.nameAt(f, p)) {
           head.written = false;
           head.seen = 0;
           continue;
         }
-        const w = nameAbout(size, p.person.length);
-        head.written = (some || p.teacher) && written < most && taken.free(place.sx, place.sy, w, h, had ? 0 : APART);
+        const { sx, sy } = place,
+          w = nameAbout(size, p.person.length);
+        head.written = first
+          ? usual || p === followed
+          : written < most && studentNamed(screen.z, sx, sy, screen.W, screen.H, head.written) && taken.free(sx, sy, w, h, head.written ? 0 : APART);
         if (head.written) {
-          written++;
-          taken.take(place.sx, place.sy, w, h);
+          if (!first) written++;
+          taken.take(sx, sy, w, h);
         }
         head.seen = head.written ? Math.min(1, head.seen + step) : Math.max(0, head.seen - step);
         if (head.seen > 0) this.drawName(f, p, head, size);

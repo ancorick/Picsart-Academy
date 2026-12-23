@@ -129,6 +129,16 @@ export const nameAbout = (f: number, letters: number): number => nameWidth(f, le
 
 /** So many names of visitors' people a screen takes at once: more of them would hide the floor. */
 export const namesMost = (W: number, H: number): number => clamp(Math.floor((W * H) / 45_000), 6, 20);
+/** Under this zoom nobody is named: the floor is a small picture. (A phone opens at some 0.55, a large screen at 0.7.) */
+export const NAMES_FROM = 0.4;
+/** From this zoom on a student in the middle of the screen is looked at: so far to its sides, shares of the screen */
+const STUDENTS_FROM = 1.3,
+  MIDDLE = { x: 0.35, y: 0.3 };
+/** Is a student with the name here looked at closely? had: it is written already, and stays a little longer. */
+export function studentNamed(z: number, sx: number, sy: number, W: number, H: number, had: boolean): boolean {
+  const more = had ? 0.05 : 0;
+  return z >= STUDENTS_FROM - more && Math.abs(sx / W - 0.5) < MIDDLE.x + more && Math.abs(sy / H - 0.5) < MIDDLE.y + more;
+}
 /** Where names lie in this frame: a further one is written only where none is. */
 export class NamesTaken {
   private rects = new Float32Array(4 * 64);

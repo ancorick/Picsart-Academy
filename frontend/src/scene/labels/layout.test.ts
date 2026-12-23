@@ -10,6 +10,7 @@ import {
   floorPlateMetrics,
   namesMost,
   NamesTaken,
+  studentNamed,
   nameSize,
   placeTight,
   plateCame,
@@ -136,6 +137,11 @@ it("in the first moments a plate comes later the further it is", () => {
 describe("the names of visitors' people", () => {
   it("fewer on a phone, never a crowd", () => {
     expect([namesMost(390, 844), namesMost(1000, 700), namesMost(3840, 2160)]).toEqual([7, 15, 20]);
+  });
+  it("a student's only when looked at closely, in the middle of the screen", () => {
+    const at = (z: number, x: number, y: number, had = false): boolean => studentNamed(z, x, y, 400, 800, had);
+    expect([at(0.6, 200, 400), at(1.2, 200, 400), at(1.5, 200, 400)]).toEqual([false, false, true]);
+    expect([at(1.5, 20, 400), at(1.5, 200, 60), at(1.27, 200, 400, true)]).toEqual([false, false, true]);
   });
   it("none over another, however many there are", () => {
     const t = new NamesTaken();
