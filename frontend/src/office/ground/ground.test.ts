@@ -1,16 +1,14 @@
 // The ground against the old map's numbers: those worked out by running the old code (docs/port/02-ground.md 2.2-2.8).
 import { describe, expect, it } from "vitest";
 import { M, rgbOf, SIDES, type FloorNo, type Rect, type Rgb } from "../../config/types";
-import { STOREY } from "../storeys";
 import type { Flat, PlanObject } from "../types";
 import { contacts, ledStrip, marksMesh } from "./contact";
 import { coveringQuads, coveringsOf, SEAM_STEP, SEAM_W, type Covering } from "./coverings";
 import { common, cutFrom, cutTo, HAIR, minus } from "./cut";
-import { rimLines, rimSegments, roomRects, type RimMode } from "./rim";
 import { SHADE_DEEP, wallRuns } from "./shade";
 import { groundBlocks, groundQuads, PART, rugsOf } from "./surfaces";
 import { groundFloor } from "./testkit";
-import { Y, type RimSeg } from "./types";
+import { Y } from "./types";
 import { SUN, windowSpans } from "./windows";
 
 const F = { 1: groundFloor(1), 2: groundFloor(2) } as const;
@@ -164,40 +162,6 @@ describe("the windows' light", () => {
   });
   it("may fall on every bare floor it reaches", () => {
     for (const q of groundQuads(F[1])) if (q.oak && q.rect[1] < SUN.y + SUN.long && q.rect[3] > SUN.y) expect(q.sun).toBe(true);
-  });
-});
-
-describe("the light line round the house", () => {
-  const long = (list: readonly RimSeg[]): number => list.reduce((s, q) => s + Math.abs(q.a[0] - q.b[0]) + Math.abs(q.a[1] - q.b[1]), 0);
-  const upper = roomRects(F[2]), lines = (n: FloorNo, mode: RimMode, q: number) => rimSegments(roomRects(F[n]), upper, mode, q);
-  it("floor 1: 16 pieces, 174.91 tiles, whatever the turn", () => {
-    expect(lines(1, "whole", 0).length).toBe(16);
-    expect(long(lines(1, "whole", 0))).toBeCloseTo(174.91, 2);
-  });
-  // (a little longer than on the old map: a cut line goes on behind what cuts it, BEHIND)
-  it.each([[0, 111.24], [1, 111.04], [2, 114.31], [3, 111.04]])("floor 2 over the part, quarter %i: 12 pieces, %f tiles", (q, tiles) => {
-    expect(lines(2, "over", q).length).toBe(12);
-    expect(long(lines(2, "over", q))).toBeCloseTo(tiles, 2);
-  });
-  it.each([[0, 5, 51.29], [1, 4, 45.13], [2, 4, 39.93], [3, 5, 52.43]])("the part, quarter %i: %i pieces, %f tiles", (q, count, tiles) => {
-    expect(lines(1, "part", q).length).toBe(count);
-    expect(long(lines(1, "part", q))).toBeCloseTo(tiles, 2);
-  });
-  it("one line goes up: at the part's south-west corner, seen at the first quarter", () => {
-    const up = [0, 1, 2, 3].flatMap(q => lines(1, "part", q).filter(s => s.up0 || s.up1).map(s => ({ q, s })));
-    expect(up.length).toBe(1);
-    expect(up[0]!.q).toBe(0);
-    const { s } = up[0]!, foot = s.up1 ? s.b : s.a;
-    expect(foot[0]).toBeCloseTo(8.33, 2);
-    expect(foot[1]).toBeCloseTo(31.6, 2);
-    expect(STOREY).toBe(3.84);
-  });
-  it("the sets lie one after another", () => {
-    for (const n of [1, 2] as const) {
-      const r = rimLines(n, roomRects(F[n]), upper), sets = [...new Set([...r.own, ...(r.part ?? []), r.both])];
-      expect(sets.reduce((s, q) => s + q.count, 0)).toBe(r.segs.length);
-      expect(r.part === null).toBe(n === 2);
-    }
   });
 });
 

@@ -1,4 +1,4 @@
-// Both storeys' floors with all that lies on them and the light line round the house (02-ground.md). Draws nothing by
+// Both storeys' floors with all that lies on them (02-ground.md). Draws nothing by
 // React: its meshes stand in storeyGroups, made of the session's models and laid anew when the editor changes a floor.
 import { useLayoutEffect, useMemo } from "react";
 import type { FloorNo } from "../../config/types";

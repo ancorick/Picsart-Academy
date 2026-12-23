@@ -1,5 +1,5 @@
 // What the ground of a floor is, as data (02-ground.md). Tiles of the floor's own plan; colours are plain sRGB bytes,
-// alphas those of the old canvas. scene/ground makes one mesh of the quads, one of the marks, one of the rim.
+// alphas those of the old canvas. scene/ground makes one mesh of the quads, one of the marks.
 import type { Rect, Rgb, Vec2 } from "../../config/types";
 
 /** Heights over the floor, tiles: what lies on what (90-gaps-contradictions.md 4.9). */

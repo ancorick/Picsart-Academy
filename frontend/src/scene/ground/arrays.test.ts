@@ -1,13 +1,12 @@
 // The ground's meshes as numbers: every quad looks up, the blocks follow the part's edge, the fades run as on the old canvas.
 import { describe, expect, it } from "vitest";
-import type { FloorNo, Vec2 } from "../../config/types";
+import type { Vec2 } from "../../config/types";
 import { buildFloor } from "../../office/floor";
 import { contacts } from "../../office/ground/contact";
-import { rimLines, roomRects } from "../../office/ground/rim";
 import { SHADE_DEEP, wallRuns } from "../../office/ground/shade";
 import { groundBlocks, PART } from "../../office/ground/surfaces";
 import type { Flat } from "../../office/types";
-import { groundArrays, quadIndex, rimArrays } from "./arrays";
+import { groundArrays, quadIndex } from "./arrays";
 import { RUG_PICTURES, rugArrays } from "./rugs";
 
 const F = { 1: buildFloor(1), 2: buildFloor(2) } as const;
@@ -70,16 +69,6 @@ describe("the floors' mesh", () => {
       }
       expect(seen).toBeGreaterThan(200);
     }
-  });
-});
-
-describe("the light line", () => {
-  it.each(BOTH)("floor %i: every set is a range of whole strokes, the one line up is a stroke more", (n: FloorNo) => {
-    const lines = rimLines(n, roomRects(F[n]), roomRects(F[2])), m = rimArrays(lines);
-    const sets = [...m.own, ...(m.part ?? []), m.both];
-    for (const s of sets) expect(s.from % 6 + (s.count % 6)).toBe(0);
-    expect(Math.max(...sets.map((s) => s.from + s.count))).toBe(m.index.length);
-    expect(m.index.length / 6).toBe(lines.segs.length + lines.segs.filter((s) => s.up0).length + lines.segs.filter((s) => s.up1).length);
   });
 });
 

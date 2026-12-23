@@ -1,10 +1,9 @@
 // The ground's meshes as typed arrays, no three.js: the quads of office/ground with all that the shader mixes a floor
-// from, the light line round the house. Tiles, the axes of the world (x = i, y = height,
+// from. Tiles, the axes of the world (x = i, y = height,
 // z = j). Every rectangle has corners of its own: what is said of it is the same at all four.
 import type { FloorNo, Rect, Vec2 } from "../../config/types";
 import { SHADE_DEEP } from "../../office/ground/shade";
 import { PART } from "../../office/ground/surfaces";
-import type { RimPieces } from "../../office/ground/rim";
 import type { GroundBlocks, GroundQuad } from "../../office/ground/types";
 
 /** attribute name -> [numbers a vertex, the array, normalized] */
@@ -106,48 +105,3 @@ export function groundArrays({ quads, a, b }: GroundBlocks, n: FloorNo): Arrays 
 }
 /** the room's colour over its boards: the old "1c" at the end of its css colour */
 const TINT_BYTE = 0x1c;
-
-/**
- * The light line: a quad a piece of the house, spread by the shader round what is seen of it. aSize: from the piece's
- * foot (its corner of the least x and z) to its opposite top; aCorner: of the quad; aGoes: RIM_KIND, RAISE, no higher than.
- */
-export function rimArrays({ pieces, a, b }: RimPieces): Arrays {
-  const N = pieces.length * 4,
-    position = new Float32Array(N * 3),
-    size = new Float32Array(N * 3),
-    corner = new Float32Array(N * 2),
-    wallN = new Float32Array(N * 4),
-    goes = new Float32Array(N * 3),
-    thing = new Float32Array(N);
-  pieces.forEach((p, k) => {
-    const [x0, y0, x1, y1, z0, z1] = p.b;
-    CORNERS.forEach((c, q) => {
-      const v = k * 4 + q;
-      position.set([x0, z0, y0], v * 3);
-      size.set([x1 - x0, z1 - z0, y1 - y0], v * 3);
-      corner.set(c, v * 2);
-      wallN.set(p.n, v * 4);
-      goes.set([p.kind, p.raise, p.most], v * 3);
-      thing[v] = p.thing;
-    });
-  });
-  return {
-    attributes: {
-      position: [3, position, false],
-      aSize: [3, size, false],
-      aCorner: [2, corner, false],
-      aWallN: [4, wallN, false],
-      aGoes: [3, goes, false],
-      aThing: [1, thing, false],
-    },
-    index: quadIndex(pieces.length),
-    a: a * 6,
-    b: b * 6,
-  };
-}
-const CORNERS = [
-  [-1, -1],
-  [1, -1],
-  [1, 1],
-  [-1, 1],
-] as const;

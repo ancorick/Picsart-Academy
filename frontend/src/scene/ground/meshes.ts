@@ -1,32 +1,28 @@
-// The ground's meshes put onto their storey, and the light line round the house. Each function gives its undo.
+// The ground's meshes put onto their storey. Each function gives its undo.
 import { BufferAttribute, BufferGeometry, Mesh, type ShaderMaterial, type Texture } from "three";
 import type { FloorNo } from "../../config/types";
 import { marksMesh } from "../../office/ground/contact";
-import { rimPieces } from "../../office/ground/rim";
 import { groundBlocks, rugsOf } from "../../office/ground/surfaces";
 import type { FloorModel } from "../../office/types";
 import { followMode, storeyGroups } from "../place";
-import { groundArrays, rimArrays, type Arrays, type Attributes } from "./arrays";
+import { groundArrays, type Arrays, type Attributes } from "./arrays";
 import { groundMaterial, uOak } from "./groundMaterial";
-import { rimMaterial } from "./rimMaterial";
 import { RUG_PICTURES, rugArrays, type RugKind } from "./rugs";
 import { marksMaterial, rugMaterial } from "./smallMaterials";
 import { picture } from "./textures";
 
 type Undo = () => void;
-type Ground = Pick<FloorModel, "n" | "rooms" | "walls" | "flats" | "objects" | "things">;
+type Ground = Pick<FloorModel, "n" | "rooms" | "flats" | "objects" | "things">;
 /** renderOrder: 90-gaps-contradictions.md 4.10 */
-const ORDER = { rim: -100, ground: 0, rugs: 1, marks: 2 } as const;
+const ORDER = { ground: 0, rugs: 1, marks: 2 } as const;
 
 /** One set of programs a storey, kept while the floors are laid anew. */
 export interface GroundMaterials {
   ground: ShaderMaterial;
-  rim: ShaderMaterial;
   marks: ShaderMaterial;
 }
 export const groundMaterials = (n: FloorNo): GroundMaterials => ({
   ground: groundMaterial(n),
-  rim: rimMaterial(n),
   marks: marksMaterial(n),
 });
 let asked = false;
@@ -69,11 +65,10 @@ function lay(n: FloorNo, name: string, a: Arrays, m: ShaderMaterial, order: numb
   };
 }
 
-/** The floors, what lies on them, the strip of light, the line round it all. spots: dark spots under things too, where no shadow map is. */
+/** The floors, what lies on them, the strip of light. spots: dark spots under things too, where no shadow map is. */
 export function laidGround(floor: Ground, spots: boolean, m: GroundMaterials): Undo {
   const n = floor.n, marks = marksMesh(floor, spots), rugs = rugsOf(floor);
   const undo = [
-    lay(n, "rim", rimArrays(rimPieces(floor)), m.rim, ORDER.rim),
     lay(n, "ground", groundArrays(groundBlocks(floor), n), m.ground, ORDER.ground),
     lay(
       n,

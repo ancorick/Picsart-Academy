@@ -33,7 +33,7 @@ const query = (): URLSearchParams => new URLSearchParams(location.search);
 const CROSS: LeftHow = { ms: CROSS_MS, ease: "cubic", follow: false };
 /**
  * Floor 2 over floor 1's part, and both floors with no way between them yet: one picture but for small things (the flight
- * between the floors, the light line), so the frame left goes with the camera and soon. PART: they begin to part slowly,
+ * between the floors), so the frame left goes with the camera and soon. PART: they begin to part slowly,
  * the frame is gone before that is seen; MEET: they stand already.
  */
 const PART: LeftHow = { ms: 180, ease: "smooth", follow: true },
