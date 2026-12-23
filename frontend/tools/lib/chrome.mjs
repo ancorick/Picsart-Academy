@@ -124,7 +124,8 @@ export async function serve(dirs, { isolated = false } = {}) {
     let file = join(root, dirs[name] ? rest.join("/") : path);
     if (path.endsWith("/")) file = join(file, "index.html");
     if (!file.startsWith(root) || !existsSync(file) || statSync(file).isDirectory()) {
-      if (!path.startsWith("/_vercel/")) missing.add(path);
+      // (a page given rubbish for the service's address asks the site itself for the characters: no file of the site's)
+      if (!path.startsWith("/_vercel/") && !path.endsWith("/api/character/all")) missing.add(path);
       res.writeHead(404);
       res.end();
       return;
