@@ -9,6 +9,8 @@ import { MembersList } from "./MembersList";
 /** Who signs in to this page. One's own account (`meId`) stands apart: it is neither deleted nor turned off here. */
 export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; meId: string }) {
   const [accounts, setAccounts] = useState<readonly Account[]>([]),
+    /** a login made or gone: the accounts of the map are read anew */
+    [changes, setChanges] = useState(0),
     [people, setPeople] = useState<readonly Person[]>([]),
     [teachers, setTeachers] = useState<readonly TeacherRow[]>([]);
   const load = useLatest(
@@ -25,13 +27,17 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
     if (visit) told(load());
   }, [visit, load]);
 
+  const reload = async (): Promise<void> => {
+    setChanges(n => n + 1);
+    await load();
+  };
   function newPassword(a: Account): void {
     const password = prompt(`Новый пароль для ${a.login} (от 8 символов):`);
     if (password) told(api.changeAccount(a.id, { password }).then(() => alert("Пароль изменён")));
   }
   const turn = (a: Account): void => told(api.changeAccount(a.id, { active: !a.active }).then(() => load()));
   function drop(a: Account): void {
-    if (confirm(`Удалить аккаунт ${a.login}?${a.role === "teacher" ? " Вход на карту и персонаж учителя тоже исчезнут." : ""}`)) told(api.dropAccount(a.id).then(() => load()));
+    if (confirm(`Удалить аккаунт ${a.login}?${a.role === "teacher" ? " Вход на карту и персонаж учителя тоже исчезнут." : ""}`)) told(api.dropAccount(a.id).then(reload));
   }
 
   const own = accounts.find(a => a.id === meId),
@@ -41,7 +47,7 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
       <div className="card own-account">
         <p>
           Аккаунт — это логин и пароль учителя или администратора для входа на эту страницу. Учитель с тем же паролем
-          входит и на карту, по имени и фамилии. Аккаунты, которые люди создали себе на карте, — ниже отдельным списком.
+          входит и на карту, по имени и фамилии: все, кто есть на карте, — в первом списке, логины для панели — под ним.
         </p>
         {own && (
           <div className="row">
@@ -54,51 +60,54 @@ export function AccountsTab({ visit, meta, meId }: { visit: number; meta: Meta; 
           </div>
         )}
       </div>
-      <AccountForm people={people} teachers={teachers} meta={meta} onCreated={load} />
-      <table className="list">
-        <thead>
-          <tr>
-            <th>Логин</th>
-            <th>Роль</th>
-            <th>Человек</th>
-            <th>Статус</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody id="u-list">
-          {rest.map(a => (
-            <tr key={a.id} className={a.active ? "" : "off"}>
-              <td>
-                <b>{a.login}</b>
-              </td>
-              <td>{a.role === "admin" ? "Администратор" : "Учитель"}</td>
-              <td>{a.personName || a.name || "—"}</td>
-              <td>
-                <span className={`tag ${a.active ? "on" : ""}`}>{a.active ? "активен" : "выключен"}</span>
-              </td>
-              <td className="act">
-                <button type="button" className="ghost small" onClick={() => newPassword(a)}>
-                  Новый пароль
-                </button>{" "}
-                <button type="button" className="ghost small" onClick={() => turn(a)}>
-                  {a.active ? "Выключить" : "Включить"}
-                </button>{" "}
-                <button type="button" className="danger small" onClick={() => drop(a)}>
-                  Удалить
-                </button>
-              </td>
-            </tr>
-          ))}
-          {own && rest.length === 0 && (
+      <MembersList visit={visit && visit + changes} onChanged={() => told(reload())} />
+      <details className="logins" id="u-logins">
+        <summary>Логины для входа в панель ({accounts.length})</summary>
+        <AccountForm people={people} teachers={teachers} meta={meta} onCreated={reload} />
+        <table className="list">
+          <thead>
             <tr>
-              <td colSpan={5} className="muted">
-                Других аккаунтов нет. Создайте вход для учителя в форме выше.
-              </td>
+              <th>Логин</th>
+              <th>Роль</th>
+              <th>Человек</th>
+              <th>Статус</th>
+              <th />
             </tr>
-          )}
-        </tbody>
-      </table>
-      <MembersList visit={visit} />
+          </thead>
+          <tbody id="u-list">
+            {rest.map(a => (
+              <tr key={a.id} className={a.active ? "" : "off"}>
+                <td>
+                  <b>{a.login}</b>
+                </td>
+                <td>{a.role === "admin" ? "Администратор" : "Учитель"}</td>
+                <td>{a.personName || a.name || "—"}</td>
+                <td>
+                  <span className={`tag ${a.active ? "on" : ""}`}>{a.active ? "активен" : "выключен"}</span>
+                </td>
+                <td className="act">
+                  <button type="button" className="ghost small" onClick={() => newPassword(a)}>
+                    Новый пароль
+                  </button>{" "}
+                  <button type="button" className="ghost small" onClick={() => turn(a)}>
+                    {a.active ? "Выключить" : "Включить"}
+                  </button>{" "}
+                  <button type="button" className="danger small" onClick={() => drop(a)}>
+                    Удалить
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {own && rest.length === 0 && (
+              <tr>
+                <td colSpan={5} className="muted">
+                  Других аккаунтов нет. Создайте вход для учителя в форме выше.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </details>
     </>
   );
 }

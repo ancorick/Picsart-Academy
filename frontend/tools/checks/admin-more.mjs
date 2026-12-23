@@ -1,7 +1,7 @@
 // The page "Управление" pressed twice, answered late, left open over midnight, by an admin and by a teacher; the schedule's
 // page by days. Nothing here waits for a time: an answer is held back in the page (__hold) till the check lets it go (__free),
 // the page's clock is the check's own (__shift, __tick).
-import { NOW } from "../lib/chrome.mjs";
+import { NOW, sleep } from "../lib/chrome.mjs";
 
 const PASSWORD = "only-for-this-check",
   HOUR = 3600_000;
@@ -579,6 +579,9 @@ export default [
     await t.quiet();
     await t.push(".tabs [data-tab=accounts]");
     await t.must(seen("#u-own"));
+    const folded = await p.eval(`!__$("#u-logins").open`);
+    await t.push("#u-logins > summary");
+    await t.must(`__$("#u-logins").open`);
     await p.picture(p.out("accounts.png"));
     await t.put("#u-form [name=login]", "ani");
     await t.put("#u-form [name=password]", "ani-password");
@@ -604,6 +607,17 @@ export default [
       r.onMap.join() === "Ани Саргсян,true" && r.left.length === 6 && !r.left.includes("Ани Саргсян"),
       r,
     );
+    // the same teacher among the accounts of the map: dressed from there
+    await t.must(`__row("#m-list", "Ани Саргсян")?.querySelector(".gold")`);
+    await t.press("#m-list", "Ани Саргсян", "Переодеть");
+    await t.push(`[data-tab=accounts] [data-thing=cap]`);
+    await t.push("[data-tab=accounts] .dress [type=submit]");
+    await t.till(`!__$("[data-tab=accounts] .dress")`);
+    r = { folded, wear: (await t.api("GET", "/character/all")).body.characters.map(c => c.wear.join()) };
+    report("a teacher is among the accounts of the map and is dressed there, the logins are folded", folded && r.wear.length === 1 && r.wear[0].startsWith("cap:"), r);
+    await p.eval(`__$(".members").scrollIntoView(); 1`);
+    await sleep(1500);
+    await p.picture(p.out("accounts-map.png"));
     r = await p.json(
       `{ own: !!__$("#u-own") && !__$("#u-list").textContent.includes("admin"), other: __button("#u-list", "ani", "Удалить").disabled }`,
     );

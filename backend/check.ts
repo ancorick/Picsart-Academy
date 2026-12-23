@@ -468,8 +468,8 @@ try {
   const doubled = await listed();
   await call("DELETE", `/api/accounts/${made?.id}`, undefined, A);
   ok(
-    "member: a teacher is listed once, with the panel's accounts; deleted there, gone from the map too",
-    doubled === false && (await listed()) === false && (await memberIn(tFirst, tLast, "secret-99")).status === 401,
+    "member: a teacher is listed with the others of the map; deleted with the panel's accounts, gone from the map too",
+    doubled === true && (await listed()) === false && (await memberIn(tFirst, tLast, "secret-99")).status === 401,
   );
   for (let k = 0; k < 8; k++) await memberIn("Лев", "Громов", "wrong");
   ok(

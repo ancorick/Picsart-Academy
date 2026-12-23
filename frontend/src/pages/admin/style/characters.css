@@ -250,3 +250,18 @@ button.dot-of[aria-pressed="true"]::before {
     transition: none;
   }
 }
+
+/* the panel's logins, folded under the accounts of the map */
+.logins {
+  margin-top: 28px;
+}
+.logins > summary {
+  width: fit-content;
+  padding: 10px 4px;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.logins[open] > summary {
+  margin-bottom: 10px;
+}

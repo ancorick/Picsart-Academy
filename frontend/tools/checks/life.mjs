@@ -14,8 +14,8 @@ export default [
         return { floor: w.n, people: all.length, sitting: there.filter(r => r.seat).length, standing: there.filter(r => !r.seat).length };
       })`);
       report("as the page opens everybody at a chair sits on it", seated.every(f => f.sitting > 5 && f.standing === 0), seated);
-      // (as many as there are places for: 55 and 48; a floor whose seats went missing had 18 people fewer, and looked fine)
-      report("the floors are full of people", seated.length === 2 && seated.every(f => f.people >= 45), seated);
+      // (as many as there are places for: 47 and 43, the teachers are none of the plan's; a floor whose seats went missing had 18 people fewer, and looked fine)
+      report("the floors are full of people", seated.length === 2 && seated.every(f => f.people >= 42), seated);
       const errs = await p.eval(`(async () => {
         const sl = ms => new Promise(r => setTimeout(r, ms)), o = __office, errs = [], push = async (s, ms) => { document.querySelector(s).click(); await sl(ms); };
         addEventListener("error", e => errs.push("ERR " + e.message));

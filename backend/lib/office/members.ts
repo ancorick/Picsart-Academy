@@ -158,7 +158,7 @@ export function membersRoutes(r: Router, { db, q, auth, rights: { who, admin, me
     admin,
     run(async (_req, res) => {
       const all = await q.members.all();
-      res.json(all.map(({ created_at, ...m }) => ({ ...m, createdAt: created_at })));
+      res.json(all.map(({ created_at, account_id, ...m }) => ({ ...m, createdAt: created_at, accountId: account_id })));
     }),
   );
   // somebody put on the map by hand: an account and its person, let in at once. A teacher or not is not asked here: that

@@ -83,9 +83,9 @@ export const createQueries = (db: Db) => ({
   dropSay: command(db, "DELETE FROM says WHERE name = ?"),
 
   // the visitors' accounts on the map (a teacher's is listed with their account of the panel, not here)
-  members: query<Pick<MemberRow, "id" | "first" | "last" | "created_at"> & { characters: number; teacher: boolean }>(
+  members: query<Pick<MemberRow, "id" | "first" | "last" | "created_at" | "account_id"> & { characters: number; teacher: boolean }>(
     db,
-    "SELECT m.id, m.first, m.last, m.created_at, COUNT(c.id)::int AS characters, EXISTS (SELECT 1 FROM teachers t WHERE t.name_key = m.name_key) AS teacher FROM members m LEFT JOIN characters c ON c.member_id = m.id AND c.status <> 'removed' WHERE m.account_id IS NULL GROUP BY m.id ORDER BY m.created_at DESC",
+    "SELECT m.id, m.first, m.last, m.created_at, m.account_id, COUNT(c.id)::int AS characters, EXISTS (SELECT 1 FROM teachers t WHERE t.name_key = m.name_key) AS teacher FROM members m LEFT JOIN characters c ON c.member_id = m.id AND c.status <> 'removed' GROUP BY m.id ORDER BY teacher DESC, m.created_at DESC, m.first, m.last",
   ),
   member: query<MemberRow>(db, "SELECT * FROM members WHERE id = ?"),
   memberByName: query<MemberRow>(db, "SELECT * FROM members WHERE name_key = ?"),

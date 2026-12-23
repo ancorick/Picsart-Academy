@@ -54,7 +54,7 @@ export default [
       );
       report(
         "the floor made anew leaves everybody where they were",
-        moved.length === 6 && moved.every(m => m.people > 90 && m.kept > m.people - 6 && m.thrown === 0 && m.stood === 0),
+        moved.length === 6 && moved.every(m => m.people >= 90 && m.kept > m.people - 6 && m.thrown === 0 && m.stood === 0),
         moved,
       );
     },

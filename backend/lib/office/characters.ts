@@ -202,7 +202,7 @@ export function charactersRoutes(r: Router, { db, q, rights: { who, admin, membe
   // ---------- the admin's page ----------
   const list = async () => {
     const [on, all] = await Promise.all([approval(), q.characters.all()]);
-    return { approval: on, characters: all.map(out) };
+    return { approval: on, characters: all.map(c => ({ ...out(c), memberId: c.member_id })) };
   };
   const known = async (req: Request): Promise<CharacterRow> => {
     const c = await written(param(req, "id"));

@@ -105,6 +105,8 @@ export interface Character {
   readonly status: CharacterStatus;
   /** the account's name is in the office's table of teachers */
   readonly teacher?: boolean;
+  /** whose it is; told to the admins only */
+  readonly memberId?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -128,6 +130,8 @@ export interface MemberSeen {
 export interface MemberRow extends Pick<Member, "id" | "first" | "last"> {
   /** its name is in the table of teachers */
   readonly teacher: boolean;
+  /** their login to the panel, if they have one: the two are one account */
+  readonly accountId: string | null;
   readonly characters: number;
   readonly createdAt: string;
 }
