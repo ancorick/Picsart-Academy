@@ -1,6 +1,6 @@
 // Who is signed in. A store of its own and no state of a component: the client signs out from outside React.
 import { create } from "zustand";
-import { BACKEND, BACKEND_CHOSEN } from "../../config/backend";
+import { BACKEND, tokenKey } from "../../config/backend";
 import { createClient } from "../../events/api/client";
 import { type OfficeApi, officeApi } from "../../events/api/office";
 import type { Me, Meta, SignedIn } from "../../events/api/types";
@@ -14,19 +14,17 @@ export interface Session {
 }
 export const useSession = create<Session>()(() => ({ phase: "boot", boot: "Загрузка…", meta: null, me: null }));
 
-// (a service asked for by ?backend= has a key of its own: the site's own session is not to be sent to it)
-const storageKey = (): string => (BACKEND_CHOSEN ? `office-admin-token@${BACKEND}` : "office-admin-token");
 let token: string | null = null;
 try {
-  token = localStorage.getItem(storageKey());
+  token = localStorage.getItem(tokenKey());
 } catch {
   /* storage blocked */
 }
 function keepToken(next: string | null): void {
   token = next;
   try {
-    if (next === null) localStorage.removeItem(storageKey());
-    else localStorage.setItem(storageKey(), next);
+    if (next === null) localStorage.removeItem(tokenKey());
+    else localStorage.setItem(tokenKey(), next);
   } catch {
     /* storage blocked: until the page is left */
   }

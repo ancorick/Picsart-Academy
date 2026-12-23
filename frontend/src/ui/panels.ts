@@ -54,7 +54,7 @@ const focusIn = (p: Panel): HTMLElement | null => {
 
 export function openPanel(p: Panel): void {
   const was = office().panel;
-  if (was === p) return;
+  if (was === p || ((p === "logs" || p === "admin") && !office().admin)) return;
   // (the editor is one floor's)
   if (p === "admin") commands.endBoth();
   // (a field left with the focus would keep a phone's keyboard up over the new panel)

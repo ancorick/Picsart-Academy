@@ -52,6 +52,12 @@ const OFFICE = {
   says: {},
 };
 
+/** Whoever has a session with the made-up service: its admin. */
+const ADMIN = { account: { id: "a1", login: "admin", name: "Администратор", role: "admin", personId: null, active: true }, teacherName: null };
+
+/** What a page runs first to be signed in with the made-up service at that address: the logs and the editor are there. */
+export const signedIn = service => `try { localStorage.setItem(${JSON.stringify(`office-admin-token@${service}`)}, "made-up") } catch {}`;
+
 /** The page of the map, in a build. */
 export const pageOf = () => "index.html";
 
@@ -77,7 +83,7 @@ export async function serve(dirs, { isolated = false } = {}) {
       [, name, ...rest] = path.split("/"),
       cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
     if (name === "backend") {
-      const answer = { "api/schedules": SCHEDULE, "api/office": OFFICE }[rest.join("/")];
+      const answer = { "api/schedules": SCHEDULE, "api/office": OFFICE, "api/auth/me": ADMIN }[rest.join("/")];
       res.writeHead(answer ? 200 : 404, { ...cors, "Content-Type": "application/json" });
       res.end(JSON.stringify(answer ?? { error: "none" }));
       return;
@@ -285,6 +291,10 @@ export async function chrome({ free = false } = {}) {
       await send("Page.enable");
       await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dpr, mobile });
       if (mobile) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+      // (with the made-up service one is signed in as its admin. ?guest: nobody is)
+      const service = URL.canParse(url) ? new URL(url).searchParams.get("backend") : null;
+      if (service?.endsWith("/backend") && !new URL(url).searchParams.has("guest") && !new URL(url).pathname.endsWith("/admin/"))
+        await send("Page.addScriptToEvaluateOnNewDocument", { source: signedIn(service) });
       if (before) await send("Page.addScriptToEvaluateOnNewDocument", { source: before });
       await send("Page.navigate", { url });
       return page;

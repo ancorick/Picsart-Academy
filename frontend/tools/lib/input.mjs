@@ -59,7 +59,9 @@ export function hand(page, { url, old }) {
     async ready() {
       if (old) await adapt(page);
       const up = await waitFor(() => page.eval(`!!window.__office?.view && !document.getElementById("boot")`).catch(() => false));
-      if (up) return;
+      // (signed in, tools/check.mjs: the service's answer brings the admin's buttons, a moment later on a busy computer)
+      const signed = `!localStorage.getItem("office-admin-token@" + new URLSearchParams(location.search).get("backend")) || !!document.querySelector(".hud [data-act=admin]")`;
+      if (up) return void (await waitFor(() => page.eval(signed).catch(() => true), Boolean, 5000));
       const how = await page.eval(`[location.href, document.readyState, "bar " + document.getElementById("boot-bar")?.style.width, performance.getEntriesByType("resource").length + " files", "hook " + !!window.__office].join(", ")`).catch(String);
       throw new Error(`the map did not open in 30 s: ${how} ${page.errors.slice(0, 3).join(" | ")}`);
     },

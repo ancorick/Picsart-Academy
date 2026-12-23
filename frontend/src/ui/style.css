@@ -93,12 +93,7 @@ body {
   --hue: 244 114 182;
   --deep: 131 24 67;
 }
-.hud a {
-  --hue: 56 189 248;
-  --deep: 12 74 110;
-}
-.hud button,
-.hud a {
+.hud button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -124,12 +119,13 @@ body {
 .hud button[hidden] {
   display: none;
 }
-/* (the search: on the buttons' row on a computer, in the "more" menu on a phone, where the row has no room for it) */
+/* (the search: on the buttons' row; on a phone in the "more" menu when there is one, a signed-in admin's: the row has no
+   room for both) */
 .hud .m-only {
   display: none;
 }
 @media (max-width: 600px) {
-  .hud .group > [data-act="search"] {
+  .hud .group:has(> .more-btn) > [data-act="search"] {
     display: none;
   }
   .hud .m-only:not([hidden]) {
@@ -150,17 +146,14 @@ body {
   background: rgb(var(--hue));
   box-shadow: 0 0 0 1px rgb(var(--deep) / 0.22);
 }
-.hud button:hover,
-.hud a:hover {
+.hud button:hover {
   background: rgb(var(--hue) / 0.2);
   color: rgb(var(--deep));
 }
-.hud button:active,
-.hud a:active {
+.hud button:active {
   transform: scale(0.95);
 }
-.hud button:focus-visible,
-.hud a:focus-visible {
+.hud button:focus-visible {
   outline: 2px solid rgb(var(--deep) / 0.7);
   outline-offset: 1px;
 }
@@ -268,8 +261,7 @@ body {
     gap: 4px;
     padding: 2px;
   }
-  .hud button,
-  .hud a {
+  .hud button {
     position: relative;
     height: 40px;
     min-width: 40px;
@@ -291,8 +283,7 @@ body {
       right: 4px;
       gap: 3px;
     }
-    .hud button,
-    .hud a {
+    .hud button {
       min-width: 38px;
       padding: 0 8px;
     }
@@ -323,7 +314,7 @@ body {
     background: rgb(var(--hue) / 0.3);
     box-shadow: inset 0 0 0 1px rgb(var(--hue) / 0.8);
   }
-  /* (from the button up: the search nearest to it, the management page at the top) */
+  /* (from the button up: the search nearest to it, the editor at the top) */
   .more {
     display: none;
     position: absolute;
@@ -347,8 +338,7 @@ body {
     display: flex;
     animation: more-in 0.16s ease-out;
   }
-  .more button,
-  .more a {
+  .more button {
     justify-content: flex-start;
     height: 44px;
     padding: 0 14px;
@@ -365,8 +355,7 @@ body {
   .more.open {
     animation: none;
   }
-  .hud button,
-  .hud a {
+  .hud button {
     transition: none;
   }
 }
@@ -2860,12 +2849,10 @@ body:has(.minimap.on) .hello {
 .night :is(.st-list button small, .st-note) {
   color: #9aa5bb;
 }
-.night .hud button,
-.night .hud a {
+.night .hud button {
   color: #c4ccdc;
 }
-.night .hud button:hover,
-.night .hud a:hover {
+.night .hud button:hover {
   color: #f1f4f9;
 }
 .night .tip span,
@@ -2901,7 +2888,7 @@ body:has(.minimap.on) .hello {
 }
 /* the keyboard's ring on the dark glass: pale indigo, the panels' --accent's lighter kin (the rings above are dark, for
    the pale glass, and were not seen on this one) */
-.night :is(.hud button, .hud a, .settings-btn, .settings button, .now button, .hl-x, .hl-ok):focus-visible {
+.night :is(.hud button, .settings-btn, .settings button, .now button, .hl-x, .hl-ok):focus-visible {
   outline-color: #a5b4fc;
 }
 

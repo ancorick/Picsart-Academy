@@ -34,6 +34,8 @@ export interface OfficeState {
   /** what teachers and staff say today, by their name in groupKey() and lower case: the bubbles over their heads */
   says: ReadonlyMap<string, string>;
 
+  /** an admin of the office is signed in here: the logs and the editor are theirs (app/signedIn.ts) */
+  admin: boolean;
   panel: Panel | null;
   lessons: boolean;
   search: boolean;
@@ -71,6 +73,7 @@ export const useOffice = create<OfficeState>()(() => ({
   schedule: null,
   numbers: null,
   says: new Map(),
+  admin: false,
   panel: null,
   lessons: false,
   search: false,

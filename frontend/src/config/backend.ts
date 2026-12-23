@@ -57,6 +57,8 @@ export let SITE_ROOT = "/";
 export let BACKEND = "";
 /** Another service than the site's own was asked for: a session of the site's own is not to be sent to it. */
 export let BACKEND_CHOSEN = false;
+/** localStorage: the session of the page "Управление". Another service has a key of its own. */
+export const tokenKey = (): string => (BACKEND_CHOSEN ? `office-admin-token@${BACKEND}` : "office-admin-token");
 /** The schedule's second choice: the Academy's classrooms service itself. */
 export let CLASSROOMS = "/api/schedules";
 

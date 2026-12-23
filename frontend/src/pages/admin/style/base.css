@@ -25,6 +25,10 @@
 .card[hidden] {
   display: none;
 }
+/* the scrollbar's place is kept on a short tab too: a long one (the courses) does not push the page to the left */
+html {
+  scrollbar-gutter: stable;
+}
 body {
   margin: 0;
   background: var(--ground);

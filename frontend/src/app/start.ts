@@ -19,6 +19,7 @@ import { readAsked, seedOf, type Asked } from "./features";
 import { startLessons } from "./lessons";
 import { startLive } from "./live";
 import { startMinute } from "./minute";
+import { startSignedIn } from "./signedIn";
 import { scatter } from "./stressRun";
 
 const kept = (key: string): string | null => {
@@ -56,6 +57,7 @@ export function start(): Started {
   if (asked.times > 1) scatter(session.sim);
   startLessons();
   startLive();
+  startSignedIn();
   if (map) whenSeen(session.sim);
   else liveUnseen(session);
   if (asked.test || asked.perf) void import("./testHook").then((m) => m.startHook(map));

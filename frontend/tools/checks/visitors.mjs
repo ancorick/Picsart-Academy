@@ -8,6 +8,31 @@ const NO_WEBGL2 = `for (const C of [HTMLCanvasElement, OffscreenCanvas]) {
 
 export default [
   {
+    // signed in and out: as another tab tells of it
+    name: "the admin's buttons",
+    url: "&guest",
+    sites: ["new"],
+    async run(p, report) {
+      await p.ready();
+      await sleep(1000);
+      const seen = () => p.eval(`["logs", "admin"].filter(a => document.querySelector(".hud [data-act=" + a + "]")).join() + "|" + !document.getElementById("logs").hidden + "|" + !!document.querySelector(".hud a")`),
+        tell = how =>
+          p.eval(`(() => { const k = "office-admin-token@" + new URLSearchParams(location.search).get("backend"); localStorage.${how}; dispatchEvent(new StorageEvent("storage", { key: k })); return 1; })()`),
+        r = { guest: await seen() };
+      await tell(`setItem(k, "made-up")`);
+      r.admin = await p.waitFor(seen, v => v.startsWith("logs,admin"), 5000);
+      await p.eval(`document.getElementById("logs-btn").click(); 1`);
+      r.open = await p.waitFor(seen, v => v.includes("|true|"), 5000);
+      await tell("removeItem(k)");
+      r.out = await p.waitFor(seen, v => v === "|false|false", 5000);
+      report(
+        "the logs and the editor have buttons for a signed-in admin only; signed out, open logs are shut",
+        r.guest === "|false|false" && r.admin === "logs,admin|false|false" && r.open === "logs,admin|true|false" && r.out === "|false|false",
+        r,
+      );
+    },
+  },
+  {
     name: "no WebGL 2",
     before: NO_WEBGL2,
     sites: ["new"],

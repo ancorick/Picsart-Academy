@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
+import type { Connect, Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 const page = (name: string): string => resolve(import.meta.dirname, name);
@@ -17,11 +18,23 @@ function stampOf(dir: string): string {
   return hash.digest("hex").slice(0, 10);
 }
 
+/** /admin and /schedules without the last "/", as the host has them: here the map would answer in their place. */
+function pagesBySlash(): Plugin {
+  const on = ({ middlewares }: { middlewares: Connect.Server }): void => {
+    middlewares.use((req, res, next) => {
+      const [, path, query = ""] = /^(\/(?:admin|schedules))(\?.*)?$/.exec(req.url ?? "") ?? [];
+      if (path) res.writeHead(302, { Location: `${path}/${query}` }).end();
+      else next();
+    });
+  };
+  return { name: "pages-by-slash", configureServer: on, configurePreviewServer: on };
+}
+
 export default defineConfig(({ command }) => ({
   define: command === "build" ? { __STAMP__: JSON.stringify(stampOf(page("public/piecesV2"))) } : {},
   // Relative addresses: the site works on any static host and from a subfolder.
   base: "./",
-  plugins: [react()],
+  plugins: [react(), pagesBySlash()],
   build: {
     target: "es2022",
     rollupOptions: {

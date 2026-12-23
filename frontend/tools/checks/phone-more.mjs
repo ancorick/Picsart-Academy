@@ -458,6 +458,20 @@ export default [
     },
   },
   {
+    name: "phone more: nobody signed in",
+    size,
+    sites: ["new"],
+    url: "&guest",
+    async run(p, report) {
+      await p.ready();
+      await sleep(1000);
+      const r = await p.json(`{ row: [...document.querySelectorAll(".hud .group.panels button")].filter(b => b.getClientRects().length).map(b => b.dataset.act), wide: document.documentElement.scrollWidth <= innerWidth && document.querySelector(".hud").getBoundingClientRect().right <= innerWidth }`);
+      await press(p, ".hud .group > [data-act=search]");
+      r.search = await p.waitFor(() => p.eval(`!!document.querySelector(".search:not([hidden])")`), Boolean, 5000);
+      report("a phone with nobody signed in: the search in the row, no menu", r.row.join() === "search,time" && r.wide && r.search, r);
+    },
+  },
+  {
     name: "phone more: the menu",
     size,
     before: CLOCK,
@@ -477,14 +491,14 @@ export default [
       await press(p, "#more-btn");
       let m = await is(m => m.open && m.items.every(i => i.seen));
       await p.picture(p.out("phone-menu.png"));
-      // (the search the nearest to the button, the admin's page the furthest)
+      // (the search the nearest to the button, the editor the furthest)
       const byHeight = [...m.items].sort((a, b) => b.y - a.y).map(i => i.text);
       r.opens =
         m.open &&
         m.said === "true" &&
         m.items.every(i => i.seen && i.over && i.h >= 36) &&
         byHeight[0] === "Поиск" &&
-        byHeight.at(-1) === "Управление";
+        byHeight.join() === "Поиск,Логи,Админ";
       await p.press("Escape", "Escape", 27);
       r.escape = !(await is(m => !m.open)).open;
       await press(p, "#more-btn");
