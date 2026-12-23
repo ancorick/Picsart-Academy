@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo } from "react";
 import type { FloorNo } from "../../config/types";
 import { theOffice } from "../../view/session";
 import { useOffice } from "../../view/store";
-import { groundMaterials, laidGround, loadOak, standingGround } from "./meshes";
+import { groundMaterials, laidGround, loadOak } from "./meshes";
 
 export function Ground(): null {
   useLayoutEffect(loadOak, []);
@@ -18,10 +18,5 @@ function useStorey(n: FloorNo): void {
     spots = useOffice((s) => s.quality === "low"),
     materials = useMemo(() => groundMaterials(n), [n]);
   useLayoutEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
-  // the rooms are the plan's: no change of the editor moves the house's edge
-  useLayoutEffect(() => {
-    const { floors } = theOffice();
-    return standingGround(floors[n], floors[2], materials);
-  }, [n, materials]);
   useLayoutEffect(() => laidGround(theOffice().floors[n], spots, materials), [n, rev, spots, materials]);
 }
