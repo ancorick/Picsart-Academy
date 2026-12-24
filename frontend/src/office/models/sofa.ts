@@ -1,10 +1,11 @@
 // The hall's sofa, floor 1: one long S of mustard velvet, wide flat seats on both sides back to back, few seams, a narrow
 // black planter along the top of the backs full of staghorn ferns, dusty miller and small greens.
 //
-// Its shape is measured: a photo of it from the stairs, made level by the floor's 60 cm tiles, gave the spine, the width
-// along it and the seams (a tenth longer here and a quarter wavier, as the owner drew it: the map looks at it from low down, which flattens an S). The spine is cut into slices; each carries the
-// same cross-section, narrower towards the ends, and at an end the section turns round the spine's last point: so the
-// seat goes round the back's round end. Metres, but for sofaSeat and the places: tiles.
+// Its length, width and seams are measured on a photo of it from the stairs, made level by the floor's 60 cm tiles; the S
+// itself is drawn rounder and wavier than the real one, as the owner asked: the map looks from low down, which flattens it.
+// The spine is cut into slices; each carries the same cross-section, narrower towards the ends, and at an end the section
+// turns round the spine's last point: so the seat goes round the back's round end. Metres, but for sofaSeat and the places:
+// tiles.
 import type { Rect, Rgb, Vec2, Vec3 } from "../types";
 import { M } from "../../config/types";
 import { seeded } from "../seeded";
@@ -14,8 +15,17 @@ import type { ModelBuilder } from "./kit";
 const AT: Vec2 = [19.9, 14.6];
 /** half its width */
 const HALF = 0.78;
+/** The S is two arcs of one circle, m, deg: how far each goes from the middle to its bulge, and on from there to its end. */
+const ARC = { r: 1.5, toBulge: 48, toEnd: 78 } as const;
 /** The spine on the plan, from the north end (by the pod) to the south one (by the entrance). */
-const SPINE: readonly Vec2[] = [[19.17, 12.13], [19.36, 12.17], [19.66, 12.33], [19.93, 12.58], [20.13, 12.79], [20.32, 13.22], [20.4, 13.66], [20.3, 14.09], [20.0, 14.52], [19.67, 14.95], [19.47, 15.38], [19.4, 15.82], [19.5, 16.25], [19.78, 16.68], [20.14, 17], [20.47, 17.23], [20.66, 17.28]];
+const SPINE: readonly Vec2[] = (() => {
+  const { r } = ARC, rad = Math.PI / 180, n = 14, half: Vec2[] = [];
+  for (let k = 1; k <= n; k++) {
+    const a = (-ARC.toBulge + ((ARC.toBulge + ARC.toEnd) * k) / n) * rad;
+    half.push([r * (Math.cos(a) - Math.cos(ARC.toBulge * rad)), r * (Math.sin(a) + Math.sin(ARC.toBulge * rad))]);
+  }
+  return [...half.map(([x, y]): Vec2 => [AT[0] + x, AT[1] - y]).reverse(), AT, ...half.map(([x, y]): Vec2 => [AT[0] - x, AT[1] + y])];
+})();
 /** where the seams are, parts of the way along: on both sides, on the east one, on the west one */
 const SEAMS = { both: [0.035, 0.5, 0.965], east: [0.235], west: [0.765] } as const;
 
@@ -40,16 +50,17 @@ const PROFILE: readonly Rib[] = [
   [-HALF + 0.03, 0.235, "gap"],
   [-HALF + 0.012, 0.25, "front"],
   [-HALF, 0.265, "front"],
-  [-HALF, 0.365, "front"],
-  ...arc(-HALF + 0.05, 0.365, 0.05, Math.PI, Math.PI / 2, "front", 4), // the cushion's edge
-  [-HALF + 0.05, 0.415, "seat"],
+  [-HALF, 0.325, "front"],
+  ...arc(-HALF + 0.09, 0.325, 0.09, Math.PI, Math.PI / 2, "front", 7), // the cushion's edge
+  [-HALF + 0.09, 0.415, "seat"],
   [-0.57, 0.424, "seat"],
   [-0.385, 0.42, "seat"],
   ...arc(-0.36, 0.445, 0.025, -Math.PI / 2, -0.4, "back", 2), // the crease
   [-0.33, 0.46, "back"],
-  [-0.165, 0.775, "back"], // the back leans to the planter's very rim
-  [-0.152, 0.797, "back"],
-  [-0.135, 0.803, "top"],
+  [-0.19, 0.735, "back"], // the back leans to the planter's very rim
+  [-0.178, 0.767, "back"],
+  [-0.16, 0.79, "back"],
+  [-0.14, 0.802, "top"],
   [-0.122, 0.8, "lip"],
   [-0.108, 0.806, "lip"],
   [-0.1, 0.775, "soil"],
@@ -168,7 +179,7 @@ const soft = (x: number): number => {
 /** How wide it is f of the way along: less at the ends, a little less where the S crosses over. */
 export function sofaWidth(f: number): number {
   const end = Math.min(f, 1 - f) * LONG;
-  return 0.76 + 0.24 * soft(end / 1.3) - 0.07 * Math.exp(-(((f - 0.5) * LONG) ** 2) / 0.6);
+  return 0.78 + 0.22 * soft(end / 1.7) - 0.04 * Math.exp(-(((f - 0.5) * LONG) ** 2) / 0.8);
 }
 function slice(s: number, turn = 0): Slice {
   const t = tangent(s), k = turn ? 0 : bend(s), way = s > 0 ? 1 : -1;
@@ -194,7 +205,7 @@ function point(sl: Slice, k: number): Vec3 {
   const c = SECTION[k]!, planter = Math.abs(c.y) < PLANTER;
   // the back's own end is a low round bolster: thicker at the top, not so high
   const bolster = 1 - soft(toEnd(sl) / 0.45), high = soft((c.z - 0.42) / 0.36);
-  let y = c.y * sl.w * (planter ? 1 : 1 + 0.75 * bolster * high);
+  let y = c.y * sl.w * (planter ? 1 : 1 + 0.55 * bolster * high);
   if (planter) y *= Math.max(0.03, Math.min(1, toEnd(sl) / 0.6)); // (never quite a point: its triangles keep a size)
   // on the inside of a tight bend the section is squeezed so it does not fold over itself
   const half = sl.room * 0.5, d = Math.abs(y);

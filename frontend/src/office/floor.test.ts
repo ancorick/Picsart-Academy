@@ -14,8 +14,8 @@ const GOLD: Record<FloorNo, Record<"seats" | "spots" | "objects" | "benches", [n
   // (floor 1's hall has a longer sofa than the old site's: 11 places by it more)
   1: {
     seats: [89, "f0b90055be7ca2125017d5e63261849d94dfc0d1"],
-    spots: [181, "ff4baf772b585a00b2774c09cf0491c1f02c48f5"],
-    objects: [324, "a0c178daecf03bd760d595a6e0e26aa873f7d095"],
+    spots: [181, "e2ab09ee4f601e4a23f17995f7f663454162316d"],
+    objects: [324, "326537da06ccc0605ccb14a9e043666819cd6e98"],
     benches: [15, "3e2e6b2d6f75f8a9ab34ea2b340b955a7810a9ec"],
   },
   2: {
@@ -67,7 +67,7 @@ describe("a floor as the old site made it", () => {
     for (const n of FLOORS) floors[n].places.forEach((p, k) => expect(p.id).toBe(k));
     expect(floors[1].centre.map(r)).toEqual([24.561, 15.68]);
     expect(floors[2].centre.map(r)).toEqual([24.561, 14.473]);
-    expect([r(floors[1].bySofa!.i), r(floors[1].bySofa!.j), floors[2].bySofa]).toEqual([33.238, 25.034, null]);
+    expect([r(floors[1].bySofa!.i), r(floors[1].bySofa!.j), floors[2].bySofa]).toEqual([33.185, 24.959, null]);
     expect(floors[1].closed.map(c => [c.room, r(c.lock.i / M), r(c.lock.j / M), r(c.lock.z / M)])).toEqual([["storage", 2.55, 14.849, 1], ["cleaning", 27.844, 7.76, 1]]);
     expect(floors[2].closed).toEqual([]);
     expect(floors[1].plates.filter(p => p.h > 0).map(p => [p.name, p.hue])).toEqual([["CEO", "#fbbf24"], ["Technical Specialist", "#fbbf24"]]);

@@ -61,7 +61,7 @@ it("the stairs: floor 1's own is seen while it is itself, the other flight under
 describe("the hall's sofa", () => {
   const room = makeRoom(hallSofa), [thing] = room.things;
   /** by colour: how many cells, their middle, how dark on the average */
-  const CELLS: readonly (readonly [c: string, n: number, x: number, y: number, z: number, puff: number])[] = [["104,62,12", 538, 31.759, 23.373, 0.502, 1], ["204,126,26", 1404, 31.858, 23.542, 0.82, 0.99], ["232,148,36", 4212, 31.859, 23.542, 0.71, 1], ["50,58,38", 142, 31.839, 23.498, 1.239, 1], ["52,56,64", 763, 31.852, 23.532, 1.251, 1], ["70,44,14", 362, 31.85, 23.528, 0.032, 1]];
+  const CELLS: readonly (readonly [c: string, n: number, x: number, y: number, z: number, puff: number])[] = [["104,62,12", 582, 31.739, 23.186, 0.517, 1], ["204,126,26", 1404, 31.85, 23.385, 0.82, 0.99], ["232,148,36", 5616, 31.851, 23.384, 0.71, 1], ["50,58,38", 142, 31.837, 23.343, 1.239, 1], ["52,56,64", 763, 31.843, 23.374, 1.251, 1], ["70,44,14", 362, 31.842, 23.369, 0.032, 1]];
   it("has its cells where they are to be", () => {
     const sums = new Map<string, number[]>();
     for (const p of thing!.prims) {
@@ -91,12 +91,12 @@ describe("the hall's sofa", () => {
     expect(room.leaves.every(l => l.thing === 0)).toBe(true);
     // (moss stands upright, a leaf where the old one had a ball: the rest are hashed)
     const tips = room.leaves.filter(l => l.tip[0] !== l.base[0] || l.tip[1] !== l.base[1]).map(l => l.tip.map(v => String(Number(v.toFixed(4)) || 0)).join(" "));
-    expect([tips.length, digest(tips)]).toEqual([1320, "747a5ac0224c35d2"]);
+    expect([tips.length, digest(tips)]).toEqual([1320, "f41108b6f8fda0dc"]);
   });
   it("seats 23, and its resident", () => {
     expect(room.places).toHaveLength(23);
     expect(room.blocks).toHaveLength(21);
-    near([SOFA_RESIDENT.i, SOFA_RESIDENT.j, ...SOFA_RESIDENT.face], [33.237643195488424, 25.034116806063487, 0.844986372527553, 0.5347878366630333], 9);
+    near([SOFA_RESIDENT.i, SOFA_RESIDENT.j, ...SOFA_RESIDENT.face], [33.18494382075223, 24.958864502820308, 0.8150024468493987, 0.5794575149478114], 9);
   });
 });
 
