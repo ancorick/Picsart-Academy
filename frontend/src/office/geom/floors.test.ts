@@ -65,7 +65,8 @@ for (const n of [1, 2] as const)
       // old: 111 321 and 102 320 with people and flats; here leaves are strips of 12 triangles and laptops of about 90,
       // most of them shut. What faces nobody sees is gone, so it may be less, but not by half
       const { triangles } = f.counts, merged = Object.values(triangles).reduce((a, b) => a + b, 0), all = merged + 12 * f.leaves.count + 90 * f.laptops.length;
-      expect(merged).toBeLessThan(90_000);
+      // (floor 1 has the mural on Green Space's wall besides, some 400)
+      expect(merged).toBeLessThan(n === 1 ? 91_000 : 90_000);
       expect(all).toBeGreaterThan(75_000);
       // (floor 1 has the New Year tree besides, about 17 000: the old floor had none)
       expect(all).toBeLessThan(n === 1 ? 132_000 : 115_000);

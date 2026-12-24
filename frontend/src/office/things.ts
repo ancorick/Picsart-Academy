@@ -6,6 +6,7 @@ import { footprint, roomAt } from "./geometry";
 import { UNIT, isFence } from "./items";
 import type { DraftObject } from "./items";
 import { modelOf } from "./models";
+import { greenWall } from "./models/greenWall";
 import { chairPrims, turnPrims } from "./models/chair";
 import { fence } from "./models/fence";
 import type { GlassHandle, GlassMark } from "./models/glass";
@@ -60,6 +61,13 @@ export function addObject(to: Assembly, o: DraftObject, n: FloorModel["n"], pane
 }
 /** The hall's cooler with its bin and cups, all of it the plan's one item. */
 export const addCooler = (to: Assembly, o: DraftObject): void => to.add(modelOf("cooler"), o.id, o.room);
+
+/** The mural on Green Space's wall: it goes with the item. */
+export function addGreenWall(to: Assembly, o: DraftObject): void {
+  const m = new ModelBuilder(), [x0, y0, , y1] = footprint(o);
+  greenWall(m, x0 / M, y0 / M, y1 / M);
+  to.add(m.model, o.id, o.room);
+}
 
 const TOP = 0.08, LEG = 0.06, SCREEN = 0.35;
 /** One whole object: its legs, its top, the low screen and the laptops on it. */

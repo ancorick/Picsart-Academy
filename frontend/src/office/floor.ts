@@ -16,9 +16,9 @@ import { platesOf } from "./plates";
 import { buildRooms, withLanding } from "./rooms";
 import { closeRooms, setUpRooms } from "./setups";
 import type { Draft } from "./setups";
-import { Assembly, addCooler, addObject } from "./things";
+import { Assembly, addCooler, addGreenWall, addObject } from "./things";
 import type { FloorModel, Place, PlanObject, Room, Seat } from "./types";
-import { fitWalls, floorWalls, panesIn } from "./walls";
+import { fitWalls, floorWalls, isGreenWall, panesIn } from "./walls";
 
 /** items: the furniture in metres, the standard one by default. The result is never changed. */
 export function buildFloor(n: FloorNo, items?: readonly FurnitureItem[]): FloorModel {
@@ -40,6 +40,7 @@ export function buildFloor(n: FloorNo, items?: readonly FurnitureItem[]): FloorM
   const all = new Assembly(rooms);
   for (const o of f.objects) {
     if (isHallCooler(f, o)) addCooler(all, o);
+    else if (n === 1 && isGreenWall(o)) addGreenWall(all, o);
     else addObject(all, o, n, glass.get(o) ?? [], marks);
   }
   for (const k of models) all.add(k);
