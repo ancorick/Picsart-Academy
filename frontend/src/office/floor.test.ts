@@ -14,8 +14,8 @@ const GOLD: Record<FloorNo, Record<"seats" | "spots" | "objects" | "benches", [n
   // (floor 1's hall has a longer sofa than the old site's: 8 places by it more)
   1: {
     seats: [89, "f0b90055be7ca2125017d5e63261849d94dfc0d1"],
-    spots: [177, "1fa2754d36f585073dff7d410ae4471a20f9ec11"],
-    objects: [321, "b76723dd0ec252ffdf1a1783c7fd5ff07fa49734"],
+    spots: [177, "f5d4aa3c534a477067c4184428a462f0021698c6"],
+    objects: [321, "f00db9acd5d94f9b029b6340caf4b9cd6b4bd0fd"],
     benches: [15, "3e2e6b2d6f75f8a9ab34ea2b340b955a7810a9ec"],
   },
   2: {

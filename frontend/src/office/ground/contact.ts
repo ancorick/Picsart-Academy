@@ -4,7 +4,7 @@
 import { M } from "../../config/types";
 import type { Vec2 } from "../../config/types";
 import type { FloorModel, PlanObject, SheetPrim, Thing } from "../types";
-import { SOFA_CAP, SOFA_PAST, sofaWidth } from "../models/sofa";
+import { SOFA_PAST, sofaTip, sofaWidth } from "../models/sofa";
 import { WALL_T } from "../storeys";
 import { PART, PLATFORM_ROOM } from "./surfaces";
 import { Y } from "./types";
@@ -19,9 +19,6 @@ type Floor = Pick<FloorModel, "n" | "rooms" | "objects" | "things">;
 export const SLANT = Math.sqrt(5) / 2;
 /** half the hall sofa's depth, metres (the old sofa.js), and how much wider its spot is; it lies `off` tiles to the south-east */
 const SOFA_HALF = 0.72, SOFA_SPOT = 1.06, SOFA_OFF = 0.06;
-
-/** how wide its ends are */
-const NARROW = sofaWidth(0);
 
 /** The sofa's outline from what keeps people off it: squares along its spine every 35 cm, then one past each end. */
 function sofaSpot(blocks: readonly PlanObject[]): Contact | null {
@@ -40,18 +37,24 @@ function sofaSpot(blocks: readonly PlanObject[]): Contact | null {
     if (k === spine.length - 1) return unit(last.ci - spine[k]![0], last.cj - spine[k]![1]);
     return unit(spine[k + 1]![0] - spine[k - 1]![0], spine[k + 1]![1] - spine[k - 1]![1]);
   };
-  // the ends are flat half circles: rows across the spine, narrower and narrower
-  const rows: { p: Vec2; t: Vec2; w: number }[] = [];
+  // the ends are rounded points: rows across the spine, narrower and narrower (w: the left side's and the right one's)
+  const rows: { p: Vec2; t: Vec2; w: readonly [number, number] }[] = [];
   const cap = (k: number, sign: -1 | 1): void => {
     for (let c = 1; c <= 9; c++) {
-      const a = ((sign < 0 ? 10 - c : c) / 9) * (Math.PI / 2), t = way(k), d = sign * half * NARROW * SOFA_CAP * Math.sin(a);
-      rows.push({ p: [spine[k]![0] + t[0] * d, spine[k]![1] + t[1] * d], t, w: NARROW * Math.max(0, Math.cos(a)) });
+      const turn = (sign < 0 ? 10 - c : c) / 9, f = sign < 0 ? 0 : 1, l = sofaTip(f, -1, turn), r = sofaTip(f, 1, turn), t = way(k), d = sign * half * r.past;
+      rows.push({ p: [spine[k]![0] + t[0] * d, spine[k]![1] + t[1] * d], t, w: [l.wide, r.wide] });
     }
   };
   cap(0, -1);
-  spine.forEach((p, k) => rows.push({ p, t: way(k), w: sofaWidth(k / (spine.length - 1)) }));
+  spine.forEach((p, k) => {
+    const f = k / (spine.length - 1);
+    rows.push({ p, t: way(k), w: [sofaWidth(f, -1), sofaWidth(f, 1)] });
+  });
   cap(spine.length - 1, 1);
-  const side = (sign: -1 | 1): Vec2[] => rows.map(({ p, t, w }) => [p[0] - t[1] * sign * half * SOFA_SPOT * w + SOFA_OFF, p[1] + t[0] * sign * half * SOFA_SPOT * w + SOFA_OFF]);
+  const side = (sign: -1 | 1): Vec2[] => rows.map(({ p, t, w: both }) => {
+    const w = both[sign < 0 ? 0 : 1];
+    return [p[0] - t[1] * sign * half * SOFA_SPOT * w + SOFA_OFF, p[1] + t[0] * sign * half * SOFA_SPOT * w + SOFA_OFF];
+  });
   return { kind: "sofa", outline: [...side(1), ...side(-1).reverse()], c: [12, 8, 4], alpha: 0.32, soft: 0.03 };
 }
 const isBag = (t: Thing): SheetPrim | undefined => t.prims.find((p): p is SheetPrim => p.k === "sheet" && p.shade === "bag");

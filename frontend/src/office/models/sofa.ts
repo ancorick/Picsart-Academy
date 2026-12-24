@@ -1,9 +1,9 @@
 // The hall's sofa, floor 1: one long S of mustard velvet in ten modules, seats on both sides back to back, a narrow
 // planter along the top of the backs full of silvery succulents, dusty miller and moss.
 //
-// Its spine is two arcs of one circle, cut into slices; each carries the same cross-section. At an end the section turns
-// round the spine's last point: so the seat goes round
-// the back, which narrows to a small round nose there; its planter and plants come to a point. Metres, but for sofaSeat and the places: tiles.
+// Its spine is two arcs of one circle, cut into slices; each carries the same cross-section. Towards an end the seat
+// narrows to a rounded point, a parabola, and the back inside it is a wedge with a small round nose; its planter and
+// plants come to a point. Metres, but for sofaSeat and the places: tiles.
 import type { Rect, Rgb, Vec2, Vec3 } from "../types";
 import { M } from "../../config/types";
 import { seeded } from "../seeded";
@@ -49,10 +49,10 @@ const PROFILE: readonly Rib[] = [
   [-HALF + 0.1, 0.41, "seat"],
   [(-HALF + 0.1 - 0.4) / 2, 0.428, "seat"],
   [-0.4, 0.425, "seat"],
-  ...arc(-0.36, 0.465, 0.04, -Math.PI / 2, -0.2, "back", 2), // the crease
+  ...arc(-0.36, 0.465, 0.04, -Math.PI / 2, -0.2, "back", 5), // the crease (fine: where the back is thin its steps get steeper)
   [-0.315, 0.5, "back"],
   [-0.29, 0.7, "back"],
-  ...arc(-0.21, 0.72, 0.08, Math.PI - 0.25, Math.PI / 2, "back", 3), // the round top of the back
+  ...arc(-0.21, 0.72, 0.08, Math.PI - 0.25, Math.PI / 2, "back", 6), // the round top of the back
   [-0.21, 0.8, "top"],
   [-0.105, 0.8, "lip"],
   [-0.085, 0.812, "lip"],
@@ -74,8 +74,10 @@ const far = (a: Vec2, b: Vec2): number => Math.sqrt((b[0] - a[0]) ** 2 + (b[1] -
 /** Catmull-Rom through the points, a knot every `step` metres of the way. */
 function curve(points: readonly Vec2[], step: number): Knot[] {
   const dense: Vec2[] = [], last = points[points.length - 1]!;
+  // (a point more at each end, where the bend would have it: else the last piece comes out straighter)
+  const next3 = (a: Vec2, b: Vec2, c: Vec2): Vec2 => [a[0] - 3 * b[0] + 3 * c[0], a[1] - 3 * b[1] + 3 * c[1]];
   for (let k = 0; k + 1 < points.length; k++) {
-    const p0 = points[Math.max(0, k - 1)]!, p1 = points[k]!, p2 = points[k + 1]!, p3 = points[Math.min(points.length - 1, k + 2)]!;
+    const p1 = points[k]!, p2 = points[k + 1]!, p0 = points[k - 1] ?? next3(points[2]!, p2, p1), p3 = points[k + 2] ?? next3(points[k - 1]!, p1, p2);
     for (let n = 0; n < 24; n++) {
       const t = n / 24, t2 = t * t, t3 = t2 * t;
       const on = (i: 0 | 1): number => 0.5 * (2 * p1[i] + (-p0[i] + p2[i]) * t + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t2 + (-p0[i] + 3 * p1[i] - 3 * p2[i] + p3[i]) * t3);
@@ -133,20 +135,26 @@ const LINE: readonly Knot[] = smooth(curve(SPINE.map(([x, y]): Vec2 => [x - AT[0
 const LONG = LINE[LINE.length - 1]!.s;
 const onLine = (s: number): number => Math.max(0, Math.min(LONG, s));
 
-/** The point s metres along the spine, from the sofa's middle. */
+/** The point s metres along the spine, from the sofa's middle; past its ends it goes on by the same arc. */
 function at(s: number): Vec2 {
+  const end = onLine(s);
+  if (s !== end) {
+    const p = at(end), t = tangent((s + end) / 2);
+    return [p[0] + t[0] * (s - end), p[1] + t[1] * (s - end)];
+  }
   let k = 1;
   while (k < LINE.length - 1 && LINE[k]!.s < s) k++;
   const a = LINE[k - 1]!, b = LINE[k]!, f = (s - a.s) / (b.s - a.s || 1);
   return [a.p[0] + (b.p[0] - a.p[0]) * f, a.p[1] + (b.p[1] - a.p[1]) * f];
 }
 function tangent(s: number): Vec2 {
-  const a = at(onLine(s - 0.05)), b = at(onLine(s + 0.05)), d = far(a, b) || 1;
-  return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+  const on = Math.max(0.05, Math.min(LONG - 0.05, s)), a = at(on - 0.05), b = at(on + 0.05), d = far(a, b) || 1;
+  const x = (b[0] - a[0]) / d, y = (b[1] - a[1]) / d, more = ((s - on) * (s > on ? -1 : 1)) / ARC.r, c = Math.cos(more), sn = Math.sin(more);
+  return [x * c - y * sn, x * sn + y * c];
 }
 /** How much it bends at s, 1/m; more than 0: towards the normal. */
 function bend(s: number): number {
-  const a = tangent(onLine(s - 0.08)), b = tangent(onLine(s + 0.08));
+  const a = tangent(s - 0.08), b = tangent(s + 0.08);
   return (a[0] * b[1] - a[1] * b[0]) / 0.16;
 }
 
@@ -155,8 +163,7 @@ interface Slice {
   p: Vec2;
   /** across it, to the right half of the section */
   n: Vec2;
-  /** out of the end it is nearer to, and how far the section has turned that way: 0, at the very tip 1 */
-  out: Vec2;
+  /** how far past the spine's last point it is: 0, at the very tip 1 */
   turn: number;
   s: number;
   /** the side the bend is on (-1, 1, 0) and how much room there is on it */
@@ -164,8 +171,8 @@ interface Slice {
   room: number;
 }
 function slice(s: number, turn = 0): Slice {
-  const t = tangent(s), k = turn ? 0 : bend(s), way = s > 0 ? 1 : -1;
-  return { p: at(s), n: [-t[1], t[0]], out: [t[0] * way, t[1] * way], turn, s, inner: Math.sign(k), room: Math.abs(k) > 1e-3 ? 0.92 / Math.abs(k) : Infinity };
+  const t = tangent(s), k = turn ? 0 : bend(s);
+  return { p: at(s), n: [-t[1], t[0]], turn, s, inner: Math.sign(k), room: Math.abs(k) > 1e-3 ? 0.92 / Math.abs(k) : Infinity };
 }
 /** The joints of the modules. */
 const JOINTS = Array.from({ length: MODULES - 1 }, (_, k) => ((k + 1) / MODULES) * LONG);
@@ -179,21 +186,30 @@ const SLICES: readonly Slice[] = (() => {
     ...caps.map(a => slice(LONG, a)),
   ];
 })();
-const soft = (x: number): number => {
-  const t = Math.max(0, Math.min(1, x));
-  return t * t * (3 - 2 * t);
-};
 const toEnd = (s: number): number => Math.max(0, Math.min(s, LONG - s));
-/** How wide it is f of the way along: a touch less at the ends. */
-export const sofaWidth = (f: number): number => 0.95 + 0.05 * soft(toEnd(f * LONG) / 0.8);
-/** How thick the back is s metres along: it narrows to a small round nose at both ends. */
-const nose = (s: number): number => 1 - 0.6 * Math.max(0, 1 - toEnd(s) / 0.6) ** 1.6;
+type Side = -1 | 1;
+/**
+ * The ends, by the owner's red lines over the map: how wide a side is d metres from its tip, 0..1. A round tip, then straighter
+ * and straighter till it is `whole` metres away. The two sides differ: where the S bends in the seat stays wider. The power is
+ * over 2: so the edge's bend changes evenly there, with no bulge or dent where the narrowing starts.
+ */
+const narrowing = (d: number, [whole, p]: readonly [number, number]): number => Math.sqrt(1 - Math.max(0, 1 - d / whole) ** p);
+const SEAT_ENDS = { in: [1.5, 3], out: [1.7, 2.4] } as const, BACK_ENDS = { in: [1.5, 2.2], out: [2.2, 2.2] } as const;
+/** how far past the spine's last point the seat's tip and the back's nose are, metres */
+const SEAT_TIP = 0.33, BACK_TIP = 0.09;
+/** Is this side the one the end's bend goes to? (f of the way along; the side as in the section) */
+const bends = (f: number, side: number): "in" | "out" => (f > 0.5 === side < 0 ? "in" : "out");
+/** How wide one side of it is f of the way along: less and less towards the ends. */
+export const sofaWidth = (f: number, side: Side): number => narrowing(toEnd(f * LONG) + SEAT_TIP, SEAT_ENDS[bends(f, side)]);
+/** Past the spine's last point (f: 0 or 1), `turn` 0..1 of the way to the tip: how far past and how wide a side is, halves of the width. */
+export function sofaTip(f: number, side: Side, turn: number): { past: number; wide: number } {
+  const gone = Math.sin((turn * Math.PI) / 2);
+  return { past: (SEAT_TIP * gone) / HALF, wide: narrowing(SEAT_TIP * (1 - gone), SEAT_ENDS[bends(f, side)]) };
+}
 /** The planter comes to a point there (never quite: its triangles keep a size). */
-const taper = (s: number): number => Math.max(0.03, 1 - Math.max(0, 1 - toEnd(s) / 0.6) ** 1.4);
+const taper = (s: number): number => Math.max(0.03, 1 - Math.max(0, 1 - toEnd(s) / 0.9) ** 2.2);
 /** half the planter's width, its rims too */
 const PLANTER = 0.106;
-/** An end is so much shorter than a half circle: the owner's red line over the map. */
-export const SOFA_CAP = 0.54;
 /** how far past the spine's end the middle of the square is that keeps people off there, halves of the width */
 export const SOFA_PAST = 0.2;
 /** half the back's thickness at its foot */
@@ -204,15 +220,18 @@ const shut = (sl: Slice): boolean => sl.turn > 0;
 /** A point of the sofa on the plan: of slice `sl`, of the section's point k. */
 function point(sl: Slice, k: number): Vec3 {
   const c = SECTION[k]!, over = c.stuff === "soil" || c.stuff === "lip" || (c.stuff === null && c.z > 0.7) || (c.y > 0 && c.y < 0.11);
-  const foot = BACK_FOOT * nose(sl.s), off = Math.abs(c.y);
-  let y = Math.sign(c.y) * (off < PLANTER ? off * taper(sl.s) : off <= BACK_FOOT ? off * nose(sl.s) : foot + ((off - BACK_FOOT) / (HALF - BACK_FOOT)) * (HALF * sofaWidth(sl.s / LONG) - foot));
+  const gone = Math.sin((sl.turn * Math.PI) / 2), end = toEnd(sl.s), off = Math.abs(c.y);
+  const f = sl.s / LONG, side = c.y < 0 ? -1 : 1, tip = sofaTip(f, side, sl.turn), ends = BACK_ENDS[bends(f, side)];
+  const thick = narrowing(end + BACK_TIP, ends), left = narrowing(end + BACK_TIP * (1 - gone), ends) / thick, foot = BACK_FOOT * thick * left;
+  const wide = HALF * (sl.turn ? tip.wide : sofaWidth(f, side)), ledge = Math.max(0, (off - BACK_FOOT) / (HALF - BACK_FOOT));
+  const inBack = off < PLANTER ? off * taper(sl.s) : off * thick;
+  let y = Math.sign(c.y) * (off <= BACK_FOOT ? inBack * left : foot + ledge * (wide - foot));
   // on the inside of a tight bend the section is squeezed so it does not fold over itself
   const half = sl.room * 0.5, d = Math.abs(y);
   if (sl.inner && y * sl.inner > 0 && d > half) y = Math.sign(y) * (half + (d - half) * Math.max(0.2, Math.min(1, half / Math.max(1e-6, HALF - half))));
-  const a = (sl.turn * Math.PI) / 2, across = y * Math.cos(a), outer = Math.max(0, Math.abs(y) - foot);
-  // (the nose is a half circle, the seat before it a narrower ledge)
-  const wide = HALF * sofaWidth(sl.s / LONG), past = (Math.min(Math.abs(y), foot) + (outer * (wide * SOFA_CAP - foot)) / (wide - foot)) * Math.sin(a);
-  return [AT[0] + sl.p[0] + sl.n[0] * across + sl.out[0] * past, AT[1] + sl.p[1] + sl.n[1] * across + sl.out[1] * past, shut(sl) && over ? 0.8 : c.z];
+  const nose = BACK_TIP * gone, past = off <= BACK_FOOT ? (nose * inBack) / (BACK_FOOT * thick) : nose + ledge * (tip.past * HALF - nose);
+  const on = sl.s + (f > 0.5 ? past : -past), p = past ? at(on) : sl.p, t = past ? tangent(on) : null, n = t ? [-t[1], t[0]] as const : sl.n;
+  return [AT[0] + p[0] + n[0] * y, AT[1] + p[1] + n[1] * y, shut(sl) && over ? 0.8 : c.z];
 }
 /** What the face between slices k and k + 1, points c and c + 1 of the section, is made of; null: nothing there. */
 function cell(c: number, k: number): { stuff: Stuff; rgb: Rgb; puff: number } | null {
@@ -283,7 +302,7 @@ function plants(m: ModelBuilder): void {
  * A place by the sofa, in TILES: f of the way along (0..1), side -1 (east) or 1 (west), d metres out from its middle (about .5:
  * on the seat, past 1.1: on the floor before it); face: a unit vector, out from the back.
  */
-export function sofaSeat(f: number, side: -1 | 1, d = 0.5 * sofaWidth(f)): { i: number; j: number; face: Vec2 } {
+export function sofaSeat(f: number, side: -1 | 1, d = 0.5 * sofaWidth(f, side)): { i: number; j: number; face: Vec2 } {
   const s = Math.max(0.3, Math.min(LONG - 0.3, f * LONG)), c = at(s), t = tangent(s), n: Vec2 = [-t[1] * side, t[0] * side];
   return { i: (AT[0] + c[0] + n[0] * d) * M, j: (AT[1] + c[1] + n[1] * d) * M, face: n };
 }
