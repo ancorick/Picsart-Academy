@@ -122,7 +122,7 @@ const MODELS: readonly (readonly [name: string, build: (m: ModelBuilder) => void
   ["entrance", entrance, { ...NONE, boxes: 0, wholes: 0, panes: 1, hash: "f853f9c363124673" }],
   // (as it was by the entrance; in the lecture room it is longer)
   ["the glass board", m => glassBoard(m, { x: 20.775, y: 19.04 }), { ...NONE, boxes: 8, wholes: 2, panes: 1, blocks: 1, hash: "3354f14fc759bd40" }],
-  ["the lecture room's cooler", m => lectureCooler(m, { x: 11.43, y: 10.185 }), { ...NONE, boxes: 28, wholes: 3, blocks: 2, hash: "5db80192fe3b499c" }],
+  ["the lecture room's cooler", m => lectureCooler(m, { x: 11.43, y: 10.185 }), { ...NONE, boxes: 28, wholes: 3, blocks: 2, hash: "3d6db711881676c6" }],
   ["fence", m => FENCES.forEach(f => fence(m, ...f)), { ...NONE, boxes: 42, wholes: 3, hash: "4630859cd3a6a13a" }],
   ["hack", hack, { ...NONE, boxes: 296, thin: 267, wholes: 2, walls: 1, linings: 2, chairs: 5, laptops: 5, blocks: 2, places: 5, hash: "a049816de4911445" }],
   // (hopper's and library's are not the old ones' on the west wall alone: the duct lies where the old picture showed it, behind
