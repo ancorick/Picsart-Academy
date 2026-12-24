@@ -64,15 +64,19 @@ function furniture1(): FurnitureItem[] {
   add("board", 20.15, 9.45, 1.4, 0.5, front);
   add("board", 18.85, 8.6, 0.5, 1.4);
 
-  // --- General zone: two long booths, each a table with a bench on both sides, 0.6 m apart.
-  for (const x of [13.2, 15.6]) {
-    add("bench", x - (0.45 + BENCH / 2), 4.7, BENCH, 3.6);
+  // --- Green Space: two long booths, each a table with a bench on both sides, as the owner put them: the inner benches
+  // stand back to back.
+  for (const [west, x, east] of [
+    [12.7, 13.5, 14.3],
+    [14.7, 15.5, 16.27],
+  ] as const) {
+    add("bench", west, 4.7, BENCH, 3.6);
     add("table", x, 4.7, 0.9, 3.6);
-    add("bench", x + (0.45 + BENCH / 2), 4.7, BENCH, 3.6);
+    add("bench", east, 4.7, BENCH, 3.6);
   }
 
   // --- Managers: two work tables, the same kind as in the Aquarium, along x, east of the meeting room wall (x 9.56)
-  for (const y of [2.39, 5.2]) add("cowork", 10.8, y, 2.2, 0.9, { seats: 3 });
+  for (const y of [2.4, 5.2]) add("cowork", 11.1, y, 2.2, 0.9, { seats: 3 });
 
   // --- Aquarium, x 16.7..24.05, y 2.65..6.9
   // Glass walls instead of tall white ones (nothing hides behind them), a low wooden wall along the south side; the

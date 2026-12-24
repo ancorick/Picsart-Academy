@@ -63,9 +63,9 @@ function furnish1(): Furnish {
   // south of Green Space: two long tables with a bench on each side, six places along each bench
   const benches = drawn(24, 8, "student", true);
   for (const [x, look] of [
-    [12.52, "+i"],
-    [13.88, "-i"],
-    [14.93, "+i"],
+    [12.7, "+i"],
+    [14.3, "-i"],
+    [14.7, "+i"],
     [16.27, "-i"],
   ] as const)
     for (const y of [3.2, 3.8, 4.4, 5.0, 5.6, 6.2]) benches([x, y, look]);
@@ -112,7 +112,7 @@ function furnish1(): Furnish {
     [1.59, 3.19],
     [4.4, 6.0],
   ] as const)
-    for (const x of [10.07, 10.8, 11.53]) {
+    for (const x of [10.37, 11.1, 11.83]) {
       managers([x, n, "+j", [0, 0.1]]);
       managers([x, s, "-j", [0, -0.1]]);
     }

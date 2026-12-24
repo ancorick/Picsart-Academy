@@ -13,10 +13,10 @@ import type { FloorModel, Place } from "./types";
 const GOLD: Record<FloorNo, Record<"seats" | "spots" | "objects" | "benches", [number, string]>> = {
   // (floor 1's hall has a longer sofa than the old site's: 8 places by it more)
   1: {
-    seats: [89, "b946ff9443f806b83ee6f9208be5cc989f4353a3"],
-    spots: [177, "7d17cf988e2552338374f7e3e6919ec8b8ee807b"],
-    objects: [323, "1d06a72e3c5270e6b66bfeb61e093b6fe3f347a4"],
-    benches: [15, "3e2e6b2d6f75f8a9ab34ea2b340b955a7810a9ec"],
+    seats: [89, "e25fcf9beba7204f1ca4664447dad5b63f33f95c"],
+    spots: [177, "c79e577de99c906c4ae484091c758add90476f18"],
+    objects: [323, "9b3f645eee2711a08df800018f5b104d7610ef2c"],
+    benches: [15, "0e4299736e1fffdceb73a1292c7bb3f27ff80f6c"],
   },
   2: {
     seats: [81, "d335ee038957622e91ffcafd1b975fbfdf3da410"],
