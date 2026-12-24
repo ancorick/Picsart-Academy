@@ -15,7 +15,7 @@ const GOLD: Record<FloorNo, Record<"seats" | "spots" | "objects" | "benches", [n
   1: {
     seats: [89, "f0b90055be7ca2125017d5e63261849d94dfc0d1"],
     spots: [177, "af472fa137d7c0f95c88cd5e9fdf6548529bd59e"],
-    objects: [323, "925c86294348232549f5607577298e298dbf8324"],
+    objects: [323, "ea9f7560e04d48cd9e6cf6051f7552b867d1579b"],
     benches: [15, "3e2e6b2d6f75f8a9ab34ea2b340b955a7810a9ec"],
   },
   2: {

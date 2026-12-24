@@ -231,15 +231,8 @@ function walls(m: ModelBuilder): void {
   }
 }
 
-/** The lectern by the board's north end; the glass board along the north wall, beside the last pillar, the water corner on its right, the pier after it. */
+/** Along the north wall from the last pillar to the corner: the glass board, the water corner, the pier, the lectern. */
 function northEast(m: ModelBuilder): void {
-  const x0 = 15.45, x1 = 15.85, y0 = 11.95, y1 = 12.45;
-  m.box(x0 - 0.04, x1 + 0.02, y0 - 0.03, y1 + 0.03, 0, 0.04, WHITE);
-  m.box(x0, x1, y0, y1, 0.04, 1.02, WHITE, PANEL_EDGE);
-  m.box(x0 - 0.08, x1 + 0.02, y0 - 0.04, y1 + 0.04, 1.02, 1.08, [250, 250, 248], PANEL_EDGE);
-  m.box(x0 - 0.08, x0 - 0.05, y0 - 0.04, y1 + 0.04, 1.08, 1.1, [210, 210, 206]); // the lip
-  m.end();
-  m.block(x0 - 0.08, x1 + 0.02, y0 - 0.04, y1 + 0.04);
   const half = 0.8, stand = 0.05; // half the glass; its stand beyond it, right up against the pillar
   const boardX = NORTH_PILLARS[3]! + PILLAR_W + stand + half;
   glassBoard(m, { x: boardX, y: Y0 + FACE + 0.31, half });
@@ -247,6 +240,14 @@ function northEast(m: ModelBuilder): void {
   lectureCooler(m, { x: cx, y: Y0 + FACE + 0.015 });
   m.lining(px0, px1, Y0 + FACE + 0.015, Y0 + FACE + PIER[2], PILLAR, "n");
   m.block(px0, px1, Y0 + FACE, Y0 + FACE + PIER[2]);
+  // the lectern: in the middle between the pier and the east wall, its back to the north one, it looks into the room
+  const mid = (px1 + X1 - FACE) / 2, x0 = mid - 0.25, x1 = mid + 0.25, y0 = Y0 + FACE + 0.04, y1 = y0 + 0.4;
+  m.box(x0 - 0.03, x1 + 0.03, y0 - 0.02, y1 + 0.04, 0, 0.04, WHITE);
+  m.box(x0, x1, y0, y1, 0.04, 1.02, WHITE, PANEL_EDGE);
+  m.box(x0 - 0.04, x1 + 0.04, y0 - 0.02, y1 + 0.08, 1.02, 1.08, [250, 250, 248], PANEL_EDGE);
+  m.box(x0 - 0.04, x1 + 0.04, y1 + 0.05, y1 + 0.08, 1.08, 1.1, [210, 210, 206]); // the lip
+  m.end();
+  m.block(x0 - 0.04, x1 + 0.04, y0 - 0.02, y1 + 0.08);
 }
 
 export function lecture(m: ModelBuilder): void {
