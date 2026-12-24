@@ -18,8 +18,9 @@ const rowZ = (k: number): number => Math.max(0, k - 2) * STEP; // rows 1 and 2 o
 const SEATS = Array.from({ length: 10 }, (_, k) => 19.1 - k * 0.79); // the chairs along a row, south to north
 const TABLE_H = 0.7;
 const SOUTH_PILLAR = [7.66, 7.92] as const, SOUTH_PILLAR_OUT = 0.3, SOUTH_COLUMN = [11.6, 11.95] as const;
-// (the owner had them widened twice, from .45 and from .7, the gaps between them kept: 1.47, 1.43 and 1.45)
-const PILLAR_W = 0.95, PILLAR = "#4d4844", PILLAR_OUT = 0.7, NORTH_PILLARS = [5.28, 7.7, 10.08, 12.48];
+// (the owner had them widened from .45, the gaps between them kept: 1.47, 1.43 and 1.45; as wide as leaves .77 free between
+// the pier and the east wall)
+const PILLAR_W = 0.845, PILLAR = "#4d4844", PILLAR_OUT = 0.7, NORTH_PILLARS = [5.28, 7.595, 9.87, 12.165];
 /** the hall's shelf set into the first one from the other side: where it ends, east and south */
 const SHELF_END = [5.73, 10.45] as const;
 const PILLAR_FRONT = Y0 + FACE + 0.015 + PILLAR_OUT; // where the pillars' faces stand
