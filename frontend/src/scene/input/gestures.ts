@@ -1,5 +1,6 @@
 // The hand on the map: a drag (it glides on when let go), two fingers (pinch, and turned: the building turns with them),
-// one finger's zoom (a tap, then a second one held and dragged), the wheel, a double click, a tap. Everything that moves
+// one finger's zoom (a tap, then a second one held and dragged), the wheel, a double click, a tap; an admin's right button
+// turns the building to any angle (view/freeTurn.ts). Everything that moves
 // the camera goes to CameraModel in the event itself; what is under the hand and what a tap does is asked of `acts`.
 import { FEATURES } from "../../config/features";
 import { EDGE, makePull } from "../../view/both";
@@ -62,6 +63,8 @@ const ZOOMED_MS = 600;
 const TURN_AT = 0.2;
 const TURN_AT_ZOOM = 0.45;
 const PINCHED = 0.22;
+/** radians for one px of the right button's way: a quarter in 260 px */
+const SPIN = Math.PI / 520;
 /** ln of the zoom for one px of the wheel; a trackpad's pinch comes as a wheel with ctrl held */
 const WHEEL = 0.0018;
 const WHEEL_PINCH = 0.01;
@@ -91,6 +94,8 @@ export function attachGestures(el: GestureElement, model: CameraModel, acts: Ges
   const pinch = { on: false, a: 0, b: 0, d: 1, z: 1, ang: 0, rot: 0, seen: false, mx: 0, my: 0 };
   /** the building turning with the fingers: from the camera's turn `from`, at the fingers' `rot0`; to: the quarter near */
   const twist = { on: false, from: 0, rot0: 0, to: 0 };
+  /** the right button held turns the map round the point it came down at, from the turn it had then */
+  const spin = { on: false, x: 0, y: 0, from: 0 };
   /** the last tap of a finger, and the second one held: the zoom it began at, the height it came down at */
   const first = { on: false, t: 0, x: 0, y: 0 };
   const one = { on: false, y: 0, z: 1, sx: 0, sy: 0 };
@@ -152,7 +157,13 @@ export function attachGestures(el: GestureElement, model: CameraModel, acts: Ges
     if (ids.length === 2) {
       startPinch();
       twist.on = false;
-      drag.on = one.on = false;
+      drag.on = one.on = spin.on = false;
+    } else if (env.free && e.button === 2 && e.pointerType === "mouse" && !editor.open) {
+      acts.letGo();
+      spin.on = true;
+      spin.x = e.clientX;
+      spin.y = e.clientY;
+      spin.from = cam.a;
     } else {
       startDrag(e.clientX, e.clientY, 0);
       one.on =
@@ -198,7 +209,7 @@ export function attachGestures(el: GestureElement, model: CameraModel, acts: Ges
     }
     model.twist(twist.from + pinch.rot - twist.rot0, mx, my);
     // (into the next quarter's half: that is where it goes when let go)
-    if (cam.aTo !== twist.to) buzz(8);
+    if (!env.free && cam.aTo !== twist.to) buzz(8);
     twist.to = cam.aTo;
   };
   const moveDrag = (x: number, y: number): void => {
@@ -244,6 +255,7 @@ export function attachGestures(el: GestureElement, model: CameraModel, acts: Ges
     xs[k] = x;
     ys[k] = y;
     if (pinch.on && ids.length >= 2) movePinch();
+    else if (spin.on) model.twist(spin.from - (x - spin.x) * SPIN, spin.x, spin.y);
     else if (drag.on) moveDrag(x, y);
   };
 
@@ -267,7 +279,8 @@ export function attachGestures(el: GestureElement, model: CameraModel, acts: Ges
       tap = drag.on && last && lifted && drag.moved < STILL;
     if (drag.on && last && drag.moved > STILL && now - drag.t < THROW_MS && far(drag.vx, drag.vy) > THROW_SPEED)
       model.glide(drag.vx, drag.vy);
-    drag.on = one.on = false;
+    if (spin.on) model.untwist();
+    drag.on = one.on = spin.on = false;
     // (kept for the next one; a tap that has zoomed is not a first one)
     first.on = tap && e.pointerType === "touch";
     first.t = now;
@@ -296,6 +309,10 @@ export function attachGestures(el: GestureElement, model: CameraModel, acts: Ges
     if (performance.now() - zoomedAt < ZOOMED_MS) return;
     if (!acts.editor.open && !acts.both) model.zoomAt(2, e.clientX, e.clientY);
   };
+  // (the right button turns: no menu of the browser over the map then)
+  const menu = (e: Event): void => {
+    if (env.free) e.preventDefault();
+  };
   const wheel = (e: WheelEvent): void => {
     e.preventDefault();
     const dy = e.deltaY * (e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? env.H : 1);
@@ -312,6 +329,7 @@ export function attachGestures(el: GestureElement, model: CameraModel, acts: Ges
   el.addEventListener("pointercancel", up);
   el.addEventListener("pointerleave", leave);
   el.addEventListener("dblclick", dblclick);
+  el.addEventListener("contextmenu", menu);
   el.addEventListener("wheel", wheel, { passive: false });
   return {
     get busy() {
@@ -324,10 +342,11 @@ export function attachGestures(el: GestureElement, model: CameraModel, acts: Ges
       el.removeEventListener("pointercancel", up);
       el.removeEventListener("pointerleave", leave);
       el.removeEventListener("dblclick", dblclick);
+      el.removeEventListener("contextmenu", menu);
       el.removeEventListener("wheel", wheel);
       if (editing >= 0) acts.editor.cancel();
       if (!ids.length) return;
-      if (twist.on) model.untwist();
+      if (twist.on || spin.on) model.untwist();
       model.hold(false);
       el.classList.remove("drag");
     },

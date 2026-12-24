@@ -1,10 +1,11 @@
 // The settings: a round button at the top left and a small card under it, a list of what there is to set: the picture's
-// quality and the site's language (each a page of its own in the same card), the visitor's account (ui/account, a window) and, once they are signed in,
+// quality and the site's language (each a page of its own in the same card), an admin's switch of the free turn, the visitor's account (ui/account, a window) and, once they are signed in,
 // their own person (ui/wardrobe, over the whole screen).
 import { lang, LANGS, tr } from "../config/lang";
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { fullName } from "../config/profile";
+import { setFreeTurn } from "../view/freeTurn";
 import { chooseLang } from "../view/language";
 import { setQualityMode, type QualityMode } from "../view/quality";
 import { isLocked } from "../view/member";
@@ -43,7 +44,9 @@ export function Settings() {
     profile = useOffice((s) => s.profile),
     mine = useOffice((s) => s.mine),
     member = useOffice((s) => s.member),
-    locked = useOffice(isLocked);
+    locked = useOffice(isLocked),
+    admin = useOffice((s) => s.admin),
+    free = useOffice((s) => s.freeTurn);
   const [page, setPage] = useState<"list" | Sub>("list"),
     [was, setWas] = useState(open);
   const card = useRef<HTMLElement>(null);
@@ -112,6 +115,13 @@ export function Settings() {
               <small>{locked ? tr("Сначала войдите в аккаунт") : !profile ? tr("Добавить себя") : mine === "pending" ? tr("Заявка ждёт решения") : mine === "declined" ? tr("Заявка отклонена") : fullName(profile)}</small>
               <Arrow d="m8 4.5 5.5 5.5L8 15.5" />
             </button>
+            {admin && (
+              <button type="button" className="st-row st-switch" data-switch="free-turn" role="switch" aria-checked={free} onClick={() => setFreeTurn(!free)}>
+                <span>{tr("Свободный поворот карты")}</span>
+                <small>{tr("Правой кнопкой мыши или двумя пальцами")}</small>
+                <i aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
         <div className="st-page" data-page="language" hidden={page !== "language"}>

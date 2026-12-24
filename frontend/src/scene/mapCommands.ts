@@ -15,10 +15,11 @@ import { provide } from "../view/commands";
 import { CROSS_MS, fitOf, LEFT_MS, MARKS, marksOf } from "../view/floorChange";
 import { focusedPerson, followPerson, focusRoom, unfocus } from "../view/focus";
 import { buildOf, byPieces, FIRST, intro } from "../view/intro";
+import { turnsFreely } from "../view/freeTurn";
 import { nameOfPerson } from "../view/people";
 import { bodies } from "../view/sampled";
 import { sessionNow } from "../view/session";
-import { adminOpen, office, setOffice } from "../view/store";
+import { adminOpen, office, setOffice, useOffice } from "../view/store";
 import { frameMode } from "../view/storeys";
 import { cam, camera, floorsBoxes } from "./camera/mapCamera";
 import { placeNow, seenAt } from "./camera/placeNow";
@@ -94,7 +95,7 @@ function showFloor(n: FloorNo, built: boolean): void {
   if (changing) marks(marksWere);
   setOffice({ floor: n, both: false, tip: null });
   syncMode();
-  cam.a = cam.aTo = nearestQuarter(cam.aTo);
+  cam.a = cam.aTo = env.free ? cam.aTo : nearestQuarter(cam.aTo);
   camera.fitView(true);
   if (changing && built) {
     const fit = fitOf(marksWere, marks(marksAre));
@@ -287,7 +288,11 @@ function goPerson(name: string): string | null {
 /** Gives the map's half of the commands; the function given back takes it away. */
 export function provideMap(): () => void {
   syncMode();
-  return provide({
+  // (the switch is off, or the admin is out: the map stands by quarters again)
+  const straight = useOffice.subscribe((s, was) => {
+    if (turnsFreely(was) && !turnsFreely(s)) camera.straighten();
+  });
+  const back = provide({
     setFloor: (n) =>
       then(() => {
         // (asked here and not by the keys and the buttons: another floor pressed just before is shown by now)
@@ -315,5 +320,9 @@ export function provideMap(): () => void {
       if (byPieces("intro", query(), isCalm())) intro.start(FIRST);
     },
   });
+  return () => {
+    straight();
+    back();
+  };
 }
 export const modeSettled = (): boolean => !waiting && modeNow() === frameMode(office().floor, bothShown(both));

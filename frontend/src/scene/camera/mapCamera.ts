@@ -8,6 +8,7 @@ import { bothBoxes, floorHull, hullBox, makeBothBoxes, roundBoth, type BothBoxes
 import { CameraModel, type Cam, type CameraEnv } from "../../view/camera/model";
 import { makeTurn, ZPX } from "../../view/camera/projection";
 import { isCalm } from "../../view/calm";
+import { turnsFreely } from "../../view/freeTurn";
 import { sessionNow } from "../../view/session";
 import { office } from "../../view/store";
 import { hullInBuilding } from "../../view/storeys";
@@ -72,6 +73,9 @@ const env: CameraEnv = {
   },
   get calm() {
     return isCalm();
+  },
+  get free() {
+    return turnsFreely(office());
   },
   box(_a, out) {
     if (!both.on) return shownBox(out);

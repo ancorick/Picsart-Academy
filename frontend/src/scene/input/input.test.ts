@@ -425,6 +425,43 @@ describe("picking", () => {
   });
 });
 
+describe("an admin's free turn", () => {
+  const drag = (button: number): void => {
+    el.give(at("pointerdown", 1, "mouse", 600, 400, { button }));
+    for (let k = 1; k <= 5; k++) el.give(at("pointermove", 1, "mouse", 600 - k * 20, 400));
+    el.give(at("pointerup", 1, "mouse", 500, 400, { button }));
+    for (let k = 0; k < 200; k++) emitFrame((now += 16), 0.016);
+  };
+  const off = (): void => setOffice({ admin: false, freeTurn: true });
+  beforeEach(off);
+  afterAll(off);
+  it("the right button held turns the map, and it stays at that angle", () => {
+    setOffice({ admin: true });
+    drag(2);
+    expect(cam.a).toBeCloseTo((100 * Math.PI) / 520);
+    expect(cam.aTo).toBe(cam.a);
+    camera.turn(1);
+    expect(cam.aTo).toBeCloseTo(Math.PI / 2);
+    camera.turn(-1);
+    expect(cam.aTo).toBeCloseTo(0);
+  });
+  it("switched off, or nobody signed in: it moves the map as before", () => {
+    for (const s of [{ admin: true, freeTurn: false }, { admin: false, freeTurn: true }]) {
+      setOffice(s);
+      drag(2);
+      expect(cam.a).toBe(0);
+    }
+  });
+  it("the left button moves the map; straightened, it goes to the nearest quarter", () => {
+    setOffice({ admin: true });
+    drag(0);
+    expect(cam.a).toBe(0);
+    cam.a = cam.aTo = 1;
+    camera.straighten();
+    expect(cam.aTo).toBeCloseTo(Math.PI / 2);
+  });
+});
+
 it("taken off, nothing listens any more", () => {
   detach();
   expect([el.listening, win.listening]).toEqual([0, 0]);

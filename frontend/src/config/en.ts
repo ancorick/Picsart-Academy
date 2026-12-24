@@ -544,6 +544,8 @@ export const EN = {
   "больше не подходит": "no longer fits",
   "Пока никого: расписание ещё не получено или под условия никто не подходит.": "Nobody yet: the schedule has not come, or nobody in it fits.",
   "Язык": "Language",
+  "Свободный поворот карты": "Free map rotation",
+  "Правой кнопкой мыши или двумя пальцами": "Right mouse button or two fingers",
   "Имя##целиком": "Name",
   "Вернуть##на место": "Bring back",
   "Стены": "Walls",

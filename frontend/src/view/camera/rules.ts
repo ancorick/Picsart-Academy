@@ -7,6 +7,11 @@ export const HUD = 76;
 export const Z_MAX = 5;
 export const QUARTER = Math.PI / 2;
 export const nearestQuarter = (a: number): number => Math.round(a / QUARTER) * QUARTER;
+/** The next quarter that way: from between two of them it is the nearer end of a quarter, not a quarter on. */
+export const nextQuarter = (a: number, k: -1 | 1): number => {
+  const q = a / QUARTER;
+  return (k > 0 ? Math.floor(q + 1e-3) + 1 : Math.ceil(q - 1e-3) - 1) * QUARTER;
+};
 
 /** One object for the whole life of the page; written by the model, read by everybody. */
 export interface Cam {
@@ -32,6 +37,8 @@ export interface CameraEnv {
   readonly whole: boolean;
   /** the visitor asked for less motion: the edge is a wall, nothing glides */
   readonly calm: boolean;
+  /** the hand may leave the map at any angle (view/freeTurn.ts); not given: by quarters only */
+  readonly free?: boolean;
   /** the turn now, of the shown floor: the model keeps it on cam.a */
   readonly turn: Turn;
   readonly centre: readonly [number, number];

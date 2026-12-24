@@ -5,6 +5,7 @@ import { buildFloor } from "../office/floor";
 import { SimClock, STEP_MS } from "../sim/clock";
 import { createOfficeSim } from "../sim/office";
 import type { OfficeSim } from "../sim/types";
+import { freeTurnKept } from "../view/freeTurn";
 import { intro } from "../view/intro";
 import { lifeLog } from "../view/lifeLog";
 import { startProfile } from "../view/profile";
@@ -49,6 +50,7 @@ export function start(): Started {
     // (a phone: folded at first, the map first)
     lessons: kept("office-now-open") !== "0" && !matchMedia(PHONE).matches,
     nogl: map ? null : "none",
+    freeTurn: freeTurnKept(),
   });
   const session = building(asked);
   startSession(session);

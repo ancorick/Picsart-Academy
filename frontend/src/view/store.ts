@@ -50,6 +50,8 @@ export interface OfficeState {
   staff: boolean;
   /** an admin: the editor is theirs */
   admin: boolean;
+  /** the admin's choice: the map turns to any angle (view/freeTurn.ts); for the others it changes nothing */
+  freeTurn: boolean;
   panel: Panel | null;
   lessons: boolean;
   search: boolean;
@@ -96,6 +98,7 @@ export const useOffice = create<OfficeState>()(() => ({
   others: [],
   staff: false,
   admin: false,
+  freeTurn: true,
   panel: null,
   lessons: false,
   search: false,

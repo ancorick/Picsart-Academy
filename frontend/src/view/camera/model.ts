@@ -9,7 +9,7 @@ import { FEATURES } from "../../config/features";
 import type { Vec2 } from "../../config/types";
 import { startPose, type Fit } from "../floorChange";
 import { groundAt, project, setTurn } from "./projection";
-import { ease, give, HUD, nearestQuarter, past, QUARTER, Z_MAX, type Cam, type CameraEnv, type PanKey, type TrackPoint } from "./rules";
+import { ease, give, HUD, nearestQuarter, nextQuarter, past, Z_MAX, type Cam, type CameraEnv, type PanKey, type TrackPoint } from "./rules";
 
 export { HUD, nearestQuarter, Z_MAX, type Cam, type CameraEnv, type PanKey, type TrackPoint } from "./rules";
 
@@ -254,16 +254,16 @@ export class CameraModel {
   }
 
   // ---------------------------------------------------------------- turns
-  /** A quarter on. The whole floor on the screen stays fitted as it turns; closer in the middle of the screen stays. */
+  /** To the next quarter. The whole floor on the screen stays fitted as it turns; closer in the middle of the screen stays. */
   turn(k: -1 | 1): void {
     if (!this.follow) this.follow = !this.zooming && this.cam.z <= this.fitZ() * 1.1;
-    this.cam.aTo += k * QUARTER;
+    this.cam.aTo = nextQuarter(this.cam.aTo, k);
     this.flying = false;
     this.gliding = false;
   }
   /**
    * The hand has the turn: it is `a`, the floor under (sx, sy) stays under it, and where it is going is the nearest
-   * quarter; let go (untwist), it goes there as a turn by the buttons does.
+   * quarter; let go (untwist), it goes there as a turn by the buttons does. Turning freely it stays at `a`.
    */
   twist(a: number, sx: number, sy: number): void {
     const { cam, env, p } = this;
@@ -272,12 +272,16 @@ export class CameraModel {
     const dx = (sx - env.W / 2) / cam.z,
       dy = (sy - env.H / 2) / cam.z;
     this.turnRound(a, dx, dy);
-    cam.aTo = nearestQuarter(a);
+    cam.aTo = env.free ? a : nearestQuarter(a);
     cam.x = p[0] - dx;
     cam.y = p[1] - dy;
   }
   untwist(): void {
     this.twisting = false;
+  }
+  /** Back to the nearest quarter, as a turn by the buttons goes: it turns freely no more. */
+  straighten(): void {
+    this.cam.aTo = nearestQuarter(this.cam.aTo);
   }
   /** The turn set to `a`; into p: where the floor point is now that was (dx, dy) from the camera. */
   private turnRound(a: number, dx: number, dy: number): void {

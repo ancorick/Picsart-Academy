@@ -1752,6 +1752,49 @@ body {
   top: calc(50% - 9px);
   color: var(--muted);
 }
+/* (a switch: on or off here and now, the row does not look chosen) */
+.st-list .st-switch {
+  padding-right: 60px;
+}
+.st-list .st-switch small {
+  white-space: normal;
+}
+.settings .st-list .st-switch[aria-checked="true"] {
+  border-color: #e7eaf1;
+  background: transparent;
+  box-shadow: none;
+}
+.night .settings .st-list .st-switch[aria-checked="true"],
+.settings.night .st-list .st-switch[aria-checked="true"] {
+  border-color: rgb(148 163 184 / 0.22);
+}
+.st-switch i {
+  position: absolute;
+  right: 12px;
+  top: calc(50% - 11px);
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: #c3cad8;
+  transition: background 0.18s;
+}
+.st-switch i::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s;
+}
+.st-switch[aria-checked="true"] i {
+  background: #6366f1;
+}
+.st-switch[aria-checked="true"] i::after {
+  transform: translateX(16px);
+}
 
 /* ---------- one's own person (ui/wardrobe) ----------
    A panel over the whole screen, on the map's navy, with no panes and no frames: the robot, large, in a soft light at the
