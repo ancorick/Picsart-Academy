@@ -33,7 +33,7 @@ export const PIECES1: readonly RoomPiece[] = [
   { id: "general-p", group: "general", box: [253.4, 332.7, 310.1, 390.1] },
   { id: "general-pb", group: "general", box: [253.4, 390.1, 302.7, 430.5], walls: false },
   { id: "general-ln", group: "general", box: [302.7, 390.1, 623.5, 430.5], walls: false },
-  { id: "general-s", group: "general", box: [623.5, 390.1, 775.4, SOUTH], label: [18.8, 12.0], sub: true },
+  { id: "general-s", group: "general", box: [623.5, 390.1, 775.4, SOUTH], label: [18.3, 17.2], sub: true },
   { id: "general-e", group: "general", box: [775.4, 390.1, 867.3, 410.4] },
   { id: "reception", box: [775.4, 410.4, 867.3, SOUTH], label: [23.4, 10.7], card: true },
   { id: "kitchen", box: [867.3, NORTH, EAST, 331.0], tiles: true, label: [28.2, 2.4], card: true },

@@ -61,8 +61,8 @@ it("the stairs: floor 1's own is seen while it is itself, the other flight under
 describe("the hall's sofa", () => {
   const room = makeRoom(hallSofa), [thing] = room.things;
   /** by colour: how many cells, their middle, how dark on the average */
-  const CELLS: readonly (readonly [c: string, n: number, x: number, y: number, z: number, puff: number])[] = [["120,72,14", 160, 31.461, 25.001, 0.83, 1], ["221,145,38", 3372, 31.525, 25.032, 0.849, 0.97], ["28,30,33", 312, 31.465, 24.899, 1.278, 1], ["46,36,30", 78, 31.465, 24.899, 1.233, 1], ["70,44,14", 212, 31.517, 25.018, 0.056, 1]];
-  it("has the old one's cells, where they were", () => {
+  const CELLS: readonly (readonly [c: string, n: number, x: number, y: number, z: number, puff: number])[] = [["120,72,14", 288, 31.606, 23.343, 0.83, 1], ["221,145,38", 5511, 31.624, 23.35, 0.841, 0.97], ["28,30,33", 600, 31.594, 23.267, 1.278, 1], ["46,36,30", 150, 31.594, 23.267, 1.232, 1], ["70,44,14", 354, 31.62, 23.34, 0.056, 1]];
+  it("has its cells where they are to be", () => {
     const sums = new Map<string, number[]>();
     for (const p of thing!.prims) {
       if (p.k !== "sheet") continue;
@@ -85,18 +85,18 @@ describe("the hall's sofa", () => {
       expect(s[4]! / n).toBeCloseTo(puff, 1);
     }
   });
-  it("has the old one's leaves, all of them its own", () => {
+  it("has its leaves, all of them its own", () => {
     expect(room.things).toHaveLength(1);
-    expect(room.leaves).toHaveLength(775);
+    expect(room.leaves).toHaveLength(1396);
     expect(room.leaves.every(l => l.thing === 0)).toBe(true);
     // (moss stands upright, a leaf where the old one had a ball: the rest are hashed)
     const tips = room.leaves.filter(l => l.tip[0] !== l.base[0] || l.tip[1] !== l.base[1]).map(l => l.tip.map(v => String(Number(v.toFixed(4)) || 0)).join(" "));
-    expect([tips.length, digest(tips)]).toEqual([595, "ea09ef680b29a0bd"]);
+    expect([tips.length, digest(tips)]).toEqual([1090, "1968301f28bee076"]);
   });
-  it("seats 13, and its resident", () => {
-    expect(room.places).toHaveLength(13);
-    expect(room.blocks).toHaveLength(12);
-    near([SOFA_RESIDENT.i, SOFA_RESIDENT.j, ...SOFA_RESIDENT.face], [33.30831165356787, 25.241257753031608, 0.9999692217246372, -0.007845737914516758], 9);
+  it("seats 22, and its resident", () => {
+    expect(room.places).toHaveLength(22);
+    expect(room.blocks).toHaveLength(21);
+    near([SOFA_RESIDENT.i, SOFA_RESIDENT.j, ...SOFA_RESIDENT.face], [33.01991385780382, 24.844945479777813, 0.8528398077104328, 0.5221726365718833], 9);
   });
 });
 

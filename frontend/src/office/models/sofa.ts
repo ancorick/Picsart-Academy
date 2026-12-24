@@ -1,7 +1,7 @@
-// The hall's sofa, floor 1: one long S of mustard velvet in six modules, seats on both sides back to back, a narrow
+// The hall's sofa, floor 1: one long S of mustard velvet in ten modules, seats on both sides back to back, a narrow
 // planter along the top of the backs full of silvery succulents, dusty miller and moss.
 //
-// A curve through points traced from the photo (the spine) is cut into slices; each carries the same cross-section, the
+// A curve through a few points (the spine; its shape and length are the owner's drawing over the map) is cut into slices; each carries the same cross-section, the
 // ends are rounded by narrowing it along a quarter circle. Metres, but for sofaSeat and the places: tiles.
 import type { Rect, Rgb, Vec2, Vec3 } from "../types";
 import { M } from "../../config/types";
@@ -9,13 +9,13 @@ import { seeded } from "../seeded";
 import type { ModelBuilder } from "./kit";
 
 /** its middle on the plan */
-const AT: Vec2 = [19.75, 15.625];
+const AT: Vec2 = [19.75, 14.65];
 /** half its width */
 const HALF = 0.72;
-/** how much the S is squeezed sideways to fit in the hall */
-const SQUEEZE = 0.35;
-// pixels of the photo, 4 mm each, from the north end to the south one
-const TRACE: readonly Vec2[] = [[225, 150], [330, 205], [398, 292], [370, 382], [242, 470], [180, 560], [190, 680], [240, 760], [330, 858], [430, 925], [505, 968]];
+/** The spine on the plan, from the north end (by the pod) to the south one (by the entrance). */
+const SPINE: readonly Vec2[] = [[19.2, 12.05], [19.72, 12.35], [20.16, 12.85], [20.27, 13.45], [20.02, 14.1], [19.62, 14.7], [19.3, 15.3], [19.24, 15.9], [19.5, 16.45], [19.92, 16.85], [20.4, 17.1]];
+/** how many modules it is made of */
+const MODULES = 10;
 
 type Stuff = "plinth" | "front" | "seat" | "back" | "top" | "lip" | "soil";
 const VELVET: Rgb = [221, 145, 38], SEAM: Rgb = [120, 72, 14];
@@ -119,11 +119,7 @@ function smooth(raw: Knot[]): Knot[] {
     });
   return line;
 }
-const LINE: readonly Knot[] = (() => {
-  const xs = TRACE.map(p => p[0]), ys = TRACE.map(p => p[1]);
-  const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
-  return smooth(curve(TRACE.map(([x, y]): Vec2 => [(x - mx) * 0.004 * SQUEEZE, (y - my) * 0.004]), 0.045));
-})();
+const LINE: readonly Knot[] = smooth(curve(SPINE.map(([x, y]): Vec2 => [x - AT[0], y - AT[1]]), 0.045));
 const LONG = LINE[LINE.length - 1]!.s;
 const onLine = (s: number): number => Math.max(0, Math.min(LONG, s));
 
@@ -160,8 +156,8 @@ function slice(s: number, w: number, beyond = 0): Slice {
   const p = at(s), t = tangent(s), k = beyond ? 0 : bend(s);
   return { p: [p[0] + t[0] * beyond, p[1] + t[1] * beyond], n: [-t[1], t[0]], w, s: s + beyond, inner: Math.sign(k), room: Math.abs(k) > 1e-3 ? 0.92 / Math.abs(k) : Infinity };
 }
-/** The joints of the six modules. */
-const JOINTS = [1, 2, 3, 4, 5].map(k => (k / 6) * LONG);
+/** The joints of the modules. */
+const JOINTS = Array.from({ length: MODULES - 1 }, (_, k) => ((k + 1) / MODULES) * LONG);
 const CAPS = 9;
 const SLICES: readonly Slice[] = (() => {
   const cap = (k: number): number => (k / CAPS) * (Math.PI / 2), caps = Array.from({ length: CAPS }, (_, k) => cap(k + 1));
@@ -197,7 +193,7 @@ function cell(c: number, k: number): { stuff: Stuff; rgb: Rgb; puff: number } | 
   const mid = (a.s + b.s) / 2;
   if (isVelvet(SECTION[c]!.stuff ?? stuff) && JOINTS.some(j => Math.abs(mid - j) < 0.004)) return { stuff, rgb: SEAM, puff: 1 };
   // each module a little darker towards its joints
-  const puff = stuff === "seat" || stuff === "back" || stuff === "top" ? 1 - 0.08 * Math.cos((mid * Math.PI * 6) / LONG) ** 2 : 1;
+  const puff = stuff === "seat" || stuff === "back" || stuff === "top" ? 1 - 0.08 * Math.cos((mid * Math.PI * MODULES) / LONG) ** 2 : 1;
   return { stuff, rgb: COLOUR[stuff], puff };
 }
 
@@ -262,8 +258,9 @@ export const SOFA_RESIDENT = sofaSeat(0.55, -1, 1.3);
 export const SOFA_SEATS: readonly { i: number; j: number; flip: boolean; back: boolean }[] = (() => {
   const out: { i: number; j: number; flip: boolean; back: boolean }[] = [];
   for (const side of [-1, 1] as const)
-    for (let f = 0.08; f < 0.95; f += 0.105) {
-      if (side === -1 && Math.abs(f - 0.55) < 0.06) continue;
+    for (let s = 0.3; s < LONG - 0.2; s += 0.39) {
+      const f = s / LONG;
+      if (side === -1 && Math.abs(f - 0.55) * LONG < 0.22) continue;
       const { i, j, face } = sofaSeat(f, side), flip = Math.abs(face[0]) > Math.abs(face[1]);
       if (!out.some(q => far([q.i, q.j], [i, j]) < 0.55)) out.push({ i, j, flip, back: (flip ? face[0] : face[1]) < 0 });
     }

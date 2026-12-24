@@ -11,10 +11,11 @@ import { keysOf, modelOf } from "./models";
 import type { FloorModel, Place } from "./types";
 
 const GOLD: Record<FloorNo, Record<"seats" | "spots" | "objects" | "benches", [number, string]>> = {
+  // (floor 1's hall has a longer sofa than the old site's: ten places by it more)
   1: {
     seats: [89, "f0b90055be7ca2125017d5e63261849d94dfc0d1"],
-    spots: [170, "a3353f43e65ddcbbd3e1a75e2057c1b141699a45"],
-    objects: [315, "5eb857bffdf5c27837d02d490dc92c5697fb6a8e"],
+    spots: [180, "3a9ced45b5e27ab10360060afb81c9d7ff6d7348"],
+    objects: [324, "2c288e4b697ee56cfbec05bae7a1ce4c4bb5d643"],
     benches: [15, "3e2e6b2d6f75f8a9ab34ea2b340b955a7810a9ec"],
   },
   2: {
@@ -47,7 +48,7 @@ describe("a floor as the old site made it", () => {
     expect(tally(floors[1].seats, p => p.room)).toEqual({ lecture: 27, general: 17, library: 12, reception: 11, aquarium: 8, meeting: 7, managers: 5, kitchen: 2 });
     expect(tally(floors[2].seats, p => p.room)).toEqual({ staff: 20, c3: 12, c4: 10, c2: 9, "hall2-ee": 6, c5: 6, m2: 5, m3: 5, "hall2-s": 3, "hall2-e": 2, m1: 1, "hall2-w": 1, hall2: 1 });
     const hall = tally(floors[1].spots.filter(p => p.room === "general-s"), p => `${p.kind}${p.sofa ? " sofa" : ""}`);
-    expect(hall).toEqual({ stand: 3, "desk sofa": 13 });
+    expect(hall).toEqual({ stand: 4, "desk sofa": 22 });
   });
   it("laptops: one at every place at a table, three always open, each on a thing", () => {
     expect([lit(floors[1]), lit(floors[2])]).toEqual([178, 130]);
@@ -66,7 +67,7 @@ describe("a floor as the old site made it", () => {
     for (const n of FLOORS) floors[n].places.forEach((p, k) => expect(p.id).toBe(k));
     expect(floors[1].centre.map(r)).toEqual([24.561, 15.68]);
     expect(floors[2].centre.map(r)).toEqual([24.561, 14.473]);
-    expect([r(floors[1].bySofa!.i), r(floors[1].bySofa!.j), floors[2].bySofa]).toEqual([33.308, 25.241, null]);
+    expect([r(floors[1].bySofa!.i), r(floors[1].bySofa!.j), floors[2].bySofa]).toEqual([33.02, 24.845, null]);
     expect(floors[1].closed.map(c => [c.room, r(c.lock.i / M), r(c.lock.j / M), r(c.lock.z / M)])).toEqual([["storage", 2.55, 14.849, 1], ["cleaning", 27.844, 7.76, 1]]);
     expect(floors[2].closed).toEqual([]);
     expect(floors[1].plates.filter(p => p.h > 0).map(p => [p.name, p.hue])).toEqual([["CEO", "#fbbf24"], ["Technical Specialist", "#fbbf24"]]);
@@ -116,9 +117,9 @@ describe("what is drawn", () => {
 describe("the editor's changes", () => {
   const items = defaultItems(1);
   it("counts as the old site after the same edits", () => {
-    expect(counts(buildFloor(1, items.filter(i => i.id !== "d3")))).toEqual([87, 170, 178]); // a bench goes
-    expect(counts(buildFloor(1, items.filter(i => i.id !== "d2")))).toEqual([89, 170, 176]); // a table goes
-    expect(counts(buildFloor(1, [...items, { ...item(1, "d56"), id: "new", x: 18, y: 7.6 }]))).toEqual([89, 171, 178]);
+    expect(counts(buildFloor(1, items.filter(i => i.id !== "d3")))).toEqual([87, 180, 178]); // a bench goes
+    expect(counts(buildFloor(1, items.filter(i => i.id !== "d2")))).toEqual([89, 180, 176]); // a table goes
+    expect(counts(buildFloor(1, [...items, { ...item(1, "d56"), id: "new", x: 18, y: 7.6 }]))).toEqual([89, 181, 178]);
   });
   it("a chair takes its place away, or along with it", () => {
     for (const n of FLOORS) {
@@ -147,7 +148,7 @@ describe("the editor's changes", () => {
     const plant: FurnitureItem = { id: "new", type: "plant-t", x: 15.8, y: 11, L: 0.6, D: 0.6 }, f = buildFloor(1, [...items, plant]);
     expect(f.things.filter(t => t.itemId === "new").map(t => t.room)).toEqual(["lecture"]);
     expect(f.leaves.length).toBeGreaterThan(floors[1].leaves.length);
-    expect(counts(f)).toEqual([89, 170, 178]);
+    expect(counts(f)).toEqual([89, 180, 178]);
   });
   it("a table in Study Place is black on black steel, in the hall white", () => {
     const top = (x: number, y: number): string[] => buildFloor(1, [...items, { id: "new", type: "table", x, y, L: 1.2, D: 0.6 }]).things.find(t => t.itemId === "new")!.prims.map(p => p.c.join());
