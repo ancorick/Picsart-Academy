@@ -2,7 +2,8 @@
 // planter along the top of the backs full of silvery succulents, dusty miller and moss.
 //
 // Its spine is two arcs of one circle, cut into slices; each carries the same cross-section. At an end the section turns
-// round the spine's last point: so the seat goes round the back's round end. Metres, but for sofaSeat and the places: tiles.
+// round the spine's last point: so the seat goes round
+// the back, which comes to a sharp nose there, its planter and plants too. Metres, but for sofaSeat and the places: tiles.
 import type { Rect, Rgb, Vec2, Vec3 } from "../types";
 import { M } from "../../config/types";
 import { seeded } from "../seeded";
@@ -178,13 +179,25 @@ const SLICES: readonly Slice[] = (() => {
     ...caps.map(a => slice(LONG, a)),
   ];
 })();
-/** The planter stops short of the ends: there the back's top is shut with velvet. */
-const shut = (sl: Slice): boolean => sl.turn > 0 || sl.s < 0.16 || sl.s > LONG - 0.16;
+const soft = (x: number): number => {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
+};
+const toEnd = (s: number): number => Math.max(0, Math.min(s, LONG - s));
+/** How wide it is f of the way along: a little less at the ends. */
+export const sofaWidth = (f: number): number => 0.82 + 0.18 * soft(toEnd(f * LONG) / 1.3);
+/** How thick the back is s metres along: it comes to a point at both ends (never quite: its triangles keep a size). */
+const nose = (s: number): number => Math.max(0.03, 1 - Math.max(0, 1 - toEnd(s) / 0.65) ** 1.35);
+/** half the back's thickness at its foot */
+const BACK_FOOT = 0.4;
+/** Past the back's nose the planter is shut. */
+const shut = (sl: Slice): boolean => sl.turn > 0;
 
 /** A point of the sofa on the plan: of slice `sl`, of the section's point k. */
 function point(sl: Slice, k: number): Vec3 {
   const c = SECTION[k]!, over = c.stuff === "soil" || c.stuff === "lip" || (c.stuff === null && c.z > 0.7) || (c.y > 0 && c.y < 0.11);
-  let y = c.y;
+  const foot = BACK_FOOT * nose(sl.s), off = Math.abs(c.y);
+  let y = Math.sign(c.y) * (off <= BACK_FOOT ? off * nose(sl.s) : foot + ((off - BACK_FOOT) / (HALF - BACK_FOOT)) * (HALF * sofaWidth(sl.s / LONG) - foot));
   // on the inside of a tight bend the section is squeezed so it does not fold over itself
   const half = sl.room * 0.5, d = Math.abs(y);
   if (sl.inner && y * sl.inner > 0 && d > half) y = Math.sign(y) * (half + (d - half) * Math.max(0.2, Math.min(1, half / Math.max(1e-6, HALF - half))));
@@ -226,16 +239,17 @@ const MOSS = ["#3f5730", "#557040", "#6b8a4c"] as const;
 function plants(m: ModelBuilder): void {
   const rnd = seeded(7031);
   let seed = 0;
-  for (let s = 0.1; s < LONG - 0.1; s += 0.04 + rnd() * 0.035) {
-    const c = at(s), t = tangent(s), side = (rnd() - 0.5) * 0.09, x = AT[0] + c[0] - t[1] * side, y = AT[1] + c[1] + t[0] * side;
+  for (let s = 0.03; s < LONG - 0.03; s += (0.04 + rnd() * 0.035) * (0.5 + 0.5 * nose(s))) {
+    const c = at(s), t = tangent(s), thin = nose(s), side = (rnd() - 0.5) * 0.09 * thin, x = AT[0] + c[0] - t[1] * side, y = AT[1] + c[1] + t[0] * side;
     const r = rnd(), kind = r < 0.55 ? "spiky" : r < 0.78 ? "dusty" : "moss";
     const n = kind === "spiky" ? 11 + Math.floor(rnd() * 7) : kind === "dusty" ? 7 + Math.floor(rnd() * 5) : 18;
-    const size = 0.75 + rnd() * 0.5;
+    // (smaller and smaller towards the nose)
+    const size = (0.75 + rnd() * 0.5) * (0.3 + 0.7 * thin);
     seed++;
     for (let k = 0; k < n; k++) {
       const phi = (k / n) * Math.PI * 2 + rnd() * 0.7;
       const [lift, turn, grow, more, wide, wider] = kind === "spiky" ? [0.2, 1.15, 0.12, 0.16, 0.011, 0.007] : kind === "dusty" ? [0.15, 0.7, 0.07, 0.07, 0.026, 0.014] : [0.1, 1, 0.02, 0.04, 0.011, 0.006];
-      const up = lift + rnd() * turn, len = (grow + rnd() * more) * size, wid = wide + rnd() * wider;
+      const up = lift + rnd() * turn, len = (grow + rnd() * more) * size, wid = (wide + rnd() * wider) * (0.5 + 0.5 * thin);
       const curl = kind === "spiky" ? (rnd() - 0.5) * 0.8 : 0;
       if (kind === "dusty") rnd(); // (its bend: rolled and never drawn)
       const tone = rnd(), flat = Math.cos(up) * len, dx = Math.cos(phi), dy = Math.sin(phi);
@@ -256,10 +270,10 @@ function plants(m: ModelBuilder): void {
 
 // ---------------------------------------------------------------- people by it
 /**
- * A place by the sofa, in TILES: f of the way along (0..1), side -1 (east) or 1 (west), d metres out from its middle (.5:
+ * A place by the sofa, in TILES: f of the way along (0..1), side -1 (east) or 1 (west), d metres out from its middle (about .5:
  * on the seat, past 1.1: on the floor before it); face: a unit vector, out from the back.
  */
-export function sofaSeat(f: number, side: -1 | 1, d = 0.5): { i: number; j: number; face: Vec2 } {
+export function sofaSeat(f: number, side: -1 | 1, d = 0.5 * sofaWidth(f)): { i: number; j: number; face: Vec2 } {
   const s = Math.max(0.3, Math.min(LONG - 0.3, f * LONG)), c = at(s), t = tangent(s), n: Vec2 = [-t[1] * side, t[0] * side];
   return { i: (AT[0] + c[0] + n[0] * d) * M, j: (AT[1] + c[1] + n[1] * d) * M, face: n };
 }
