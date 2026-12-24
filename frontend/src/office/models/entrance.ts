@@ -1,5 +1,5 @@
 // The hall's south wall by Study Place: the glass door of the main entrance. The numbers of the old
-// v2/entrance.js, metres. (Its glass board on two stands is put away: glassBoard.ts.)
+// v2/entrance.js, metres. (Its glass board on two stands stands in Ada Lovelace now: glassBoard.ts.)
 import { M } from "../../config/types";
 import type { Rect } from "../types";
 import type { ModelBuilder } from "./kit";

@@ -1,6 +1,7 @@
 // Ada Lovelace, the lecture room, floor 1: the numbers of the old v2/lecture.js, metres.
 import { M } from "../../config/types";
 import type { Rect, Rgb, Vec2 } from "../types";
+import { glassBoard } from "./glassBoard";
 import type { ModelBuilder, PlaceSpec, RoomDef } from "./kit";
 
 const BLACK: Rgb = [28, 28, 31], WHITE: Rgb = [240, 240, 236], STEEL: Rgb = [70, 72, 76], MESH: Rgb = [44, 44, 47];
@@ -224,7 +225,7 @@ function walls(m: ModelBuilder): void {
   }
 }
 
-/** The lectern by the board's north end; the water corner between the last north pillar and the wall. */
+/** The lectern by the board's north end; the glass board along the north wall, beside the last pillar. (Its cooler: lectureCooler.ts.) */
 function northEast(m: ModelBuilder): void {
   const x0 = 15.45, x1 = 15.85, y0 = 11.95, y1 = 12.45;
   m.box(x0 - 0.04, x1 + 0.02, y0 - 0.03, y1 + 0.03, 0, 0.04, WHITE);
@@ -233,12 +234,7 @@ function northEast(m: ModelBuilder): void {
   m.box(x0 - 0.08, x0 - 0.05, y0 - 0.04, y1 + 0.04, 1.08, 1.1, [210, 210, 206]); // the lip
   m.end();
   m.block(x0 - 0.08, x1 + 0.02, y0 - 0.04, y1 + 0.04);
-  const side = NORTH_PILLARS[3]! + PILLAR_W, NF = Y0 + FACE + 0.015;
-  m.cooler(side + 0.02, NF + 0.01, { face: "e" });
-  m.cupHolder(NF + 0.01 + 0.31, side + 0.185, { dir: 1, lift: -0.44, axis: "y" });
-  m.cupBin(side + 0.17, NF + 0.62);
-  m.block(side, side + 0.35, NF, NF + 0.36);
-  m.block(side, side + 0.32, NF + 0.47, NF + 0.77);
+  glassBoard(m, { x: 13.52, y: Y0 + FACE + 0.31, half: 0.8 }); // (where the owner drew it, a little shorter)
 }
 
 export function lecture(m: ModelBuilder): void {
@@ -274,7 +270,7 @@ export const lectureRoom: RoomDef<LectureExtra> = {
     area: [X0 * M, Y0 * M, X1 * M, Y1 * M],
     teacherSeat: { kind: "desk", i: ((DESK[0] + DESK[1]) / 2) * M, j: 19.14 * M, flip: false, back: true, teacher: true, sofa: false, bag: false },
     front: [15.2 * M, ((BOARD_Y[0] + BOARD_Y[1]) / 2) * M],
-    stands: ([[14.2, 13.2], [14.2, 16.9], [15.0, 11.6], [13.6, 10.9]] as const).map(stand),
+    stands: ([[14.2, 13.2], [14.2, 16.9], [15.0, 11.6], [13.6, 11.2]] as const).map(stand),
     heightAt(i, j) {
       if (j < Y0 * M || j > Y1 * M) return 0;
       for (const [a, b, z] of STEPS) if (i >= a && i < b) return z;

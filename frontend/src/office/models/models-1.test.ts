@@ -11,6 +11,7 @@ import { CEO, ceo } from "./ceo";
 import { DARTHVADER, darthvader } from "./darthvader";
 import { ENTRANCE, entrance } from "./entrance";
 import { glassBoard } from "./glassBoard";
+import { lectureCooler } from "./lectureCooler";
 import { fence } from "./fence";
 import type { GlassMark, PaneSpec } from "./glass";
 import { HACK, hack } from "./hack";
@@ -119,8 +120,10 @@ const MODELS: readonly (readonly [name: string, build: (m: ModelBuilder) => void
   ["ceo", ceo, { ...NONE, boxes: 25, wholes: 3, plants: 9, blocks: 10, hash: "b6e2580c760eb323" }],
   ["darthvader", darthvader, { ...NONE, boxes: 47, thin: 27, wholes: 1, walls: 2, linings: 3, flats: 36, panes: 1, chairs: 10, laptops: 10, blocks: 2, hash: "3e453149a0450c3f" }],
   ["entrance", entrance, { ...NONE, boxes: 0, wholes: 0, panes: 1, hash: "f853f9c363124673" }],
-  // (put away: it stands on no floor now, but is kept as it was, where it was)
+  // (as it was by the entrance; in the lecture room it is longer)
   ["the glass board", m => glassBoard(m, { x: 20.775, y: 19.04 }), { ...NONE, boxes: 8, wholes: 2, panes: 1, blocks: 1, hash: "3354f14fc759bd40" }],
+  // (put away: it stands on no floor now, but is kept as it was)
+  ["the lecture room's cooler", m => lectureCooler(m, { x: 11.43, y: 10.185 }), { ...NONE, boxes: 28, wholes: 3, blocks: 2, hash: "283cf394b3d88842" }],
   ["fence", m => FENCES.forEach(f => fence(m, ...f)), { ...NONE, boxes: 42, wholes: 3, hash: "4630859cd3a6a13a" }],
   ["hack", hack, { ...NONE, boxes: 296, thin: 267, wholes: 2, walls: 1, linings: 2, chairs: 5, laptops: 5, blocks: 2, places: 5, hash: "a049816de4911445" }],
   // (hopper's and library's are not the old ones' on the west wall alone: the duct lies where the old picture showed it, behind
