@@ -1,6 +1,7 @@
 import { tr } from "../../config/lang";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { NAME_MAX, nameError, tidy } from "../../config/profile";
+import { enterPanel, isLogin, isRefused } from "../../view/panelDoor";
 import { enter } from "../../view/profile";
 import { passwordError } from "./password";
 
@@ -21,19 +22,23 @@ export function EnterForm({ how, onEntered, children }: { how: "login" | "regist
   async function submit(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (busy) return;
+    // (no surname: it may be a login of the page "Управление")
+    const staff = !fresh && !tidy(typed.last) && isLogin(typed.first) && !!typed.password;
     const wrong = {
         first: nameError(typed.first, "first"),
         last: nameError(typed.last, "last"),
         password: passwordError(typed.password, fresh),
       },
-      bad = NAMES.find((n) => wrong[n]);
-    setErrors(wrong);
+      bad = staff ? undefined : NAMES.find((n) => wrong[n]);
+    setErrors(staff ? NONE : wrong);
     setFailed({ how, text: "" });
     if (bad) return form.current?.querySelector<HTMLInputElement>(`[name=${bad}]`)?.focus();
     setBusy(true);
     try {
+      if (staff) return await enterPanel(typed.first, typed.password); // (the window goes, and the map with it)
       await enter(how, { first: tidy(typed.first), last: tidy(typed.last), password: typed.password });
     } catch (x) {
+      if (staff && isRefused(x)) setErrors({ ...NONE, last: wrong.last }); // (or a visitor who forgot theirs)
       setFailed({ how, text: x instanceof Error ? x.message : String(x) });
       setBusy(false);
       return;
