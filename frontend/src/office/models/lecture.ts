@@ -14,7 +14,10 @@ const rowZ = (k: number): number => Math.max(0, k - 2) * STEP; // rows 1 and 2 o
 const SEATS = Array.from({ length: 10 }, (_, k) => 19.1 - k * 0.79); // the chairs along a row, south to north
 const TABLE_H = 0.7;
 const SOUTH_PILLAR = [7.66, 7.92] as const, SOUTH_PILLAR_OUT = 0.3, SOUTH_COLUMN = [11.6, 11.95] as const;
-const NORTH_PILLARS = [5.28, 7.2, 9.08, 10.98], PILLAR_W = 0.45, PILLAR_OUT = 0.7;
+// (as wide as they stand out; the owner had them widened from .45, the gaps between them kept: 1.47, 1.43 and 1.45)
+const PILLAR_W = 0.7, PILLAR_OUT = 0.7, NORTH_PILLARS = [5.28, 7.45, 9.58, 11.73];
+/** the hall's shelf set into the first one from the other side: where it ends, east and south */
+const SHELF_END = [5.73, 10.45] as const;
 const PILLAR_FRONT = Y0 + FACE + 0.015 + PILLAR_OUT; // where the pillars' faces stand
 const WEST_FACE = X0 + FACE + 0.05, SOUTH_FACE = Y1 - FACE - 0.07, NORTH_FACE = Y0 + FACE + 0.17, SOUTH_END = SOUTH_FACE - 0.1;
 const EF = X1 - FACE, WF = X0 + FACE + 0.02, SF = Y1 - FACE - 0.02; // the faces of the east, west and south walls
@@ -207,7 +210,9 @@ function walls(m: ModelBuilder): void {
   m.end({ wall: "n" });
   for (const x of NORTH_PILLARS) {
     // (the first begins behind the hall's shelf, set into it from the other side)
-    m.lining(x, x + PILLAR_W, x === NORTH_PILLARS[0] ? 10.45 : Y0 + FACE + 0.015, PILLAR_FRONT, "#4d4844", "n");
+    const first = x === NORTH_PILLARS[0];
+    m.lining(x, x + PILLAR_W, first ? SHELF_END[1] : Y0 + FACE + 0.015, PILLAR_FRONT, "#4d4844", "n");
+    if (first) m.lining(SHELF_END[0], x + PILLAR_W, Y0 + FACE + 0.015, SHELF_END[1], "#4d4844", "n"); // beside the shelf
     m.block(x, x + PILLAR_W, Y0 + FACE, PILLAR_FRONT);
   }
   for (const x of NORTH_PILLARS) {
