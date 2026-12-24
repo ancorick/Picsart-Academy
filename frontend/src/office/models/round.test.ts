@@ -61,7 +61,7 @@ it("the stairs: floor 1's own is seen while it is itself, the other flight under
 describe("the hall's sofa", () => {
   const room = makeRoom(hallSofa), [thing] = room.things;
   /** by colour: how many cells, their middle, how dark on the average */
-  const CELLS: readonly (readonly [c: string, n: number, x: number, y: number, z: number, puff: number])[] = [["104,62,12", 582, 31.739, 23.186, 0.517, 1], ["204,126,26", 1404, 31.85, 23.385, 0.82, 0.99], ["232,148,36", 5616, 31.851, 23.384, 0.71, 1], ["50,58,38", 142, 31.837, 23.343, 1.239, 1], ["52,56,64", 763, 31.843, 23.374, 1.251, 1], ["70,44,14", 362, 31.842, 23.369, 0.032, 1]];
+  const CELLS: readonly (readonly [c: string, n: number, x: number, y: number, z: number, puff: number])[] = [["188,94,18", 1404, 31.85, 23.385, 0.82, 0.99], ["214,111,26", 5616, 31.851, 23.384, 0.71, 1], ["50,58,38", 142, 31.837, 23.343, 1.239, 1], ["52,56,64", 763, 31.843, 23.374, 1.251, 1], ["70,44,14", 362, 31.842, 23.369, 0.032, 1], ["88,42,8", 582, 31.739, 23.186, 0.517, 1]];
   it("has its cells where they are to be", () => {
     const sums = new Map<string, number[]>();
     for (const p of thing!.prims) {

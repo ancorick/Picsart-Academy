@@ -1,4 +1,4 @@
-// The hall's sofa, floor 1: one long S of mustard velvet, wide flat seats on both sides back to back, few seams, a narrow
+// The hall's sofa, floor 1: one long S of dark orange velvet, wide flat seats on both sides back to back, few seams, a narrow
 // black planter along the top of the backs full of staghorn ferns, dusty miller and small greens.
 //
 // Its length, width and seams are measured on a photo of it from the stairs, made level by the floor's 60 cm tiles; the S
@@ -31,7 +31,7 @@ const SEAMS = { both: [0.035, 0.5, 0.965], east: [0.235], west: [0.765] } as con
 
 type Stuff = "plinth" | "gap" | "front" | "seat" | "back" | "top" | "lip" | "soil";
 // (the map darkens what stands upright by half; velvet does not: the backs and fronts are lighter to begin with)
-const VELVET: Rgb = [204, 126, 26], BACK: Rgb = [232, 148, 36], SEAM: Rgb = [104, 62, 12];
+const VELVET: Rgb = [188, 94, 18], BACK: Rgb = [214, 111, 26], SEAM: Rgb = [88, 42, 8];
 const COLOUR: Readonly<Record<Stuff, Rgb>> = { plinth: [70, 44, 14], gap: SEAM, front: BACK, seat: VELVET, back: BACK, top: VELVET, lip: [52, 56, 64], soil: [50, 58, 38] };
 const isVelvet = (s: Stuff): boolean => s !== "plinth" && s !== "lip" && s !== "soil";
 
