@@ -18,13 +18,13 @@ const rowZ = (k: number): number => Math.max(0, k - 2) * STEP; // rows 1 and 2 o
 const SEATS = Array.from({ length: 10 }, (_, k) => 19.1 - k * 0.79); // the chairs along a row, south to north
 const TABLE_H = 0.7;
 const SOUTH_PILLAR = [7.66, 7.92] as const, SOUTH_PILLAR_OUT = 0.3, SOUTH_COLUMN = [11.6, 11.95] as const;
-// (as wide as they stand out; the owner had them widened from .45, the gaps between them kept: 1.47, 1.43 and 1.45)
-const PILLAR_W = 0.7, PILLAR = "#4d4844", PILLAR_OUT = 0.7, NORTH_PILLARS = [5.28, 7.45, 9.58, 11.73];
+// (the owner had them widened twice, from .45 and from .7, the gaps between them kept: 1.47, 1.43 and 1.45)
+const PILLAR_W = 0.95, PILLAR = "#4d4844", PILLAR_OUT = 0.7, NORTH_PILLARS = [5.28, 7.7, 10.08, 12.48];
 /** the hall's shelf set into the first one from the other side: where it ends, east and south */
 const SHELF_END = [5.73, 10.45] as const;
 const PILLAR_FRONT = Y0 + FACE + 0.015 + PILLAR_OUT; // where the pillars' faces stand
-/** a thin pier, the pillars' colour, on the right of the cooler, from the north wall, where the owner drew it: x from, x to, how far out */
-const PIER = [14.83, 14.98, 0.44] as const;
+/** a thin pier, the pillars' colour, on the right of the cooler, from the north wall, where the owner drew it: from the cooler's west end to its own two sides, how far out */
+const PIER = [0.68, 0.83, 0.44] as const;
 const WEST_FACE = X0 + FACE + 0.05, SOUTH_FACE = Y1 - FACE - 0.07, NORTH_FACE = Y0 + FACE + 0.17, SOUTH_END = SOUTH_FACE - 0.1;
 const EF = X1 - FACE, WF = X0 + FACE + 0.02, SF = Y1 - FACE - 0.02; // the faces of the east, west and south walls
 const DESK = [rowX(1) + 1.28, rowX(1) + 1.28 + 1.4, 18.3, 18.9] as const; // the teacher's
@@ -242,9 +242,10 @@ function northEast(m: ModelBuilder): void {
   const half = 0.8, stand = 0.05; // half the glass; its stand beyond it, right up against the pillar
   const boardX = NORTH_PILLARS[3]! + PILLAR_W + stand + half;
   glassBoard(m, { x: boardX, y: Y0 + FACE + 0.31, half });
-  lectureCooler(m, { x: boardX + half + stand + 0.02, y: Y0 + FACE + 0.015 });
-  m.lining(PIER[0], PIER[1], Y0 + FACE + 0.015, Y0 + FACE + PIER[2], PILLAR, "n");
-  m.block(PIER[0], PIER[1], Y0 + FACE, Y0 + FACE + PIER[2]);
+  const cx = boardX + half + stand + 0.02, px0 = cx + PIER[0], px1 = cx + PIER[1];
+  lectureCooler(m, { x: cx, y: Y0 + FACE + 0.015 });
+  m.lining(px0, px1, Y0 + FACE + 0.015, Y0 + FACE + PIER[2], PILLAR, "n");
+  m.block(px0, px1, Y0 + FACE, Y0 + FACE + PIER[2]);
 }
 
 export function lecture(m: ModelBuilder): void {
