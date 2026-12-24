@@ -51,7 +51,7 @@ describe("coverings", () => {
   });
   it("Ada Lovelace's doorway is laid too, and nothing else is", () => {
     const odd = [...all[1], ...all[2]].filter(q => !OLD.some(o => metres(q.rect).every((v, k) => Math.abs(v - o[1][k]!) < 2e-4)));
-    expect(odd.map(q => [metres(q.rect), q.c])).toEqual([[[16.33, 10.17, 16.47, 11.3], rgbOf("#45464a")]]);
+    expect(odd.map(q => [metres(q.rect), q.c])).toEqual([[[16.33, 10.63, 16.47, 11.5], rgbOf("#45464a")]]);
   });
   it("seams by rule, mottles and mats give the old rectangles back, one for one", () => {
     // (mats are left out: one over another is cut. Some of Claude Shannon's cross seams begin 4 cm from the wall: here all

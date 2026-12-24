@@ -26,7 +26,7 @@ export const UNDER: [number, number] = [4.45 - 5.1, 18.09 - 19.6];
 // The flight between the floors (stairs.ts), as the user put it: in the second floor's opening (the plan's, x 16.85..17.86
 // m), against Ada Lovelace's east wall, going down to the south, 14 steps as on the first floor's flight up (17 cm by
 // 29 cm) for a storey of 2.4 m (STOREY). Its top is where the first floor's own flight has its top (y 12.25 m there),
-// south of Ada Lovelace's doorway at the north end of that wall (y 10.1..11.3 m there), which stays free; from the bay's
+// south of Ada Lovelace's doorway near the north end of that wall (y 10.63..11.5 m there), which stays free; from the bay's
 // south edge (y 10.3 m) to the top the opening is a landing, a glass railing on its open sides (as along the bay). The
 // second floor draws its top (down to 0.72 m under its floor); seen from the second floor, the first floor's part
 // draws all of it (extras.ts flightUp, in that floor's plan: UNDER back) in among its people, in place of its own flight

@@ -17,12 +17,12 @@ const roomLine = (q: Room): string => `${q.id} ${q.group} ${q.name}|${q.plan}|${
 type Gold = [number, string];
 const GOLD: Record<FloorNo, Record<"rooms" | "lines" | "seats" | "spots" | "walls", Gold>> = {
   1: {
-    rooms: [16, "c914e5c2fb23acaa4e29024bd53fd7e79e61b173"],
-    lines: [19, "79e1a9ea4fc312c6c8155e690ed5654230f8ab3e"],
+    rooms: [16, "fd2ce69d847d0d534d7339132c9be76ece50271c"],
+    lines: [20, "01d101e82d522ccc0add3bbbf7f2c727004f1c17"],
     seats: [91, "98596e40a4149d3971986c1a9ee9b1239db1af1b"],
     spots: [130, "30a290aacc1ac826011965805dbf46f3622ee60d"],
     // (one more than the old: Study Place's east wall is cut where floor 2's ends over it, VOID)
-    walls: [51, "ab8434b495522bf8280a2b04639b64eafbcaedd7"],
+    walls: [51, "afc078c8ab6ce2401f9375a146672cadff26169e"],
   },
   2: {
     rooms: [16, "237385b60dd8d41cc960c8774e5b114e6fd8b10e"],

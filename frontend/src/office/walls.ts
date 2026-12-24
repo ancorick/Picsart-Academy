@@ -320,7 +320,8 @@ export function builtIn(n: FloorNo, lines: readonly WallLine[]): WallBox[] {
 }
 
 // ---------------------------------------------------------------- how the first floor's own walls rise
-const ADA = { x: 16.4, y0: 10.1, y1: 19.6 } as const;
+/** her east wall south of the doorway: the short piece north of it stays low, as the north wall it goes on from */
+const ADA = { x: 16.4, y0: 11.5, y1: 19.6 } as const;
 /** the flight stands against that wall from its top to its foot */
 const FLIGHT_SIDE = [12.2, 16.4] as const;
 /**

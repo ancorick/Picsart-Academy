@@ -69,7 +69,7 @@ export const DOORS1: readonly Gap[] = [
   ["library", "general-p", "h", 332.7, 255.0, 310.1], // library south wall: a wide empty gap from the west piece to the library corner, no door
   ["studio", "general-p", "v", 253.4, 332.7, 359.0], // studio east wall, north end
   ["storage", "general-pb", "h", 430.5, 255.0, 302.7], // storage north wall, east end (the storage, the studio and the Lecture hall share the line y 10.1)
-  ["lecture", "general-s", "v", 623.5, 430.5, 464.6], // lecture hall east wall: the doorway at its north end, 1.2 m (x 16.4, y 10.1..11.3)
+  ["lecture", "general-s", "v", 623.5, 445.6, 470.3], // lecture hall east wall: the doorway near its north end, .87 m (x 16.4, y 10.63..11.5); the owner had it moved south from the corner
   ["kitchen", "general", "v", 867.3, 304.0, 331.0], // kitchen west wall, south end
   ["cleaning", "general", "v", 867.3, 361.0, 390.1], // cleaning room west wall
   ["meeting", null, "v", 421.35, 143.8, 177.9], // the meeting room's door: the north end of its east wall, 1.2 m, as on the plan (a glass door stands in it)

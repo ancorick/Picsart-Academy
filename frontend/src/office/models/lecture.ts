@@ -10,6 +10,8 @@ const BOARD: Rgb = [44, 50, 48], CHALK: Rgb = [236, 214, 224], CHALK_DIM: Rgb = 
 const FOAM: Rgb = [24, 24, 27], FOAM_LINE: Rgb = [50, 50, 54], CREAM: Rgb = [236, 230, 214];
 const TOP_EDGE = { edge: "rgba(170,170,166,.9)" }, PANEL_EDGE = { edge: "rgba(186,186,180,.9)" };
 const X0 = 5.1, X1 = 16.4, Y0 = 10.1, Y1 = 19.6, FACE = 0.07; // FACE: half a wall's thickness
+/** the doorway in the east wall, north to south: config/plan/rooms1.ts */
+const DOOR = [10.63, 11.5] as const;
 const PITCH = 1.3, STEP = 0.2, ROWS = 6, AISLE = 11.6; // rows front (1) to back (6); seats from y AISLE
 const rowX = (k: number): number => X0 + (ROWS - k) * PITCH; // the back edge of row k's floor
 const rowZ = (k: number): number => Math.max(0, k - 2) * STEP; // rows 1 and 2 on the floor
@@ -37,7 +39,7 @@ const GLYPH: Readonly<Record<string, readonly string[]>> = {
 function ground(m: ModelBuilder): void {
   const fx0 = X0 + FACE, fx1 = X1 - FACE, fy0 = Y0 + FACE, fy1 = Y1 - FACE;
   m.flat(fx0, fy0, fx1, fy1, "#45464a");
-  m.flat(fx1, fy0, X1 + FACE, 11.3, "#45464a"); // through the doorway to the wall's outer face
+  m.flat(fx1, DOOR[0], X1 + FACE, DOOR[1], "#45464a"); // through the doorway to the wall's outer face
   for (let x = fx0 + 0.6; x < fx1; x += 0.6) m.flat(x, fy0, x + 0.012, fy1, "#55565b");
   for (let y = fy0 + 0.6; y < fy1; y += 0.6) m.flat(fx0, y, fx1, y + 0.012, "#55565b");
   // the steps: each raised row a block of beige tiles, dark grey where it crosses the aisle, going round the pillars.
@@ -179,7 +181,7 @@ function chalkboard(m: ModelBuilder): void {
 }
 
 function walls(m: ModelBuilder): void {
-  m.lining(EF - 0.02, EF, 11.32, 17.45, "#ece6d6", "e");
+  m.lining(EF - 0.02, EF, DOOR[1] + 0.02, 17.45, "#ece6d6", "e");
   m.lining(EF - 0.02, EF, 17.45, Y1 - FACE, "#4c4c50", "e");
   m.lining(X0 + FACE, X0 + FACE + 0.02, Y0 + FACE, Y1 - FACE, "#3a291c", "w");
   m.lining(X0 + FACE + 0.02, EF - 0.02, Y1 - FACE - 0.02, Y1 - FACE, "#4c4c50", "s");
