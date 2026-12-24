@@ -79,7 +79,7 @@ describe("what lies on it", () => {
     const x = sofa[0]!.outline.map((p) => p[0]), z = sofa[0]!.outline.map((p) => p[1]);
     // (the middle of the sofa with its round ends, .06 tiles further both ways)
     expect((Math.min(...x) + Math.max(...x)) / 2 / 1.6).toBeGreaterThan(19.5);
-    expect((Math.min(...z) + Math.max(...z)) / 2 / 1.6).toBeCloseTo(14.69, 1);
+    expect((Math.min(...z) + Math.max(...z)) / 2 / 1.6).toBeCloseTo(14.68, 1);
     expect(contacts(F[2]).some((c) => c.kind === "sofa")).toBe(false);
   });
   it("rugs: the picture's anchor on the footprint's lowest corner, those in the part in the second block", () => {

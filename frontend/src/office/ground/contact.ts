@@ -4,7 +4,7 @@
 import { M } from "../../config/types";
 import type { Vec2 } from "../../config/types";
 import type { FloorModel, PlanObject, SheetPrim, Thing } from "../types";
-import { sofaWidth } from "../models/sofa";
+import { SOFA_CAP, SOFA_PAST, sofaWidth } from "../models/sofa";
 import { WALL_T } from "../storeys";
 import { PART, PLATFORM_ROOM } from "./surfaces";
 import { Y } from "./types";
@@ -34,17 +34,17 @@ function sofaSpot(blocks: readonly PlanObject[]): Contact | null {
   };
   // (the squares stop short of the spine's own end; the one past it says where that is)
   const tail = spine[spine.length - 1]!, on = unit(last.ci - tail[0], last.cj - tail[1]);
-  spine.push([last.ci - on[0] * 0.6 * half, last.cj - on[1] * 0.6 * half]);
+  spine.push([last.ci - on[0] * SOFA_PAST * half, last.cj - on[1] * SOFA_PAST * half]);
   const way = (k: number): Vec2 => {
     if (k === 0) return unit(spine[0]![0] - first.ci, spine[0]![1] - first.cj);
     if (k === spine.length - 1) return unit(last.ci - spine[k]![0], last.cj - spine[k]![1]);
     return unit(spine[k + 1]![0] - spine[k - 1]![0], spine[k + 1]![1] - spine[k - 1]![1]);
   };
-  // the ends are quarter circles as deep as the sofa's half: rows across the spine, narrower and narrower
+  // the ends are flat half circles: rows across the spine, narrower and narrower
   const rows: { p: Vec2; t: Vec2; w: number }[] = [];
   const cap = (k: number, sign: -1 | 1): void => {
     for (let c = 1; c <= 9; c++) {
-      const a = ((sign < 0 ? 10 - c : c) / 9) * (Math.PI / 2), t = way(k), d = sign * half * NARROW * Math.sin(a);
+      const a = ((sign < 0 ? 10 - c : c) / 9) * (Math.PI / 2), t = way(k), d = sign * half * NARROW * SOFA_CAP * Math.sin(a);
       rows.push({ p: [spine[k]![0] + t[0] * d, spine[k]![1] + t[1] * d], t, w: NARROW * Math.max(0, Math.cos(a)) });
     }
   };

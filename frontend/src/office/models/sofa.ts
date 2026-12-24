@@ -3,7 +3,7 @@
 //
 // Its spine is two arcs of one circle, cut into slices; each carries the same cross-section. At an end the section turns
 // round the spine's last point: so the seat goes round
-// the back, which comes to a sharp nose there, its planter and plants too. Metres, but for sofaSeat and the places: tiles.
+// the back, which narrows to a small round nose there; its planter and plants come to a point. Metres, but for sofaSeat and the places: tiles.
 import type { Rect, Rgb, Vec2, Vec3 } from "../types";
 import { M } from "../../config/types";
 import { seeded } from "../seeded";
@@ -14,7 +14,7 @@ const AT: Vec2 = [19.75, 14.65];
 /** half its width */
 const HALF = 0.72;
 /** The S is two arcs of one circle, m, deg: how far each goes from the middle to its bulge, and on from there to its end. */
-const ARC = { r: 1.3, toBulge: 56, toEnd: 88 } as const;
+const ARC = { r: 1.3, toBulge: 56, toEnd: 66 } as const;
 /** The spine on the plan, from the north end (by the pod) to the south one (by the tree). */
 const SPINE: readonly Vec2[] = (() => {
   const { r } = ARC, rad = Math.PI / 180, n = 14, half: Vec2[] = [];
@@ -184,10 +184,18 @@ const soft = (x: number): number => {
   return t * t * (3 - 2 * t);
 };
 const toEnd = (s: number): number => Math.max(0, Math.min(s, LONG - s));
-/** How wide it is f of the way along: a little less at the ends. */
-export const sofaWidth = (f: number): number => 0.82 + 0.18 * soft(toEnd(f * LONG) / 1.3);
-/** How thick the back is s metres along: it comes to a point at both ends (never quite: its triangles keep a size). */
-const nose = (s: number): number => Math.max(0.03, 1 - Math.max(0, 1 - toEnd(s) / 0.65) ** 1.35);
+/** How wide it is f of the way along: a touch less at the ends. */
+export const sofaWidth = (f: number): number => 0.95 + 0.05 * soft(toEnd(f * LONG) / 0.8);
+/** How thick the back is s metres along: it narrows to a small round nose at both ends. */
+const nose = (s: number): number => 1 - 0.6 * Math.max(0, 1 - toEnd(s) / 0.6) ** 1.6;
+/** The planter comes to a point there (never quite: its triangles keep a size). */
+const taper = (s: number): number => Math.max(0.03, 1 - Math.max(0, 1 - toEnd(s) / 0.6) ** 1.4);
+/** half the planter's width, its rims too */
+const PLANTER = 0.106;
+/** An end is so much shorter than a half circle: the owner's red line over the map. */
+export const SOFA_CAP = 0.54;
+/** how far past the spine's end the middle of the square is that keeps people off there, halves of the width */
+export const SOFA_PAST = 0.2;
 /** half the back's thickness at its foot */
 const BACK_FOOT = 0.4;
 /** Past the back's nose the planter is shut. */
@@ -197,11 +205,13 @@ const shut = (sl: Slice): boolean => sl.turn > 0;
 function point(sl: Slice, k: number): Vec3 {
   const c = SECTION[k]!, over = c.stuff === "soil" || c.stuff === "lip" || (c.stuff === null && c.z > 0.7) || (c.y > 0 && c.y < 0.11);
   const foot = BACK_FOOT * nose(sl.s), off = Math.abs(c.y);
-  let y = Math.sign(c.y) * (off <= BACK_FOOT ? off * nose(sl.s) : foot + ((off - BACK_FOOT) / (HALF - BACK_FOOT)) * (HALF * sofaWidth(sl.s / LONG) - foot));
+  let y = Math.sign(c.y) * (off < PLANTER ? off * taper(sl.s) : off <= BACK_FOOT ? off * nose(sl.s) : foot + ((off - BACK_FOOT) / (HALF - BACK_FOOT)) * (HALF * sofaWidth(sl.s / LONG) - foot));
   // on the inside of a tight bend the section is squeezed so it does not fold over itself
   const half = sl.room * 0.5, d = Math.abs(y);
   if (sl.inner && y * sl.inner > 0 && d > half) y = Math.sign(y) * (half + (d - half) * Math.max(0.2, Math.min(1, half / Math.max(1e-6, HALF - half))));
-  const a = (sl.turn * Math.PI) / 2, across = y * Math.cos(a), past = Math.abs(y) * Math.sin(a);
+  const a = (sl.turn * Math.PI) / 2, across = y * Math.cos(a), outer = Math.max(0, Math.abs(y) - foot);
+  // (the nose is a half circle, the seat before it a narrower ledge)
+  const wide = HALF * sofaWidth(sl.s / LONG), past = (Math.min(Math.abs(y), foot) + (outer * (wide * SOFA_CAP - foot)) / (wide - foot)) * Math.sin(a);
   return [AT[0] + sl.p[0] + sl.n[0] * across + sl.out[0] * past, AT[1] + sl.p[1] + sl.n[1] * across + sl.out[1] * past, shut(sl) && over ? 0.8 : c.z];
 }
 /** What the face between slices k and k + 1, points c and c + 1 of the section, is made of; null: nothing there. */
@@ -239,8 +249,8 @@ const MOSS = ["#3f5730", "#557040", "#6b8a4c"] as const;
 function plants(m: ModelBuilder): void {
   const rnd = seeded(7031);
   let seed = 0;
-  for (let s = 0.03; s < LONG - 0.03; s += (0.04 + rnd() * 0.035) * (0.5 + 0.5 * nose(s))) {
-    const c = at(s), t = tangent(s), thin = nose(s), side = (rnd() - 0.5) * 0.09 * thin, x = AT[0] + c[0] - t[1] * side, y = AT[1] + c[1] + t[0] * side;
+  for (let s = 0.03; s < LONG - 0.03; s += (0.04 + rnd() * 0.035) * (0.5 + 0.5 * taper(s))) {
+    const c = at(s), t = tangent(s), thin = taper(s), side = (rnd() - 0.5) * 0.09 * thin, x = AT[0] + c[0] - t[1] * side, y = AT[1] + c[1] + t[0] * side;
     const r = rnd(), kind = r < 0.55 ? "spiky" : r < 0.78 ? "dusty" : "moss";
     const n = kind === "spiky" ? 11 + Math.floor(rnd() * 7) : kind === "dusty" ? 7 + Math.floor(rnd() * 5) : 18;
     // (smaller and smaller towards the nose)
@@ -298,7 +308,7 @@ export const SOFA_BLOCKS: readonly Rect[] = (() => {
   for (let s = 0; s <= LONG + 0.01; s += 0.35) out.push(square(at(Math.min(LONG, s)), HALF * 0.72));
   for (const [s, way] of [[0, -1], [LONG, 1]] as const) {
     const c = at(s), t = tangent(s);
-    out.push(square([c[0] + t[0] * way * HALF * 0.6, c[1] + t[1] * way * HALF * 0.6], HALF * 0.7));
+    out.push(square([c[0] + t[0] * way * HALF * SOFA_PAST, c[1] + t[1] * way * HALF * SOFA_PAST], HALF * 0.5));
   }
   return out;
 })();
