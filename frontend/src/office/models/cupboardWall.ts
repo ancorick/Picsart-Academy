@@ -11,7 +11,7 @@ const WALL = "#e9edf3", DOOR = "#cdd3de", POST = "#a4abb8", SEAM = "#939bab", HA
 const POSTS = [0.158, 0.547, 0.936] as const;
 const HIGH = 2.4, POST_W = 0.03, SEAM_W = 0.008, OUT = 0.003;
 /** how far the wall's end stands out before the doors */
-const END = 0.1;
+const END = 0.06;
 /** where the short doors begin */
 const SPLIT = 1.87;
 /** the handles of the tall doors and of the short ones, from, to; how far from the door's edge */
