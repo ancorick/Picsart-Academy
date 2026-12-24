@@ -21,7 +21,7 @@ describe("the outline of a room", () => {
   it("the Hall: its pieces, less the rooms inside it", () => {
     const hall = new RoomOutline(floor, "Hall");
     expect(hall.pieces).toBe(roomOf("Hall").length);
-    expect(hall.shapes.n - hall.pieces).toBe(3);
+    expect(hall.shapes.n - hall.pieces).toBe(5); // (Green Space is three pieces)
     for (const a of [0, 0.4, Math.PI / 2, Math.PI, -2]) {
       setTurn(turn, a, floor.centre);
       hall.update(turn, 2.5);

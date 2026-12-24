@@ -13,9 +13,9 @@ import type { FloorModel, Place } from "./types";
 const GOLD: Record<FloorNo, Record<"seats" | "spots" | "objects" | "benches", [number, string]>> = {
   // (floor 1's hall has a longer sofa than the old site's: 8 places by it more)
   1: {
-    seats: [89, "f0b90055be7ca2125017d5e63261849d94dfc0d1"],
-    spots: [177, "af472fa137d7c0f95c88cd5e9fdf6548529bd59e"],
-    objects: [323, "ea9f7560e04d48cd9e6cf6051f7552b867d1579b"],
+    seats: [89, "b946ff9443f806b83ee6f9208be5cc989f4353a3"],
+    spots: [177, "7d17cf988e2552338374f7e3e6919ec8b8ee807b"],
+    objects: [323, "1d06a72e3c5270e6b66bfeb61e093b6fe3f347a4"],
     benches: [15, "3e2e6b2d6f75f8a9ab34ea2b340b955a7810a9ec"],
   },
   2: {
@@ -45,7 +45,7 @@ describe("a floor as the old site made it", () => {
     expect(digest(f.benches.map(b => `${b.rect.map(r)} ${b.flip} ${b.back}`))).toEqual(g.benches);
   });
   it("as many people and places in each room", () => {
-    expect(tally(floors[1].seats, p => p.room)).toEqual({ lecture: 27, general: 17, library: 12, reception: 11, aquarium: 8, meeting: 7, managers: 5, kitchen: 2 });
+    expect(tally(floors[1].seats, p => p.room)).toEqual({ lecture: 27, general: 2, library: 12, reception: 11, aquarium: 8, meeting: 7, managers: 19, "managers-e": 1, kitchen: 2 });
     expect(tally(floors[2].seats, p => p.room)).toEqual({ staff: 20, c3: 12, c4: 10, c2: 9, "hall2-ee": 6, c5: 6, m2: 5, m3: 5, "hall2-s": 3, "hall2-e": 2, m1: 1, "hall2-w": 1, hall2: 1 });
     const hall = tally(floors[1].spots.filter(p => p.room === "general-s"), p => `${p.kind}${p.sofa ? " sofa" : ""}`);
     expect(hall).toEqual({ stand: 3, "desk sofa": 20 });

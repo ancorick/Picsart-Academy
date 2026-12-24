@@ -55,13 +55,17 @@ export const PIECES1: readonly RoomPiece[] = [
     card: true,
   },
   {
+    // Green Space as the owner drew it: from Grace Hopper's wall to Work Space, from the windows to Ada Lovelace's wall
     id: "managers",
-    box: [421.0, 177.0, 506.0, 328.0],
+    box: [421.0, NORTH, 624.2, 390.1],
     walls: false,
     nested: "general",
-    label: [10.8, 0.75],
+    label: [12.9, 7.5],
     card: true,
   },
+  // its green booths by Ada Lovelace's wall (x 9.65..16.4), and the long table by the windows north of Work Space, to the CEO's plants
+  { id: "managers-s", group: "managers", box: [431.9, 390.1, 623.5, 430.5], walls: false, nested: "general-ln" },
+  { id: "managers-e", group: "managers", box: [624.2, NORTH, 680.3, 186.4], walls: false, nested: "general" },
 ];
 
 /** Door gaps along a shared wall. */

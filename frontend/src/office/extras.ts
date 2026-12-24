@@ -51,7 +51,7 @@ const HALLS: Readonly<Record<FloorNo, readonly Hall[]>> = {
     { model: "bin", room: "general-s" },
     // (the flight stands on less than what is kept free round it: a longer one stood there)
     { model: "stairs", room: "general-s", gone: o => (wallBox(o) || o.legs) && at(o, STAIRS_WERE), clears: [metres(FLIGHT_CLEARS)] },
-    { model: "booths", room: "general-ln", gone: o => (o.piece === "armchair" || o.piece === "coffee-table" || wallBox(o)) && at(o, [B0, B1, B2 + 1, B3]), clears: [] },
+    { model: "booths", room: "managers-s", gone: o => (o.piece === "armchair" || o.piece === "coffee-table" || wallBox(o)) && at(o, [B0, B1, B2 + 1, B3]), clears: [] },
     // (not "sofa": that is the plan's, a seat a straight step may cross)
     { model: "sofa", piece: "hall-sofa", room: "general-s", gone: o => (o.piece === "sofa" || o.piece === "armchair") && at(o, SOFA_WAS) },
     { model: "tree", room: "general-s" },

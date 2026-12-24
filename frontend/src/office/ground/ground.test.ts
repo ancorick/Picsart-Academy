@@ -98,8 +98,8 @@ describe("the rooms' floors", () => {
         }
     }
   });
-  it("cut into as many cells as was counted: 72 and 84", () => {
-    expect(groundQuads({ rooms: F[1].rooms, flats: [] }).length).toBe(72);
+  it("cut into as many cells as was counted: 74 and 84", () => {
+    expect(groundQuads({ rooms: F[1].rooms, flats: [] }).length).toBe(74);
     expect(groundQuads({ rooms: F[2].rooms, flats: [] }).length).toBe(84);
   });
   it("in a cell a side shades all or nothing, and no further than the shade goes", () => {
