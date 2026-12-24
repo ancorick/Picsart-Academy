@@ -21,6 +21,8 @@ const PILLAR_W = 0.7, PILLAR_OUT = 0.7, NORTH_PILLARS = [5.28, 7.45, 9.58, 11.73
 /** the hall's shelf set into the first one from the other side: where it ends, east and south */
 const SHELF_END = [5.73, 10.45] as const;
 const PILLAR_FRONT = Y0 + FACE + 0.015 + PILLAR_OUT; // where the pillars' faces stand
+/** a thin grey pier on the right of the cooler, from the north wall, where the owner drew it: x from, x to, how far out */
+const PIER = [14.83, 14.98, 0.44] as const;
 const WEST_FACE = X0 + FACE + 0.05, SOUTH_FACE = Y1 - FACE - 0.07, NORTH_FACE = Y0 + FACE + 0.17, SOUTH_END = SOUTH_FACE - 0.1;
 const EF = X1 - FACE, WF = X0 + FACE + 0.02, SF = Y1 - FACE - 0.02; // the faces of the east, west and south walls
 const DESK = [rowX(1) + 1.28, rowX(1) + 1.28 + 1.4, 18.3, 18.9] as const; // the teacher's
@@ -226,7 +228,7 @@ function walls(m: ModelBuilder): void {
   }
 }
 
-/** The lectern by the board's north end; the glass board along the north wall, beside the last pillar, and the water corner on its right. */
+/** The lectern by the board's north end; the glass board along the north wall, beside the last pillar, the water corner on its right, the pier after it. */
 function northEast(m: ModelBuilder): void {
   const x0 = 15.45, x1 = 15.85, y0 = 11.95, y1 = 12.45;
   m.box(x0 - 0.04, x1 + 0.02, y0 - 0.03, y1 + 0.03, 0, 0.04, WHITE);
@@ -239,6 +241,8 @@ function northEast(m: ModelBuilder): void {
   const boardX = NORTH_PILLARS[3]! + PILLAR_W + stand + half;
   glassBoard(m, { x: boardX, y: Y0 + FACE + 0.31, half });
   lectureCooler(m, { x: boardX + half + stand + 0.02, y: Y0 + FACE + 0.015 });
+  m.lining(PIER[0], PIER[1], Y0 + FACE + 0.015, Y0 + FACE + PIER[2], "#a8a8a8", "n");
+  m.block(PIER[0], PIER[1], Y0 + FACE, Y0 + FACE + PIER[2]);
 }
 
 export function lecture(m: ModelBuilder): void {
