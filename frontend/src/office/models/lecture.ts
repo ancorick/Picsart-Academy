@@ -234,7 +234,8 @@ function northEast(m: ModelBuilder): void {
   m.box(x0 - 0.08, x0 - 0.05, y0 - 0.04, y1 + 0.04, 1.08, 1.1, [210, 210, 206]); // the lip
   m.end();
   m.block(x0 - 0.08, x1 + 0.02, y0 - 0.04, y1 + 0.04);
-  glassBoard(m, { x: 13.52, y: Y0 + FACE + 0.31, half: 0.8 }); // (where the owner drew it, a little shorter)
+  const half = 0.8, stand = 0.05; // half the glass; its stand beyond it, right up against the pillar
+  glassBoard(m, { x: NORTH_PILLARS[3]! + PILLAR_W + stand + half, y: Y0 + FACE + 0.31, half });
 }
 
 export function lecture(m: ModelBuilder): void {
