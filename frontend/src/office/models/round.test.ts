@@ -61,7 +61,7 @@ it("the stairs: floor 1's own is seen while it is itself, the other flight under
 describe("the hall's sofa", () => {
   const room = makeRoom(hallSofa), [thing] = room.things;
   /** by colour: how many cells, their middle, how dark on the average */
-  const CELLS: readonly (readonly [c: string, n: number, x: number, y: number, z: number, puff: number])[] = [["182,115,10", 1404, 31.85, 23.385, 0.82, 0.99], ["208,133,18", 5616, 31.851, 23.384, 0.71, 1], ["50,58,38", 142, 31.837, 23.343, 1.239, 1], ["52,56,64", 763, 31.843, 23.374, 1.251, 1], ["70,44,14", 362, 31.842, 23.369, 0.032, 1], ["84,50,6", 582, 31.739, 23.186, 0.517, 1]];
+  const CELLS: readonly (readonly [c: string, n: number, x: number, y: number, z: number, puff: number])[] = [["182,115,10", 1380, 31.846, 23.408, 0.857, 0.99], ["208,133,18", 5520, 31.846, 23.409, 0.745, 1], ["50,58,38", 140, 31.838, 23.352, 1.398, 1], ["52,56,64", 755, 31.846, 23.381, 1.399, 1], ["70,44,14", 358, 31.845, 23.377, 0.032, 1], ["84,50,6", 618, 31.834, 23.021, 0.547, 1]];
   it("has its cells where they are to be", () => {
     const sums = new Map<string, number[]>();
     for (const p of thing!.prims) {
@@ -91,12 +91,12 @@ describe("the hall's sofa", () => {
     expect(room.leaves.every(l => l.thing === 0)).toBe(true);
     // (moss stands upright, a leaf where the old one had a ball: the rest are hashed)
     const tips = room.leaves.filter(l => l.tip[0] !== l.base[0] || l.tip[1] !== l.base[1]).map(l => l.tip.map(v => String(Number(v.toFixed(4)) || 0)).join(" "));
-    expect([tips.length, digest(tips)]).toEqual([1320, "f41108b6f8fda0dc"]);
+    expect([tips.length, digest(tips)]).toEqual([1320, "9de4d10e66e5cc63"]);
   });
-  it("seats 23, and its resident", () => {
-    expect(room.places).toHaveLength(23);
+  it("seats 24, and its resident", () => {
+    expect(room.places).toHaveLength(24);
     expect(room.blocks).toHaveLength(21);
-    near([SOFA_RESIDENT.i, SOFA_RESIDENT.j, ...SOFA_RESIDENT.face], [33.18494382075223, 24.958864502820308, 0.8150024468493987, 0.5794575149478114], 9);
+    near([SOFA_RESIDENT.i, SOFA_RESIDENT.j, ...SOFA_RESIDENT.face], [33.24151623429595, 24.908517790551333, 0.8332757578947351, 0.5528575868204711], 9);
   });
 });
 

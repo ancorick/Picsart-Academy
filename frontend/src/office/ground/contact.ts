@@ -18,7 +18,7 @@ type Floor = Pick<FloorModel, "n" | "rooms" | "objects" | "things">;
  */
 export const SLANT = Math.sqrt(5) / 2;
 /** half the hall sofa's depth, metres (the old sofa.js), and how much wider its spot is; it lies `off` tiles to the south-east */
-const SOFA_HALF = 0.78, SOFA_SPOT = 1.06, SOFA_OFF = 0.06;
+const SOFA_HALF = 0.79, SOFA_SPOT = 1.06, SOFA_OFF = 0.06;
 
 /** how wide its ends are */
 const NARROW = sofaWidth(0);
