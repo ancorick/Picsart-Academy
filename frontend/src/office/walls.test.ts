@@ -22,7 +22,7 @@ const GOLD: Record<FloorNo, Record<"rooms" | "lines" | "seats" | "spots" | "wall
     seats: [91, "eb68b2d432b17f640919a1683f18c233d63cc354"],
     spots: [130, "f35fd0fd6b29862e4a0ffabe7ed4c79f6bd10b5a"],
     // (one more than the old: Study Place's east wall is cut where floor 2's ends over it, VOID)
-    walls: [51, "ff45769248afecb120e68e6dce4f04d74ccb7467"],
+    walls: [51, "8e805e9bcabb22733cb5831322980c56385c365d"],
   },
   2: {
     rooms: [16, "237385b60dd8d41cc960c8774e5b114e6fd8b10e"],

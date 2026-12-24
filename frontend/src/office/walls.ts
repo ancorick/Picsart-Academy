@@ -5,6 +5,7 @@ import { M, rgbOf } from "../config/types";
 import type { Box6, FloorNo, Normal, Rect, Rgb, Vec2 } from "../config/types";
 import { cutRuns, footprint, overlap, sidePoint } from "./geometry";
 import type { Run } from "./geometry";
+import { CUPBOARD_WALL } from "./models/cupboardWall";
 import { GREEN_WALL } from "./models/greenWall";
 import { POD_COLUMN } from "./models/pod";
 import { UNDER, WALL_H, WALL_T } from "./storeys";
@@ -273,6 +274,8 @@ export function columnWall(r: Rect, lines: readonly WallLine[]): { rect: Rect; n
 }
 /** The wall between Green Space and Work Space (models/greenWall.ts), while it stands along y. */
 export const isGreenWall = (o: Pick<WallItem, "id" | "L" | "D">): boolean => o.id === GREEN_WALL && o.D > o.L;
+/** Study Place's north wall with the cupboard in it (models/cupboardWall.ts), while it stands along x. */
+export const isCupboardWall = (o: Pick<WallItem, "id" | "L" | "D">): boolean => o.id === CUPBOARD_WALL && o.L > o.D;
 const highOf = (o: WallItem): number => (o.H || 20) * 0.03 * M;
 /** The items' walls but the north wall's. */
 export function itemWalls(lines: readonly WallLine[], rects: readonly Rect[], items: readonly WallItem[]): WallBox[] {
@@ -290,10 +293,13 @@ export function itemPanes(rects: readonly Rect[], o: WallItem): PaneLine[] {
     return hi - lo < 0.05 * M ? [] : [{ ax, c: ax ? (r[1] + r[3]) / 2 : (r[0] + r[2]) / 2, lo, hi, t: 0.05 * M, z0: 0, z1: highOf(o), n: null }];
   });
 }
-/** Green Space's wall with the mural rises when that side is looked at. The two rooms that change a column of the plan: Darth Vader paints his green, and it stops at his wall's face. Before the walls are made. */
+/** Green Space's wall with the mural and Study Place's with the cupboard rise when that side of them is looked at. The two rooms that change a column of the plan: Darth Vader paints his green, and it stops at his wall's face. Before the walls are made. */
 export function fitWalls(n: FloorNo, items: readonly WallItem[]): void {
   if (n === 1) {
-    for (const o of items) if (isGreenWall(o)) Object.assign(o, { n: [1, 0] });
+    for (const o of items) {
+      if (isGreenWall(o)) Object.assign(o, { n: [1, 0] });
+      if (isCupboardWall(o)) Object.assign(o, { n: [0, 1] });
+    }
     return;
   }
   for (const o of items) {

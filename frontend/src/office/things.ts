@@ -6,13 +6,16 @@ import { footprint, roomAt } from "./geometry";
 import { UNIT, isFence } from "./items";
 import type { DraftObject } from "./items";
 import { modelOf } from "./models";
+import { cupboardWall } from "./models/cupboardWall";
 import { greenWall } from "./models/greenWall";
 import { chairPrims, turnPrims } from "./models/chair";
 import { fence } from "./models/fence";
 import type { GlassHandle, GlassMark } from "./models/glass";
 import { ModelBuilder } from "./models/kit";
 import type { RoomModel } from "./models/kit";
+import { STUDY_PLACE } from "./models/reception";
 import { simple } from "./models/simple";
+import { WALL_T } from "./storeys";
 import type { FloorModel, Flat, Laptop, Leaf, Room, Side, SignPlate, Steam, Thing } from "./types";
 import type { PaneLine } from "./walls";
 
@@ -66,6 +69,12 @@ export const addCooler = (to: Assembly, o: DraftObject): void => to.add(modelOf(
 export function addGreenWall(to: Assembly, o: DraftObject): void {
   const m = new ModelBuilder(), [x0, y0, , y1] = footprint(o);
   greenWall(m, x0 / M, y0 / M, y1 / M);
+  to.add(m.model, o.id, o.room);
+}
+/** The cupboard in Study Place's north wall: as far as the face of the east wall, where the item's end is hidden. */
+export function addCupboardWall(to: Assembly, o: DraftObject): void {
+  const m = new ModelBuilder(), [x0, y0, x1] = footprint(o), east = STUDY_PLACE.i0 + STUDY_PLACE.w - WALL_T / 2;
+  cupboardWall(m, y0 / M, x0 / M, Math.min(x1, east) / M);
   to.add(m.model, o.id, o.room);
 }
 
