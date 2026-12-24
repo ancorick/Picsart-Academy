@@ -2,7 +2,7 @@
 // black planter along the top of the backs full of staghorn ferns, dusty miller and small greens.
 //
 // Its shape is measured: a photo of it from the stairs, made level by the floor's 60 cm tiles, gave the spine, the width
-// along it and the seams (a tenth longer here, as the owner likes it). The spine is cut into slices; each carries the
+// along it and the seams (a tenth longer here and a quarter wavier, as the owner drew it: the map looks at it from low down, which flattens an S). The spine is cut into slices; each carries the
 // same cross-section, narrower towards the ends, and at an end the section turns round the spine's last point: so the
 // seat goes round the back's round end. Metres, but for sofaSeat and the places: tiles.
 import type { Rect, Rgb, Vec2, Vec3 } from "../types";
@@ -11,17 +11,18 @@ import { seeded } from "../seeded";
 import type { ModelBuilder } from "./kit";
 
 /** its middle on the plan */
-const AT: Vec2 = [19.99, 14.6];
+const AT: Vec2 = [19.9, 14.6];
 /** half its width */
 const HALF = 0.78;
 /** The spine on the plan, from the north end (by the pod) to the south one (by the entrance). */
-const SPINE: readonly Vec2[] = [[19.33, 12.06], [19.51, 12.17], [19.79, 12.36], [20.01, 12.58], [20.17, 12.79], [20.33, 13.22], [20.39, 13.66], [20.31, 14.09], [20.07, 14.52], [19.81, 14.95], [19.65, 15.38], [19.59, 15.82], [19.67, 16.25], [19.89, 16.68], [20.18, 17], [20.48, 17.24], [20.64, 17.33]];
+const SPINE: readonly Vec2[] = [[19.17, 12.13], [19.36, 12.17], [19.66, 12.33], [19.93, 12.58], [20.13, 12.79], [20.32, 13.22], [20.4, 13.66], [20.3, 14.09], [20.0, 14.52], [19.67, 14.95], [19.47, 15.38], [19.4, 15.82], [19.5, 16.25], [19.78, 16.68], [20.14, 17], [20.47, 17.23], [20.66, 17.28]];
 /** where the seams are, parts of the way along: on both sides, on the east one, on the west one */
 const SEAMS = { both: [0.035, 0.5, 0.965], east: [0.235], west: [0.765] } as const;
 
 type Stuff = "plinth" | "gap" | "front" | "seat" | "back" | "top" | "lip" | "soil";
-const VELVET: Rgb = [208, 130, 27], SEAM: Rgb = [92, 54, 10];
-const COLOUR: Readonly<Record<Stuff, Rgb>> = { plinth: [70, 44, 14], gap: SEAM, front: VELVET, seat: VELVET, back: VELVET, top: VELVET, lip: [38, 41, 47], soil: [46, 36, 30] };
+// (the map darkens what stands upright by half; velvet does not: the backs and fronts are lighter to begin with)
+const VELVET: Rgb = [204, 126, 26], BACK: Rgb = [232, 148, 36], SEAM: Rgb = [104, 62, 12];
+const COLOUR: Readonly<Record<Stuff, Rgb>> = { plinth: [70, 44, 14], gap: SEAM, front: BACK, seat: VELVET, back: BACK, top: VELVET, lip: [52, 56, 64], soil: [50, 58, 38] };
 const isVelvet = (s: Stuff): boolean => s !== "plinth" && s !== "lip" && s !== "soil";
 
 // ---------------------------------------------------------------- the cross-section
@@ -43,15 +44,15 @@ const PROFILE: readonly Rib[] = [
   ...arc(-HALF + 0.05, 0.365, 0.05, Math.PI, Math.PI / 2, "front", 4), // the cushion's edge
   [-HALF + 0.05, 0.415, "seat"],
   [-0.57, 0.424, "seat"],
-  [-0.38, 0.42, "seat"],
-  ...arc(-0.345, 0.455, 0.035, -Math.PI / 2, -0.2, "back", 2), // the crease
-  [-0.305, 0.49, "back"],
-  [-0.25, 0.74, "back"],
-  ...arc(-0.19, 0.745, 0.06, Math.PI - 0.2, Math.PI / 2, "back", 3), // the round top of the back
-  [-0.19, 0.805, "top"],
-  [-0.135, 0.805, "lip"],
-  [-0.115, 0.815, "lip"],
-  [-0.1, 0.77, "soil"],
+  [-0.385, 0.42, "seat"],
+  ...arc(-0.36, 0.445, 0.025, -Math.PI / 2, -0.4, "back", 2), // the crease
+  [-0.33, 0.46, "back"],
+  [-0.165, 0.775, "back"], // the back leans to the planter's very rim
+  [-0.152, 0.797, "back"],
+  [-0.135, 0.803, "top"],
+  [-0.122, 0.8, "lip"],
+  [-0.108, 0.806, "lip"],
+  [-0.1, 0.775, "soil"],
 ];
 /** Both halves; the soil runs from the left lip to the right one. The last point has no face after it. */
 const SECTION: readonly { y: number; z: number; stuff: Stuff | null }[] = [
@@ -167,7 +168,7 @@ const soft = (x: number): number => {
 /** How wide it is f of the way along: less at the ends, a little less where the S crosses over. */
 export function sofaWidth(f: number): number {
   const end = Math.min(f, 1 - f) * LONG;
-  return 0.74 + 0.26 * soft(end / 1.1) - 0.07 * Math.exp(-(((f - 0.5) * LONG) ** 2) / 0.6);
+  return 0.76 + 0.24 * soft(end / 1.3) - 0.07 * Math.exp(-(((f - 0.5) * LONG) ** 2) / 0.6);
 }
 function slice(s: number, turn = 0): Slice {
   const t = tangent(s), k = turn ? 0 : bend(s), way = s > 0 ? 1 : -1;
@@ -179,25 +180,27 @@ const EAST = seamsOf(-1), WEST = seamsOf(1);
 const CAPS = 12;
 const SLICES: readonly Slice[] = (() => {
   const caps = Array.from({ length: CAPS }, (_, k) => (k + 1) / CAPS);
-  const marks = [...LINE.map(l => l.s), ...[...EAST, ...SEAMS.west.map(f => f * LONG)].flatMap(j => [j - 0.009, j + 0.009])].sort((a, b) => a - b);
+  const marks = [...LINE.map(l => l.s), ...[...EAST, ...SEAMS.west.map(f => f * LONG)].flatMap(j => [j - 0.006, j + 0.006])].sort((a, b) => a - b);
   return [...caps.map(a => slice(0, a)).reverse(), ...marks.map(s => slice(s)), ...caps.map(a => slice(LONG, a))];
 })();
 /** The planter's soil stops short of the ends: there it is a blade of metal, narrower and narrower. */
 const toEnd = (sl: Slice): number => Math.min(sl.s, LONG - sl.s);
-const shut = (sl: Slice): boolean => toEnd(sl) < 0.3;
+const shut = (sl: Slice): boolean => toEnd(sl) < 0.26;
 /** half the planter's width, its rims too */
-const PLANTER = 0.136;
+const PLANTER = 0.123;
 
 /** A point of the sofa on the plan: of slice `sl`, of the section's point k. */
 function point(sl: Slice, k: number): Vec3 {
   const c = SECTION[k]!, planter = Math.abs(c.y) < PLANTER;
-  let y = c.y * sl.w;
-  if (planter) y *= Math.max(0.03, Math.min(1, toEnd(sl) / 0.42)); // (never quite a point: its triangles keep a size)
+  // the back's own end is a low round bolster: thicker at the top, not so high
+  const bolster = 1 - soft(toEnd(sl) / 0.45), high = soft((c.z - 0.42) / 0.36);
+  let y = c.y * sl.w * (planter ? 1 : 1 + 0.75 * bolster * high);
+  if (planter) y *= Math.max(0.03, Math.min(1, toEnd(sl) / 0.6)); // (never quite a point: its triangles keep a size)
   // on the inside of a tight bend the section is squeezed so it does not fold over itself
   const half = sl.room * 0.5, d = Math.abs(y);
   if (sl.inner && y * sl.inner > 0 && d > half) y = Math.sign(y) * (half + (d - half) * Math.max(0.2, Math.min(1, half / Math.max(1e-6, HALF - half))));
   const a = (sl.turn * Math.PI) / 2, over = y * Math.cos(a), past = Math.abs(y) * Math.sin(a);
-  return [AT[0] + sl.p[0] + sl.n[0] * over + sl.out[0] * past, AT[1] + sl.p[1] + sl.n[1] * over + sl.out[1] * past, planter && shut(sl) ? 0.805 : c.z];
+  return [AT[0] + sl.p[0] + sl.n[0] * over + sl.out[0] * past, AT[1] + sl.p[1] + sl.n[1] * over + sl.out[1] * past, (planter && shut(sl) ? 0.803 : c.z) - 0.07 * bolster * high];
 }
 /** What the face between slices k and k + 1, points c and c + 1 of the section, is made of; null: nothing there. */
 function cell(c: number, k: number): { stuff: Stuff; rgb: Rgb; puff: number } | null {
@@ -211,7 +214,7 @@ function cell(c: number, k: number): { stuff: Stuff; rgb: Rgb; puff: number } | 
   if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) < 4e-10) return null;
   const mid = (a.s + b.s) / 2, seams = SECTION[c]!.y + SECTION[c + 1]!.y < 0 ? EAST : WEST;
   const near = a.turn || b.turn ? Infinity : Math.min(...seams.map(j => Math.abs(mid - j)));
-  if (isVelvet(stuff) && seams.some(j => a.s > j - 0.0095 && b.s < j + 0.0095)) return { stuff, rgb: SEAM, puff: 1 };
+  if (isVelvet(stuff) && seams.some(j => a.s > j - 0.0065 && b.s < j + 0.0065)) return { stuff, rgb: SEAM, puff: 1 };
   // the cushions round off towards a seam: a little darker there
   const puff = stuff === "seat" || stuff === "back" || stuff === "top" ? 1 - 0.12 * Math.exp(-((near / 0.07) ** 2)) : 1;
   return { stuff, rgb: COLOUR[stuff], puff };
@@ -221,8 +224,8 @@ function cell(c: number, k: number): { stuff: Stuff; rgb: Rgb; puff: number } | 
 const SOIL = 0.77;
 /** Over every leaf's tip: a leaf sways by its height over the rim, and the sofa's stand still. */
 const NO_SWAY = 1.3;
-const STAG = ["#7f9282", "#93a493", "#6c8370"] as const, DUSTY = ["#b3c4c0", "#9fb4b0", "#c3d1cc"] as const;
-const FERN = ["#8a9a4c", "#75893f", "#9aa85c"] as const, SPRIG = ["#6f8a5a", "#5c7a50", "#86a070"] as const;
+const STAG = ["#808a72", "#969f88", "#69745e"] as const, DUSTY = ["#a8b4ac", "#bcc6be", "#93a199"] as const;
+const FERN = ["#838f42", "#6e7e38", "#98a450"] as const, SPRIG = ["#6d7c4a", "#5b6c40", "#808e5c"] as const;
 type Kind = "stag" | "dusty" | "fern" | "sprig";
 /** What stands in the planter, from the north end to the south one, as on the photo. */
 const ROW: readonly Kind[] = ["sprig", "sprig", "fern", "stag", "stag", "dusty", "sprig", "sprig", "dusty", "dusty", "stag", "dusty", "dusty", "sprig", "stag", "stag", "fern", "sprig", "stag", "dusty", "dusty", "stag", "stag", "sprig", "fern", "stag", "stag", "sprig", "fern"];
@@ -236,26 +239,28 @@ function plants(m: ModelBuilder): void {
     const s = from + i * step + (rnd() - 0.5) * 0.06, c = at(s), t = tangent(s), side = (rnd() - 0.5) * 0.09, seed = k0 + 1;
     const x = AT[0] + c[0] - t[1] * side, y = AT[1] + c[1] + t[0] * side;
     const leaf = (base: Vec3, tip: Vec3, w: number, colour: string, mid?: Vec3): unknown => m.leaf({ shape: "oval", base, tip, w, c: colour, seed, rim: NO_SWAY, ...(mid && { mid }) });
-    const n = { stag: 13, dusty: 13, fern: 15, sprig: 16 }[kind], size = 1 + rnd() * 0.35;
+    // (smaller towards the ends, where the planter is narrow)
+    const n = { stag: 10, dusty: 17, fern: 18, sprig: 22 }[kind], size = (0.95 + rnd() * 0.3) * (0.7 + 0.3 * soft((Math.min(s, LONG - s) - 0.25) / 0.6));
     for (let k = 0; k < n; k++) {
       const phi = (k / n) * Math.PI * 2 + rnd() * 0.6, dx = Math.cos(phi), dy = Math.sin(phi);
       // (an oval is .354 w wide on the floor: 09-models-b.md 2.2)
       if (kind === "stag") {
-        // a long frond that parts into three fingers
-        const up = 0.3 + rnd() * 0.85, len = (0.21 + rnd() * 0.1) * size, colour = one(STAG), flat = Math.cos(up) * len, high = SOIL + Math.sin(up) * len;
-        const fork: Vec3 = [x + dx * flat * 0.62, y + dy * flat * 0.62, SOIL + Math.sin(up) * len * 0.75];
-        leaf([x, y, SOIL], [x + dx * flat, y + dy * flat, high], 0.075, colour, fork);
-        for (const turn of [-0.6, 0.6]) {
-          const a = phi + turn, l = len * (0.38 + rnd() * 0.15);
-          leaf(fork, [fork[0] + Math.cos(a) * l * 0.85, fork[1] + Math.sin(a) * l * 0.85, fork[2] + l * 0.3], 0.055, colour);
+        // an antler: a broad stem that rises, then parts into fingers that arch over the rim
+        const colour = one(STAG), out = (0.09 + rnd() * 0.08) * size, high = (0.08 + rnd() * 0.14) * size;
+        const fork: Vec3 = [x + dx * out, y + dy * out, SOIL + high];
+        leaf([x, y, SOIL], fork, 0.13, colour);
+        for (const turn of [-0.75, -0.2, 0.4]) {
+          const a = phi + turn + (rnd() - 0.5) * 0.3, l = (0.1 + rnd() * 0.07) * size;
+          const tip: Vec3 = [fork[0] + Math.cos(a) * l, fork[1] + Math.sin(a) * l, fork[2] + (rnd() - 0.55) * 0.07];
+          leaf([fork[0] - dx * 0.03, fork[1] - dy * 0.03, fork[2] - 0.01], tip, 0.075, colour, [(fork[0] + tip[0]) / 2, (fork[1] + tip[1]) / 2, fork[2] + 0.025]);
         }
       } else if (kind === "dusty") {
-        const up = 0.25 + rnd() * 0.9, len = (0.1 + rnd() * 0.06) * size;
-        leaf([x + dx * 0.02, y + dy * 0.02, SOIL + 0.02], [x + dx * Math.cos(up) * len, y + dy * Math.cos(up) * len, SOIL + 0.02 + Math.sin(up) * len], 0.15, one(DUSTY));
+        const up = 0.15 + rnd() * 1.1, len = (0.1 + rnd() * 0.07) * size;
+        leaf([x + dx * 0.02, y + dy * 0.02, SOIL + 0.03], [x + dx * Math.cos(up) * len, y + dy * Math.cos(up) * len, SOIL + 0.03 + Math.sin(up) * len], 0.16, one(DUSTY));
       } else {
-        const fern = kind === "fern", up = 0.45 + rnd() * 0.9, len = (fern ? 0.14 + rnd() * 0.08 : 0.1 + rnd() * 0.1) * size, off = fern ? 0 : (rnd() - 0.5) * 0.08;
+        const fern = kind === "fern", up = 0.3 + rnd() * 1.1, len = (fern ? 0.12 + rnd() * 0.09 : 0.1 + rnd() * 0.1) * size, off = (rnd() - 0.5) * 0.12;
         const bx = x + t[0] * off, by = y + t[1] * off;
-        leaf([bx, by, SOIL], [bx + dx * Math.cos(up) * len, by + dy * Math.cos(up) * len, SOIL + Math.sin(up) * len], fern ? 0.036 : 0.055, one(fern ? FERN : SPRIG));
+        leaf([bx, by, SOIL], [bx + dx * Math.cos(up) * len, by + dy * Math.cos(up) * len, SOIL + Math.sin(up) * len], fern ? 0.045 : 0.065, one(fern ? FERN : SPRIG));
       }
     }
   });

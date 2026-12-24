@@ -61,7 +61,7 @@ it("the stairs: floor 1's own is seen while it is itself, the other flight under
 describe("the hall's sofa", () => {
   const room = makeRoom(hallSofa), [thing] = room.things;
   /** by colour: how many cells, their middle, how dark on the average */
-  const CELLS: readonly (readonly [c: string, n: number, x: number, y: number, z: number, puff: number])[] = [["208,130,27", 5976, 31.982, 23.499, 0.797, 1], ["38,41,47", 736, 31.98, 23.502, 1.284, 1], ["46,36,30", 134, 31.981, 23.498, 1.232, 1], ["70,44,14", 348, 31.982, 23.498, 0.032, 1], ["92,54,10", 636, 31.978, 23.502, 0.573, 1]];
+  const CELLS: readonly (readonly [c: string, n: number, x: number, y: number, z: number, puff: number])[] = [["104,62,12", 538, 31.759, 23.373, 0.502, 1], ["204,126,26", 1404, 31.858, 23.542, 0.82, 0.99], ["232,148,36", 4212, 31.859, 23.542, 0.71, 1], ["50,58,38", 142, 31.839, 23.498, 1.239, 1], ["52,56,64", 763, 31.852, 23.532, 1.251, 1], ["70,44,14", 362, 31.85, 23.528, 0.032, 1]];
   it("has its cells where they are to be", () => {
     const sums = new Map<string, number[]>();
     for (const p of thing!.prims) {
@@ -87,16 +87,16 @@ describe("the hall's sofa", () => {
   });
   it("has its leaves, all of them its own", () => {
     expect(room.things).toHaveLength(1);
-    expect(room.leaves).toHaveLength(1089);
+    expect(room.leaves).toHaveLength(1320);
     expect(room.leaves.every(l => l.thing === 0)).toBe(true);
     // (moss stands upright, a leaf where the old one had a ball: the rest are hashed)
     const tips = room.leaves.filter(l => l.tip[0] !== l.base[0] || l.tip[1] !== l.base[1]).map(l => l.tip.map(v => String(Number(v.toFixed(4)) || 0)).join(" "));
-    expect([tips.length, digest(tips)]).toEqual([1089, "4a2d9e626bcd6959"]);
+    expect([tips.length, digest(tips)]).toEqual([1320, "747a5ac0224c35d2"]);
   });
   it("seats 23, and its resident", () => {
     expect(room.places).toHaveLength(23);
     expect(room.blocks).toHaveLength(21);
-    near([SOFA_RESIDENT.i, SOFA_RESIDENT.j, ...SOFA_RESIDENT.face], [33.560179431812706, 24.842731651082914, 0.8949569371829733, 0.4461525306305808], 9);
+    near([SOFA_RESIDENT.i, SOFA_RESIDENT.j, ...SOFA_RESIDENT.face], [33.237643195488424, 25.034116806063487, 0.844986372527553, 0.5347878366630333], 9);
   });
 });
 
