@@ -14,9 +14,9 @@ import type { ModelBuilder } from "./kit";
 /** its middle on the plan */
 const AT: Vec2 = [19.9, 14.6];
 /** half its width */
-const HALF = 0.79;
+const HALF = 0.78;
 /** The S is two arcs of one circle, m, deg: how far each goes from the middle to its bulge, and on from there to its end. */
-const ARC = { r: 1.5, toBulge: 46, toEnd: 78 } as const;
+const ARC = { r: 1.5, toBulge: 48, toEnd: 78 } as const;
 /** The spine on the plan, from the north end (by the pod) to the south one (by the entrance). */
 const SPINE: readonly Vec2[] = (() => {
   const { r } = ARC, rad = Math.PI / 180, n = 14, half: Vec2[] = [];
@@ -53,17 +53,17 @@ const PROFILE: readonly Rib[] = [
   [-HALF, 0.325, "front"],
   ...arc(-HALF + 0.09, 0.325, 0.09, Math.PI, Math.PI / 2, "front", 7), // the cushion's edge
   [-HALF + 0.09, 0.415, "seat"],
-  [-0.5, 0.424, "seat"],
-  [-0.29, 0.42, "seat"],
-  ...arc(-0.268, 0.442, 0.022, -Math.PI / 2, -0.3, "back", 2), // the crease
-  [-0.243, 0.46, "back"],
-  [-0.178, 0.845, "back"], // the back leans to the planter's very rim
-  [-0.168, 0.874, "back"],
-  [-0.153, 0.893, "back"],
-  [-0.137, 0.902, "top"],
-  [-0.122, 0.9, "lip"],
-  [-0.108, 0.906, "lip"],
-  [-0.1, 0.875, "soil"],
+  [-0.57, 0.424, "seat"],
+  [-0.385, 0.42, "seat"],
+  ...arc(-0.36, 0.445, 0.025, -Math.PI / 2, -0.4, "back", 2), // the crease
+  [-0.33, 0.46, "back"],
+  [-0.19, 0.735, "back"], // the back leans to the planter's very rim
+  [-0.178, 0.767, "back"],
+  [-0.16, 0.79, "back"],
+  [-0.14, 0.802, "top"],
+  [-0.122, 0.8, "lip"],
+  [-0.108, 0.806, "lip"],
+  [-0.1, 0.775, "soil"],
 ];
 /** Both halves; the soil runs from the left lip to the right one. The last point has no face after it. */
 const SECTION: readonly { y: number; z: number; stuff: Stuff | null }[] = [
@@ -179,7 +179,7 @@ const soft = (x: number): number => {
 /** How wide it is f of the way along: less at the ends, a little less where the S crosses over. */
 export function sofaWidth(f: number): number {
   const end = Math.min(f, 1 - f) * LONG;
-  return 0.62 + 0.38 * soft(end / 1.6) - 0.08 * Math.exp(-(((f - 0.5) * LONG) ** 2) / 0.8);
+  return 0.78 + 0.22 * soft(end / 1.7) - 0.04 * Math.exp(-(((f - 0.5) * LONG) ** 2) / 0.8);
 }
 function slice(s: number, turn = 0): Slice {
   const t = tangent(s), k = turn ? 0 : bend(s), way = s > 0 ? 1 : -1;
@@ -204,16 +204,14 @@ const PLANTER = 0.123;
 function point(sl: Slice, k: number): Vec3 {
   const c = SECTION[k]!, planter = Math.abs(c.y) < PLANTER;
   // the back's own end is a low round bolster: thicker at the top, not so high
-  const bolster = 1 - soft(toEnd(sl) / 0.45), high = soft((c.z - 0.42) / 0.46);
-  let y = c.y * sl.w * (planter ? 1 : 1 + 0.35 * bolster * high);
+  const bolster = 1 - soft(toEnd(sl) / 0.45), high = soft((c.z - 0.42) / 0.36);
+  let y = c.y * sl.w * (planter ? 1 : 1 + 0.55 * bolster * high);
   if (planter) y *= Math.max(0.03, Math.min(1, toEnd(sl) / 0.6)); // (never quite a point: its triangles keep a size)
   // on the inside of a tight bend the section is squeezed so it does not fold over itself
   const half = sl.room * 0.5, d = Math.abs(y);
   if (sl.inner && y * sl.inner > 0 && d > half) y = Math.sign(y) * (half + (d - half) * Math.max(0.2, Math.min(1, half / Math.max(1e-6, HALF - half))));
-  const a = (sl.turn * Math.PI) / 2, over = y * Math.cos(a), back = 0.27 * sl.w, wide = Math.abs(y);
-  // (round the bolster the seat is a narrower ledge)
-  const past = (wide > back ? back + (wide - back) * (1 - 0.12 * Math.sin(a)) : wide) * Math.sin(a);
-  return [AT[0] + sl.p[0] + sl.n[0] * over + sl.out[0] * past, AT[1] + sl.p[1] + sl.n[1] * over + sl.out[1] * past, (planter && shut(sl) ? 0.903 : c.z) - 0.1 * bolster * high];
+  const a = (sl.turn * Math.PI) / 2, over = y * Math.cos(a), past = Math.abs(y) * Math.sin(a);
+  return [AT[0] + sl.p[0] + sl.n[0] * over + sl.out[0] * past, AT[1] + sl.p[1] + sl.n[1] * over + sl.out[1] * past, (planter && shut(sl) ? 0.803 : c.z) - 0.07 * bolster * high];
 }
 /** What the face between slices k and k + 1, points c and c + 1 of the section, is made of; null: nothing there. */
 function cell(c: number, k: number): { stuff: Stuff; rgb: Rgb; puff: number } | null {
@@ -234,9 +232,9 @@ function cell(c: number, k: number): { stuff: Stuff; rgb: Rgb; puff: number } | 
 }
 
 // ---------------------------------------------------------------- what grows in it
-const SOIL = 0.87;
+const SOIL = 0.77;
 /** Over every leaf's tip: a leaf sways by its height over the rim, and the sofa's stand still. */
-const NO_SWAY = 1.4;
+const NO_SWAY = 1.3;
 const STAG = ["#808a72", "#969f88", "#69745e"] as const, DUSTY = ["#a8b4ac", "#bcc6be", "#93a199"] as const;
 const FERN = ["#838f42", "#6e7e38", "#98a450"] as const, SPRIG = ["#6d7c4a", "#5b6c40", "#808e5c"] as const;
 type Kind = "stag" | "dusty" | "fern" | "sprig";
@@ -281,10 +279,10 @@ function plants(m: ModelBuilder): void {
 
 // ---------------------------------------------------------------- people by it
 /**
- * A place by the sofa, in TILES: f of the way along (0..1), side -1 (east) or 1 (west), d metres out from its middle (about .5:
+ * A place by the sofa, in TILES: f of the way along (0..1), side -1 (east) or 1 (west), d metres out from its middle (.56:
  * on the seat, past 1.1: on the floor before it); face: a unit vector, out from the back.
  */
-export function sofaSeat(f: number, side: -1 | 1, d = 0.27 * sofaWidth(f) + 0.26): { i: number; j: number; face: Vec2 } {
+export function sofaSeat(f: number, side: -1 | 1, d = 0.56): { i: number; j: number; face: Vec2 } {
   const s = Math.max(0.3, Math.min(LONG - 0.3, f * LONG)), c = at(s), t = tangent(s), n: Vec2 = [-t[1] * side, t[0] * side];
   return { i: (AT[0] + c[0] + n[0] * d) * M, j: (AT[1] + c[1] + n[1] * d) * M, face: n };
 }
