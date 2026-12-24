@@ -1,6 +1,5 @@
-// The lecture room's water corner: the cooler with its tube of cups and the bin before it. It stood in Ada Lovelace between
-// the last north pillar and the wall; since 2026-12-24 the glass board stands there (glassBoard.ts) and this is PUT AWAY: no
-// floor has it. To bring it back: lectureCooler(m, { x, y }) in a room's build. (The hall's cooler is another: index.ts.)
+// The lecture room's water corner: the cooler with its tube of cups and the bin before it. It stands
+// by the north wall on the right of the glass board (lecture.ts). (The hall's cooler is another: index.ts.)
 import type { ModelBuilder } from "./kit";
 
 /** x: its west side, y: the face of the wall behind it; it looks east. Metres. */

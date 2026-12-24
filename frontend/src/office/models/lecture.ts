@@ -2,6 +2,7 @@
 import { M } from "../../config/types";
 import type { Rect, Rgb, Vec2 } from "../types";
 import { glassBoard } from "./glassBoard";
+import { lectureCooler } from "./lectureCooler";
 import type { ModelBuilder, PlaceSpec, RoomDef } from "./kit";
 
 const BLACK: Rgb = [28, 28, 31], WHITE: Rgb = [240, 240, 236], STEEL: Rgb = [70, 72, 76], MESH: Rgb = [44, 44, 47];
@@ -225,7 +226,7 @@ function walls(m: ModelBuilder): void {
   }
 }
 
-/** The lectern by the board's north end; the glass board along the north wall, beside the last pillar. (Its cooler: lectureCooler.ts.) */
+/** The lectern by the board's north end; the glass board along the north wall, beside the last pillar, and the water corner on its right. */
 function northEast(m: ModelBuilder): void {
   const x0 = 15.45, x1 = 15.85, y0 = 11.95, y1 = 12.45;
   m.box(x0 - 0.04, x1 + 0.02, y0 - 0.03, y1 + 0.03, 0, 0.04, WHITE);
@@ -235,7 +236,9 @@ function northEast(m: ModelBuilder): void {
   m.end();
   m.block(x0 - 0.08, x1 + 0.02, y0 - 0.04, y1 + 0.04);
   const half = 0.8, stand = 0.05; // half the glass; its stand beyond it, right up against the pillar
-  glassBoard(m, { x: NORTH_PILLARS[3]! + PILLAR_W + stand + half, y: Y0 + FACE + 0.31, half });
+  const boardX = NORTH_PILLARS[3]! + PILLAR_W + stand + half;
+  glassBoard(m, { x: boardX, y: Y0 + FACE + 0.31, half });
+  lectureCooler(m, { x: boardX + half + stand + 0.02, y: Y0 + FACE + 0.015 });
 }
 
 export function lecture(m: ModelBuilder): void {

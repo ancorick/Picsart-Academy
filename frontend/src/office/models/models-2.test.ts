@@ -124,7 +124,7 @@ const { teacherSeat, stands } = lectureRoom.extra;
 const MODELS: readonly (readonly [name: string, build: (m: ModelBuilder) => void, golden: Golden, seats?: readonly PlaceSpec[]])[] = [
   ["kitchen", kitchen, { things: 18, boxes: 106, hung: 158, lining: 4, flat: 21, steam: 2, chair: 10, block: 10, place: 21, hash: "83f2ad2240cd2194" }],
   ["knuth", knuth, { things: 14, boxes: 187, hung: 2490, lining: 5, flat: 23, pane: 1, laptop: 25, chair: 25, block: 15, hash: "99d81a625710b9e1" }],
-  ["lecture", lecture, { things: 28, boxes: 536, hung: 1215, lining: 11, flat: 35, pane: 1, laptop: 59, chair: 59, block: 16, place: 64, hash: "6650a3a148ca645c" }, [teacherSeat, ...stands]],
+  ["lecture", lecture, { things: 28, boxes: 536, hung: 1215, lining: 11, flat: 35, pane: 1, cooler: 1, cupHolder: 1, cupBin: 1, laptop: 59, chair: 59, block: 18, place: 64, hash: "a58e2141c982cd50" }, [teacherSeat, ...stands]],
   ["shannon", shannon, { things: 19, boxes: 329, hung: 1942, lining: 6, flat: 85, pane: 1, laptop: 37, chair: 37, block: 20, place: 1, hash: "1208de3a869bd822" }, [shannonRoom.extra.teacherSeat]],
   ["windows1", m => windows(m, WINDOWS1), { things: 0, boxes: 0, hung: 290, hash: "4240a1b383f6bbe4" }],
   ["windows2", m => windows(m, WINDOWS2), { things: 0, boxes: 0, hung: 110, hash: "896dc13d0081f39b" }],
