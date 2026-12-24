@@ -5,6 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- the language (config/lang.ts): English, or what was chosen in the settings -->
 <script>try { window.officeLang = localStorage.getItem("office-lang"); } catch (e) {} if (window.officeLang === "ru") document.documentElement.lang = "ru";</script>
+<!-- Opened while a new version is being put up, the page may be the old one and its files gone already: it would stand at the
+     loading card for ever. While that card is there, a file that did not come has the page opened anew, once the site
+     answers; again every 5 s, for 3 minutes at most. -->
+<script>
+(function () {
+  var KEY = "office-stale", waiting = false;
+  function again() {
+    if (waiting || !document.getElementById("boot") && document.readyState !== "loading") return;
+    var now = Date.now(), first = 0;
+    try {
+      first = Number(sessionStorage.getItem(KEY)) || 0;
+      if (now - first > 6e5) sessionStorage.setItem(KEY, first = now);
+    } catch (e) {}
+    if (now - first > 18e4) return;
+    waiting = true;
+    setTimeout(function () {
+      fetch(location.href, { cache: "no-store" }).then(function (r) { if (r.ok) location.reload(); else throw 0; }).catch(function () { waiting = false; again(); });
+    }, 5000);
+  }
+  addEventListener("error", function (e) { if (e.target && e.target.tagName === "SCRIPT" && e.target.type === "module") again(); }, true);
+  addEventListener("vite:preloadError", again);
+})();
+</script>
 <title>Picsart Academy · AI Office</title>
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
