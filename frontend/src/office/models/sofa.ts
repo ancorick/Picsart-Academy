@@ -1,8 +1,8 @@
 // The hall's sofa, floor 1: one long S of mustard velvet in ten modules, seats on both sides back to back, a narrow
 // planter along the top of the backs full of silvery succulents, dusty miller and moss.
 //
-// A curve through a few points (the spine; its shape and length are the owner's drawing over the map) is cut into slices; each carries the same cross-section, the
-// ends are rounded by narrowing it along a quarter circle. Metres, but for sofaSeat and the places: tiles.
+// Its spine is two arcs of one circle, cut into slices; each carries the same cross-section. At an end the section turns
+// round the spine's last point: so the seat goes round the back's round end. Metres, but for sofaSeat and the places: tiles.
 import type { Rect, Rgb, Vec2, Vec3 } from "../types";
 import { M } from "../../config/types";
 import { seeded } from "../seeded";
@@ -12,8 +12,17 @@ import type { ModelBuilder } from "./kit";
 const AT: Vec2 = [19.75, 14.65];
 /** half its width */
 const HALF = 0.72;
-/** The spine on the plan, from the north end (by the pod) to the south one (by the entrance). */
-const SPINE: readonly Vec2[] = [[19.2, 12.05], [19.72, 12.35], [20.16, 12.85], [20.27, 13.45], [20.02, 14.1], [19.62, 14.7], [19.3, 15.3], [19.24, 15.9], [19.5, 16.45], [19.92, 16.85], [20.4, 17.1]];
+/** The S is two arcs of one circle, m, deg: how far each goes from the middle to its bulge, and on from there to its end. */
+const ARC = { r: 1.3, toBulge: 56, toEnd: 88 } as const;
+/** The spine on the plan, from the north end (by the pod) to the south one (by the tree). */
+const SPINE: readonly Vec2[] = (() => {
+  const { r } = ARC, rad = Math.PI / 180, n = 14, half: Vec2[] = [];
+  for (let k = 1; k <= n; k++) {
+    const a = (-ARC.toBulge + ((ARC.toBulge + ARC.toEnd) * k) / n) * rad;
+    half.push([r * (Math.cos(a) - Math.cos(ARC.toBulge * rad)), r * (Math.sin(a) + Math.sin(ARC.toBulge * rad))]);
+  }
+  return [...half.map(([x, y]): Vec2 => [AT[0] + x, AT[1] - y]).reverse(), AT, ...half.map(([x, y]): Vec2 => [AT[0] - x, AT[1] + y])];
+})();
 /** how many modules it is made of */
 const MODULES = 10;
 
@@ -145,40 +154,42 @@ interface Slice {
   p: Vec2;
   /** across it, to the right half of the section */
   n: Vec2;
-  /** how wide: 1, less at the round ends */
-  w: number;
+  /** out of the end it is nearer to, and how far the section has turned that way: 0, at the very tip 1 */
+  out: Vec2;
+  turn: number;
   s: number;
   /** the side the bend is on (-1, 1, 0) and how much room there is on it */
   inner: number;
   room: number;
 }
-function slice(s: number, w: number, beyond = 0): Slice {
-  const p = at(s), t = tangent(s), k = beyond ? 0 : bend(s);
-  return { p: [p[0] + t[0] * beyond, p[1] + t[1] * beyond], n: [-t[1], t[0]], w, s: s + beyond, inner: Math.sign(k), room: Math.abs(k) > 1e-3 ? 0.92 / Math.abs(k) : Infinity };
+function slice(s: number, turn = 0): Slice {
+  const t = tangent(s), k = turn ? 0 : bend(s), way = s > 0 ? 1 : -1;
+  return { p: at(s), n: [-t[1], t[0]], out: [t[0] * way, t[1] * way], turn, s, inner: Math.sign(k), room: Math.abs(k) > 1e-3 ? 0.92 / Math.abs(k) : Infinity };
 }
 /** The joints of the modules. */
 const JOINTS = Array.from({ length: MODULES - 1 }, (_, k) => ((k + 1) / MODULES) * LONG);
-const CAPS = 9;
+const CAPS = 14;
 const SLICES: readonly Slice[] = (() => {
-  const cap = (k: number): number => (k / CAPS) * (Math.PI / 2), caps = Array.from({ length: CAPS }, (_, k) => cap(k + 1));
+  const caps = Array.from({ length: CAPS }, (_, k) => (k + 1) / CAPS);
   const marks = [...LINE.map(l => l.s), ...JOINTS.flatMap(j => [j - 0.012, j + 0.012])].sort((a, b) => a - b);
   return [
-    ...caps.map(a => slice(0, Math.cos(a), -HALF * Math.sin(a))).reverse(),
-    ...marks.map(s => slice(s, 1)),
-    ...caps.map(a => slice(LONG, Math.cos(a), HALF * Math.sin(a))),
+    ...caps.map(a => slice(0, a)).reverse(),
+    ...marks.map(s => slice(s)),
+    ...caps.map(a => slice(LONG, a)),
   ];
 })();
 /** The planter stops short of the ends: there the back's top is shut with velvet. */
-const shut = (sl: Slice): boolean => sl.w < 1 || sl.s < 0.16 || sl.s > LONG - 0.3;
+const shut = (sl: Slice): boolean => sl.turn > 0 || sl.s < 0.16 || sl.s > LONG - 0.16;
 
 /** A point of the sofa on the plan: of slice `sl`, of the section's point k. */
 function point(sl: Slice, k: number): Vec3 {
   const c = SECTION[k]!, over = c.stuff === "soil" || c.stuff === "lip" || (c.stuff === null && c.z > 0.7) || (c.y > 0 && c.y < 0.11);
-  let y = c.y * sl.w;
+  let y = c.y;
   // on the inside of a tight bend the section is squeezed so it does not fold over itself
   const half = sl.room * 0.5, d = Math.abs(y);
   if (sl.inner && y * sl.inner > 0 && d > half) y = Math.sign(y) * (half + (d - half) * Math.max(0.2, Math.min(1, half / Math.max(1e-6, HALF - half))));
-  return [AT[0] + sl.p[0] + sl.n[0] * y, AT[1] + sl.p[1] + sl.n[1] * y, shut(sl) && over ? 0.8 : c.z];
+  const a = (sl.turn * Math.PI) / 2, across = y * Math.cos(a), past = Math.abs(y) * Math.sin(a);
+  return [AT[0] + sl.p[0] + sl.n[0] * across + sl.out[0] * past, AT[1] + sl.p[1] + sl.n[1] * across + sl.out[1] * past, shut(sl) && over ? 0.8 : c.z];
 }
 /** What the face between slices k and k + 1, points c and c + 1 of the section, is made of; null: nothing there. */
 function cell(c: number, k: number): { stuff: Stuff; rgb: Rgb; puff: number } | null {
@@ -215,7 +226,7 @@ const MOSS = ["#3f5730", "#557040", "#6b8a4c"] as const;
 function plants(m: ModelBuilder): void {
   const rnd = seeded(7031);
   let seed = 0;
-  for (let s = 0.1; s < LONG - 0.25; s += 0.04 + rnd() * 0.035) {
+  for (let s = 0.1; s < LONG - 0.1; s += 0.04 + rnd() * 0.035) {
     const c = at(s), t = tangent(s), side = (rnd() - 0.5) * 0.09, x = AT[0] + c[0] - t[1] * side, y = AT[1] + c[1] + t[0] * side;
     const r = rnd(), kind = r < 0.55 ? "spiky" : r < 0.78 ? "dusty" : "moss";
     const n = kind === "spiky" ? 11 + Math.floor(rnd() * 7) : kind === "dusty" ? 7 + Math.floor(rnd() * 5) : 18;
@@ -261,7 +272,8 @@ export const SOFA_SEATS: readonly { i: number; j: number; flip: boolean; back: b
     for (let s = 0.3; s < LONG - 0.2; s += 0.39) {
       const f = s / LONG;
       if (side === -1 && Math.abs(f - 0.55) * LONG < 0.22) continue;
-      const { i, j, face } = sofaSeat(f, side), flip = Math.abs(face[0]) > Math.abs(face[1]);
+      // (where the S crosses over they look as those next to them do, along x, though it slants there by 56 degrees)
+      const { i, j, face } = sofaSeat(f, side), flip = Math.abs(face[0]) > 0.6 * Math.abs(face[1]);
       if (!out.some(q => far([q.i, q.j], [i, j]) < 0.55)) out.push({ i, j, flip, back: (flip ? face[0] : face[1]) < 0 });
     }
   return out;

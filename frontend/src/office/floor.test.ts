@@ -11,11 +11,11 @@ import { keysOf, modelOf } from "./models";
 import type { FloorModel, Place } from "./types";
 
 const GOLD: Record<FloorNo, Record<"seats" | "spots" | "objects" | "benches", [number, string]>> = {
-  // (floor 1's hall has a longer sofa than the old site's: ten places by it more)
+  // (floor 1's hall has a longer sofa than the old site's: 11 places by it more)
   1: {
     seats: [89, "f0b90055be7ca2125017d5e63261849d94dfc0d1"],
-    spots: [180, "3a9ced45b5e27ab10360060afb81c9d7ff6d7348"],
-    objects: [324, "af00eac20da7ecb00406ae23a8ee9743bf9ad5bd"],
+    spots: [180, "f572a656fbdf8f6624bd79fd955b7d6b6d601197"],
+    objects: [324, "18fb907066bdf9af409c2bdc543abacc58082d71"],
     benches: [15, "3e2e6b2d6f75f8a9ab34ea2b340b955a7810a9ec"],
   },
   2: {
@@ -48,7 +48,7 @@ describe("a floor as the old site made it", () => {
     expect(tally(floors[1].seats, p => p.room)).toEqual({ lecture: 27, general: 17, library: 12, reception: 11, aquarium: 8, meeting: 7, managers: 5, kitchen: 2 });
     expect(tally(floors[2].seats, p => p.room)).toEqual({ staff: 20, c3: 12, c4: 10, c2: 9, "hall2-ee": 6, c5: 6, m2: 5, m3: 5, "hall2-s": 3, "hall2-e": 2, m1: 1, "hall2-w": 1, hall2: 1 });
     const hall = tally(floors[1].spots.filter(p => p.room === "general-s"), p => `${p.kind}${p.sofa ? " sofa" : ""}`);
-    expect(hall).toEqual({ stand: 4, "desk sofa": 22 });
+    expect(hall).toEqual({ stand: 3, "desk sofa": 23 });
   });
   it("laptops: one at every place at a table, three always open, each on a thing", () => {
     expect([lit(floors[1]), lit(floors[2])]).toEqual([178, 130]);
@@ -67,7 +67,7 @@ describe("a floor as the old site made it", () => {
     for (const n of FLOORS) floors[n].places.forEach((p, k) => expect(p.id).toBe(k));
     expect(floors[1].centre.map(r)).toEqual([24.561, 15.68]);
     expect(floors[2].centre.map(r)).toEqual([24.561, 14.473]);
-    expect([r(floors[1].bySofa!.i), r(floors[1].bySofa!.j), floors[2].bySofa]).toEqual([33.02, 24.845, null]);
+    expect([r(floors[1].bySofa!.i), r(floors[1].bySofa!.j), floors[2].bySofa]).toEqual([32.762, 25.166, null]);
     expect(floors[1].closed.map(c => [c.room, r(c.lock.i / M), r(c.lock.j / M), r(c.lock.z / M)])).toEqual([["storage", 2.55, 14.849, 1], ["cleaning", 27.844, 7.76, 1]]);
     expect(floors[2].closed).toEqual([]);
     expect(floors[1].plates.filter(p => p.h > 0).map(p => [p.name, p.hue])).toEqual([["CEO", "#fbbf24"], ["Technical Specialist", "#fbbf24"]]);
