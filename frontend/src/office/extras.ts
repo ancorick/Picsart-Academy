@@ -54,6 +54,7 @@ const HALLS: Readonly<Record<FloorNo, readonly Hall[]>> = {
     { model: "booths", room: "general-ln", gone: o => (o.piece === "armchair" || o.piece === "coffee-table" || wallBox(o)) && at(o, [B0, B1, B2 + 1, B3]), clears: [] },
     // (not "sofa": that is the plan's, a seat a straight step may cross)
     { model: "sofa", piece: "hall-sofa", room: "general-s", gone: o => (o.piece === "sofa" || o.piece === "armchair") && at(o, SOFA_WAS) },
+    { model: "tree", room: "general-s" },
     { model: "tech", room: "general", gone: o => !o.wallLike && !o.glass && at(o, TECHSUPPORT.area) },
   ],
   2: [

@@ -67,7 +67,8 @@ for (const n of [1, 2] as const)
       const { triangles } = f.counts, merged = Object.values(triangles).reduce((a, b) => a + b, 0), all = merged + 12 * f.leaves.count + 90 * f.laptops.length;
       expect(merged).toBeLessThan(90_000);
       expect(all).toBeGreaterThan(75_000);
-      expect(all).toBeLessThan(115_000);
+      // (floor 1 has the New Year tree besides, about 17 000: the old floor had none)
+      expect(all).toBeLessThan(n === 1 ? 132_000 : 115_000);
       expect(f.laptops.length).toBe(LAPTOPS[n]);
     });
     it("a record is a thing's own place", () => {

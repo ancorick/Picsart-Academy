@@ -25,6 +25,7 @@ import { hallSofa } from "./sofa";
 import { counter, flight, flightTop, flightUp, landingGlass } from "./stairs";
 import { studio } from "./studio";
 import { techsupport } from "./techsupport";
+import { newYearTree } from "./tree";
 import { turing } from "./turing";
 import { WINDOWS1, WINDOWS2, windows } from "./windows";
 import { workspace2 } from "./workspace2";
@@ -65,6 +66,7 @@ export const MODELS = {
   flightUp: { floor: 1, build: flightUp },
   booths: { floor: 1, build: m => (booths(m), coatRack(m, RACK1)) },
   sofa: { floor: 1, build: hallSofa },
+  tree: { floor: 1, build: newYearTree },
   tech: { floor: 1, build: techsupport },
   knuth: { floor: 2, build: knuth },
   shannon: { floor: 2, build: shannon },
